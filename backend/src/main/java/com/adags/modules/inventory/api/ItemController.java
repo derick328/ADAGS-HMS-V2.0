@@ -107,6 +107,24 @@ public class ItemController {
     // form/unit/regulatory_schedule. Placeholder id is the service_item
     // UUID and will not resolve to an Item on placement, so a bypass
     // client-side would still fail at prescribe time.
+    public record MedicinePage(List<ItemSearchResultResponse> items, long totalCount) { }
+
+    @GetMapping("/medicines")
+    public MedicinePage medicines(@RequestParam(defaultValue = "") String q,
+                                  @RequestParam(defaultValue = "0") int page,
+                                  @RequestParam(defaultValue = "15") int pageSize,
+                                  @AuthenticationPrincipal Actor actor) {
+        if (!authorizationService.hasPermission(actor, "STOCK_READ")) {
+            throw new AccessDeniedException("Missing permission: STOCK_READ");
+        }
+        if (page < 0 || pageSize < 1 || pageSize > 100) {
+            throw new IllegalArgumentException("Invalid pagination parameters");
+        }
+        String query = q.trim();
+        return new MedicinePage(itemRepository.listPage(query, pageSize, Math.multiplyExact(page, pageSize)).stream()
+                .map(ItemSearchResultResponse::from).toList(), itemRepository.countMatching(query));
+    }
+
     @GetMapping("/search")
     public List<ItemSearchResultResponse> search(@RequestParam String q, @AuthenticationPrincipal Actor actor) {
         if (!authorizationService.hasPermission(actor, "STOCK_READ")) {

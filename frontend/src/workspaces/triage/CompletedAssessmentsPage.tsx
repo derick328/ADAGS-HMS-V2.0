@@ -32,14 +32,14 @@ import { dayRange, formatDateTime, todayLocalDate } from '../../shared/format/da
 // arrival-mode and on-duty-status gaps flagged earlier in this build.
 export function CompletedAssessmentsPage() {
   const canRead = usePermission('TRIAGE_HISTORY_READ');
-  const [selectedDate, setSelectedDate] = useState(todayLocalDate());
+  const [selectedDate, setSelectedDate] = useState('');
   const [printing, setPrinting] = useState<CompletedTriageAssessmentResponse | null>(null);
 
   if (!canRead) {
     return <p style={{ color: 'var(--text-muted)' }}>You don't hold TRIAGE_HISTORY_READ.</p>;
   }
 
-  const { from, to } = dayRange(selectedDate);
+  const { from, to } = selectedDate ? dayRange(selectedDate) : { from: '2000-01-01T00:00:00Z', to: '2100-01-01T00:00:00Z' };
 
   return (
     <div>
@@ -52,8 +52,10 @@ export function CompletedAssessmentsPage() {
           value={selectedDate}
           onChange={(e) => setSelectedDate(e.target.value)}
           max={todayLocalDate()}
+          aria-label="Filter assessments by date"
           style={{ padding: 'var(--space-2)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', font: 'inherit' }}
         />
+        <button type="button" className="btn btn-secondary" onClick={() => setSelectedDate('')} style={{ marginLeft: 'var(--space-2)' }}>All dates</button>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
@@ -96,12 +98,19 @@ function AssessmentSection({
   onPrint: (assessment: CompletedTriageAssessmentResponse) => void;
 }) {
   const { accessToken } = useAuth();
+  const [page, setPage] = useState(0);
+  const pageSize = 15;
+  useEffect(() => setPage(0), [assessedFrom, assessedTo]);
 
   const { data: assessments, isLoading } = useQuery({
     queryKey: ['completed-assessments', ownOnly, assessedFrom, assessedTo],
     queryFn: () => searchCompletedAssessments({ ownOnly, assessedFrom, assessedTo }, accessToken as string),
     enabled: accessToken != null,
   });
+
+  const totalPages = Math.max(1, Math.ceil((assessments?.length ?? 0) / pageSize));
+  const currentPage = Math.min(page, totalPages - 1);
+  const visible = assessments?.slice(currentPage * pageSize, (currentPage + 1) * pageSize) ?? [];
 
   return (
     <section style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
@@ -111,7 +120,7 @@ function AssessmentSection({
       {isLoading ? (
         <FeedbackState loading>Loading…</FeedbackState>
       ) : !assessments || assessments.length === 0 ? (
-        <FeedbackState>No assessments for this date.</FeedbackState>
+        <FeedbackState>No completed assessments found.</FeedbackState>
       ) : (
         <TableRegion><table className="table">
           <caption className="sr-only">{title}</caption>
@@ -126,12 +135,17 @@ function AssessmentSection({
             </tr>
           </thead>
           <tbody>
-            {assessments.map((a) => (
+            {visible.map((a) => (
               <AssessmentRow key={a.id} assessment={a} showAssessor={showAssessor} onPrint={() => onPrint(a)} />
             ))}
           </tbody>
         </table></TableRegion>
       )}
+      {(assessments?.length ?? 0) > pageSize && <nav aria-label={`${title} pages`} style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center', padding: 'var(--space-4)' }}>
+        <button type="button" className="btn btn-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
+        <span>Page {currentPage + 1} of {totalPages} · {assessments?.length} assessments</span>
+        <button type="button" className="btn btn-secondary" disabled={currentPage >= totalPages - 1} onClick={() => setPage(currentPage + 1)}>Next</button>
+      </nav>}
     </section>
   );
 }

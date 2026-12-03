@@ -30,5 +30,7 @@ public interface ItemRepository {
      * must appear as visible-and-unselectable, never silently absent.
      */
     List<Item> searchByName(String query, int limit);
+    List<Item> listPage(String query, int limit, int offset);
+    long countMatching(String query);
     void updateCatalogueDetails(String code, String name, String classification, boolean classificationChanged);
 }

@@ -72,6 +72,8 @@ class SubmitTriageAssessmentServiceTest {
     @Mock
     private PatientFacade patientFacade;
     @Mock
+    private com.adags.modules.scheduling.SchedulingFacade schedulingFacade;
+    @Mock
     private ProtocolSettingReader protocolSettingReader;
     @Mock
     private DomainEventPublisher eventPublisher;
@@ -82,7 +84,7 @@ class SubmitTriageAssessmentServiceTest {
     void setUp() {
         service = new SubmitTriageAssessmentService(
                 encounterRepository, triageAssessmentRepository, clinicalFacade, billingFacade,
-                patientFacade, protocolSettingReader, eventPublisher, CLOCK);
+                patientFacade, schedulingFacade, protocolSettingReader, eventPublisher, CLOCK);
     }
 
     @Test
@@ -93,6 +95,21 @@ class SubmitTriageAssessmentServiceTest {
 
         verifyNoInteractions(encounterRepository, triageAssessmentRepository, clinicalFacade,
                 billingFacade, patientFacade, protocolSettingReader, eventPublisher);
+    }
+
+    @Test
+    void appointmentCannotBeRoutedToAnotherClinician() {
+        UUID appointmentId = UUID.randomUUID();
+        Encounter booked = new Encounter(ENCOUNTER_ID, PATIENT_ID, UUID.randomUUID(), UUID.randomUUID(),
+                appointmentId, null, EncounterType.OUTPATIENT, EncounterState.AWAITING_TRIAGE,
+                PayerType.CASH, 3, Instant.now(CLOCK), ACTOR_ID);
+        when(encounterRepository.findById(ENCOUNTER_ID)).thenReturn(Optional.of(booked));
+        when(schedulingFacade.providerId(appointmentId)).thenReturn(UUID.randomUUID());
+
+        assertThatThrownBy(() -> service.submit(immediateCommand(PROVIDER_ID)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("scheduled clinician");
+        verifyNoInteractions(triageAssessmentRepository, clinicalFacade, billingFacade);
     }
 
     @Test

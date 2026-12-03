@@ -6,6 +6,7 @@ import com.adags.modules.encounters.domain.Encounter;
 import com.adags.modules.encounters.domain.EncounterRepository;
 import com.adags.modules.encounters.domain.EncounterState;
 import com.adags.modules.identity.IdentityFacade;
+import com.adags.modules.scheduling.SchedulingFacade;
 import com.adags.shared.kernel.UserRef;
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuthorizationService;
@@ -47,17 +48,20 @@ public class ReferralCandidateController {
 
     private final EncounterRepository encounterRepository;
     private final IdentityFacade identityFacade;
+    private final SchedulingFacade schedulingFacade;
     private final BillingFacade billingFacade;
     private final AuthorizationService authorizationService;
 
     public ReferralCandidateController(
             EncounterRepository encounterRepository,
             IdentityFacade identityFacade,
+            SchedulingFacade schedulingFacade,
             BillingFacade billingFacade,
             AuthorizationService authorizationService
     ) {
         this.encounterRepository = encounterRepository;
         this.identityFacade = identityFacade;
+        this.schedulingFacade = schedulingFacade;
         this.billingFacade = billingFacade;
         this.authorizationService = authorizationService;
     }
@@ -86,6 +90,10 @@ public class ReferralCandidateController {
             for (UserRef provider : identityFacade.findActiveUsersWithRole(roleCode)) {
                 byProvider.put(provider.userId(), buildCandidate(provider, roleLabel, encounter));
             }
+        }
+        if (encounter.appointmentId() != null) {
+            ReferralCandidateResponse booked = byProvider.get(schedulingFacade.providerId(encounter.appointmentId()));
+            return booked == null ? List.of() : List.of(booked);
         }
         return List.copyOf(byProvider.values());
     }

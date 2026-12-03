@@ -1,3 +1,4 @@
+import { DoctorMedicationSuggestions } from './DoctorMedicationSuggestions';
 import { measuredUnit } from '../../shared/quantity';
 import { Tabs } from '../../shared/components/Tabs';
 import { PageHeader } from '../../shared/components/PageHeader';
@@ -56,6 +57,7 @@ export function PharmacyItemsPage() {
             setTab('overview');
           }} /> },
       ]} />
+      <DoctorMedicationSuggestions />
 
     </div>
   );

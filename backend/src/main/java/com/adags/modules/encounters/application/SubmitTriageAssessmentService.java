@@ -13,6 +13,7 @@ import com.adags.modules.encounters.domain.TriageAssessment;
 import com.adags.modules.encounters.domain.TriageAssessmentRepository;
 import com.adags.modules.encounters.domain.TriagePriority;
 import com.adags.modules.patients.PatientFacade;
+import com.adags.modules.scheduling.SchedulingFacade;
 import com.adags.shared.events.DomainEventPublisher;
 import com.adags.shared.kernel.PatientDemographics;
 import com.adags.shared.settings.ProtocolSettingReader;
@@ -52,6 +53,7 @@ public class SubmitTriageAssessmentService {
     private final ClinicalFacade clinicalFacade;
     private final BillingFacade billingFacade;
     private final PatientFacade patientFacade;
+    private final SchedulingFacade schedulingFacade;
     private final ProtocolSettingReader protocolSettingReader;
     private final DomainEventPublisher eventPublisher;
     private final Clock clock;
@@ -62,6 +64,7 @@ public class SubmitTriageAssessmentService {
             ClinicalFacade clinicalFacade,
             BillingFacade billingFacade,
             PatientFacade patientFacade,
+            SchedulingFacade schedulingFacade,
             ProtocolSettingReader protocolSettingReader,
             DomainEventPublisher eventPublisher,
             Clock clock
@@ -71,6 +74,7 @@ public class SubmitTriageAssessmentService {
         this.clinicalFacade = clinicalFacade;
         this.billingFacade = billingFacade;
         this.patientFacade = patientFacade;
+        this.schedulingFacade = schedulingFacade;
         this.protocolSettingReader = protocolSettingReader;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
@@ -85,6 +89,11 @@ public class SubmitTriageAssessmentService {
 
         Encounter encounter = encounterRepository.findById(command.encounterId())
                 .orElseThrow(() -> new NoSuchElementException("Encounter not found: " + command.encounterId()));
+
+        if (encounter.appointmentId() != null
+                && !command.assignedProviderId().equals(schedulingFacade.providerId(encounter.appointmentId()))) {
+            throw new IllegalArgumentException("Appointment patients must remain with their scheduled clinician.");
+        }
 
         boolean immediate = command.priority() == TriagePriority.IMMEDIATE;
         EncounterState targetState = immediate ? EncounterState.AWAITING_CONSULT : EncounterState.AWAITING_PAYMENT;

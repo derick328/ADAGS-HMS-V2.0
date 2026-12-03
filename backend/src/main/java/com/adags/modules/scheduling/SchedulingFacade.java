@@ -17,4 +17,7 @@ public interface SchedulingFacade {
     void validateCheckIn(UUID appointmentId, UUID patientId, UUID departmentId);
 
     void markAttended(UUID appointmentId, UUID encounterId);
+
+    /** The clinician booked for this appointment. */
+    UUID providerId(UUID appointmentId);
 }

@@ -31,7 +31,7 @@ const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'DEBIT_CARD', 'CREDIT_CARD', '
 export function BillingPage() {
   const { accessToken } = useAuth();
   const canRead = usePermission('INVOICE_READ');
-  const [tab, setTab] = useState<'invoices' | 'create' | 'payment'>('invoices');
+  const [tab, setTab] = useState<'invoices' | 'paid' | 'create' | 'payment'>('invoices');
   const [patientQuery, setPatientQuery] = useState('');
   const [submittedPatientQuery, setSubmittedPatientQuery] = useState('');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
@@ -48,16 +48,22 @@ export function BillingPage() {
     queryFn: () => searchPatients(submittedPatientQuery, accessToken as string),
     enabled: accessToken != null && submittedPatientQuery.trim() !== '',
   });
+  const paidView = tab === 'paid';
   const { data: invoices, isLoading, isError: invoicesError, refetch: retryInvoices } = useQuery({
-    queryKey: ['invoices', outstandingOnly],
-    queryFn: () => searchInvoices({ outstandingOnly }, accessToken as string),
-    enabled: accessToken != null && canRead,
+    queryKey: ['invoices', paidView ? 'paid' : outstandingOnly ? 'outstanding' : 'all'],
+    queryFn: () => searchInvoices(paidView
+      ? { states: ['PATIENT_PORTION_SETTLED', 'CLOSED'] }
+      : { outstandingOnly }, accessToken as string),
+    enabled: accessToken != null && canRead && (tab === 'invoices' || paidView),
     refetchInterval: 15_000,
   });
   const matchingPatientIds = new Set(patientMatches?.map((patient) => patient.id) ?? []);
-  const visibleInvoices = submittedPatientQuery
-    ? invoices?.filter((invoice) => invoice.patientId && matchingPatientIds.has(invoice.patientId))
+  const billsForView = paidView
+    ? invoices?.filter((invoice) => invoice.outstandingTotalMinor === 0)
     : invoices;
+  const visibleInvoices = submittedPatientQuery
+    ? billsForView?.filter((invoice) => invoice.patientId && matchingPatientIds.has(invoice.patientId))
+    : billsForView;
   const patientGroups = new Map<string, InvoiceResponse[]>();
   for (const invoice of visibleInvoices ?? []) {
     if (!invoice.patientId) continue;
@@ -70,8 +76,11 @@ export function BillingPage() {
   return (
     <div className="staff-page-stack">
       <PageHeader title={<>Billing</>} description={<>Find invoices, review balances, and record patient payments.</>}><div className="staff-page-actions" role="group" aria-label="Billing views">
-          <button type="button" aria-pressed={tab === 'invoices'} className={tab === 'invoices' ? 'btn btn-primary' : 'btn btn-secondary'} onClick={() => setTab('invoices')}>
+          <button type="button" aria-pressed={tab === 'invoices'} className={tab === 'invoices' ? 'btn btn-primary' : 'btn btn-secondary'} onClick={() => { setSelectedPatientId(null); setSelectedInvoiceId(null); setTab('invoices'); }}>
             {outstandingOnly ? 'Pending bills' : 'Invoices'}
+          </button>
+          <button type="button" aria-pressed={paidView} className={paidView ? 'btn btn-primary' : 'btn btn-secondary'} onClick={() => { setSelectedPatientId(null); setSelectedInvoiceId(null); setTab('paid'); }}>
+            Paid bills
           </button>
           <button type="button" aria-pressed={tab === 'create'} className={tab === 'create' ? 'btn btn-primary' : 'btn btn-secondary'} onClick={() => setTab('create')}>
             Create invoice
@@ -81,8 +90,9 @@ export function BillingPage() {
           </button>
         </div></PageHeader>
 
-      {tab === 'invoices' && (
+      {(tab === 'invoices' || paidView) && (
         <>
+          {paidView && <p style={{ color: 'var(--text-muted)', margin: 0 }}>Patient portion settled. Insurance claims may still be open.</p>}
           <form className="clinical-filter-bar staff-search-bar"
             onSubmit={(e) => {
               e.preventDefault();
@@ -102,7 +112,7 @@ export function BillingPage() {
                 Clear
               </button>
             )}
-            <Checkbox  className="clinical-choice" checked={outstandingOnly} onChange={(e) => setOutstandingOnly(e.target.checked)} label={<>Outstanding only</>} />
+            {!paidView && <Checkbox className="clinical-choice" checked={outstandingOnly} onChange={(e) => setOutstandingOnly(e.target.checked)} label={<>Outstanding only</>} />}
           </form>
 
           <div className="staff-table-card">
@@ -119,14 +129,16 @@ export function BillingPage() {
                 message={
                   submittedPatientQuery
                     ? 'No matching invoices for this patient.'
+                    : paidView
+                      ? 'No paid bills yet.'
                     : outstandingOnly
                       ? 'No pending bills — every invoice is settled.'
                       : 'No invoices yet.'
                 }
               />
             ) : (
-              <TableRegion label="Patients with billing"><table className="table">
-                <caption className="sr-only">Patients with billing</caption>
+              <TableRegion label={paidView ? 'Patients with paid bills' : 'Patients with billing'}><table className="table">
+                <caption className="sr-only">{paidView ? 'Patients with paid bills' : 'Patients with billing'}</caption>
                 <thead>
                   <tr>
                     <th>Patient</th>
@@ -146,7 +158,7 @@ export function BillingPage() {
           </div>
 
           {selectedPatientInvoices && (
-            <PatientBillingPanel patientId={selectedPatientId as string} invoices={selectedPatientInvoices} onSelectInvoice={setSelectedInvoiceId} selectedInvoiceId={selectedInvoiceId} />
+            <PatientBillingPanel patientId={selectedPatientId as string} invoices={selectedPatientInvoices} paidView={paidView} onSelectInvoice={setSelectedInvoiceId} selectedInvoiceId={selectedInvoiceId} />
           )}
           {selectedInvoiceId && selectedPatientInvoices?.some((invoice) => invoice.id === selectedInvoiceId) && (
             <InvoiceDetailPanel
@@ -166,9 +178,10 @@ export function BillingPage() {
   );
 }
 
-function PatientBillingPanel({ patientId, invoices, selectedInvoiceId, onSelectInvoice }: {
+function PatientBillingPanel({ patientId, invoices, paidView, selectedInvoiceId, onSelectInvoice }: {
   patientId: string;
   invoices: InvoiceResponse[];
+  paidView: boolean;
   selectedInvoiceId: string | null;
   onSelectInvoice: (id: string | null) => void;
 }) {
@@ -183,14 +196,14 @@ function PatientBillingPanel({ patientId, invoices, selectedInvoiceId, onSelectI
     <h2 style={{ margin: 'var(--space-3)' }}>Billing for <InvoicePatientName patientId={patientId} /></h2>
     <TableRegion label="Patient invoices"><table className="table">
       <caption className="sr-only">Patient invoices and charges</caption>
-      <thead><tr><th>Charges</th><th>Invoice</th><th>State</th><th>Created</th><th>Outstanding</th><th /></tr></thead>
+      <thead><tr><th>Charges</th><th>Invoice</th><th>State</th><th>Created</th><th>{paidView ? 'Patient portion paid' : 'Outstanding'}</th><th /></tr></thead>
       <tbody>{invoices.map((invoice, index) => <tr key={invoice.id} className={invoice.id === selectedInvoiceId ? 'row-selected' : ''}>
         <td>{lineQueries[index].isLoading ? 'Loading charges…' : lineQueries[index].isError ? 'Charges unavailable' :
           lineQueries[index].data?.map((line) => line.serviceItemName).filter(Boolean).join(', ') || 'No charges yet'}</td>
         <td>{invoice.invoiceNumber ?? 'Draft'}</td>
         <td><InvoiceStateBadge state={invoice.state} /></td>
         <td>{formatDateTime(invoice.createdAt)}</td>
-        <td className="money">{formatMoney(invoice.outstandingTotalMinor, invoice.currencyCode)}</td>
+        <td className="money">{formatMoney(paidView ? invoice.patientPortionTotalMinor : invoice.outstandingTotalMinor, invoice.currencyCode)}</td>
         <td><button type="button" className="btn btn-ghost" onClick={() => onSelectInvoice(invoice.id ?? null)}>View</button></td>
       </tr>)}</tbody>
     </table></TableRegion>

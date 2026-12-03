@@ -1,3 +1,4 @@
+import { MedicationAvailability } from './MedicationAvailability';
 import { decimalQuantity, measuredUnit } from '../../shared/quantity';
 import { PreviousMedicalHistory } from './PreviousMedicalHistory';
 import { Checkbox } from '../../shared/components/Checkbox';
@@ -1982,6 +1983,7 @@ function PrescriptionTab({
       )}
       {sendResult && <p style={{ color: 'var(--green-800)' }}>✓ Sent · {lines.length} items. {sendResult}</p>}
       {send.isError && <p className="form-error">{errorMessage(send.error)}</p>}
+      <MedicationAvailability />
     </div>
   );
 }

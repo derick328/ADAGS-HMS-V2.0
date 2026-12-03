@@ -135,6 +135,19 @@ public class JdbcItemRepository implements ItemRepository {
     }
 
     @Override
+    public List<Item> listPage(String query, int limit, int offset) {
+        return jdbcTemplate.query(SELECT_COLUMNS + " WHERE lower(name) LIKE :query ORDER BY name, id LIMIT :limit OFFSET :offset",
+                new MapSqlParameterSource().addValue("query", "%" + query.toLowerCase() + "%")
+                        .addValue("limit", limit).addValue("offset", offset), this::mapRow);
+    }
+
+    @Override
+    public long countMatching(String query) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM item WHERE lower(name) LIKE :query",
+                new MapSqlParameterSource().addValue("query", "%" + query.toLowerCase() + "%"), Long.class);
+    }
+
+    @Override
     public List<Item> searchByName(String query, int limit) {
         String sql = SELECT_COLUMNS + " WHERE name ILIKE :query OR code ILIKE :query "
                 + "ORDER BY CASE WHEN code = :exact THEN 0 ELSE 1 END, name LIMIT :limit";

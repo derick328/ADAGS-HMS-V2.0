@@ -129,6 +129,12 @@ export function TriageAssessmentFormPage() {
     }
   }, [ownDraft, hydrated, reset]);
 
+  useEffect(() => {
+    if (encounter?.appointmentId && referralCandidates?.length === 1) {
+      setValue('assignedProviderId', referralCandidates[0].providerId as string, { shouldValidate: true });
+    }
+  }, [encounter?.appointmentId, referralCandidates, setValue]);
+
   const priority = watch('priority');
   const immediateReason = watch('immediateReason');
   const dangerSigns = watch('dangerSigns') ?? [];
@@ -180,6 +186,7 @@ export function TriageAssessmentFormPage() {
       submitTriageAssessment(encounterId as string, payload, accessToken as string),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['triage-queue'] });
+      queryClient.invalidateQueries({ queryKey: ['completed-assessments'] });
       navigate('/triage');
     },
   });
@@ -373,6 +380,14 @@ export function TriageAssessmentFormPage() {
           )}
         </FormSection>
 
+        {encounter?.appointmentId ? (
+          <FormSection title="Scheduled clinician" columns={1} className="form-section--wide">
+            {referralCandidates?.[0] ? (
+              <p>Your appointment is with <strong>{referralCandidates[0].username}</strong>. Triage will send this assessment to that clinician.</p>
+            ) : <FeedbackState>The scheduled clinician is unavailable. Please ask reception to review the appointment.</FeedbackState>}
+            {errors.assignedProviderId && <span className="field-error">{errors.assignedProviderId.message}</span>}
+          </FormSection>
+        ) : (
         <FormSection title="Referral (required)" columns={1} className="form-section--wide">
 
           {errors.assignedProviderId && <span className="field-error">{errors.assignedProviderId.message}</span>}
@@ -391,6 +406,8 @@ export function TriageAssessmentFormPage() {
             {(referralCandidates ?? []).length === 0 && <FeedbackState>No providers available.</FeedbackState>}
           </div>
         </FormSection>
+
+        )}
 
         <FormSection title="Notes (optional)" columns={1} className="form-section--wide">
 

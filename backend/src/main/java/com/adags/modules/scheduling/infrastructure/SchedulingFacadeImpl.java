@@ -39,6 +39,13 @@ public class SchedulingFacadeImpl implements SchedulingFacade {
     }
 
     @Override
+    public UUID providerId(UUID appointmentId) {
+        return appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new NoSuchElementException("Appointment not found: " + appointmentId))
+                .providerId();
+    }
+
+    @Override
     public void markAttended(UUID appointmentId, UUID encounterId) {
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new NoSuchElementException("Appointment not found: " + appointmentId));
