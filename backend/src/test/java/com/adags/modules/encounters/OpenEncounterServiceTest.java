@@ -174,6 +174,32 @@ class OpenEncounterServiceTest extends IntegrationTestSupport {
                 "CONSULT_COMPLETE -> PENDING_SETTLEMENT", "PENDING_SETTLEMENT -> CLOSED");
     }
 
+    @Test
+    void scheduledReturnToAnotherClinicChecksInAfterCompletedConsultation() {
+        UUID patientId = insertFixturePatient();
+        UUID originalDepartment = insertFixtureDepartment();
+        UUID returnDepartment = insertFixtureDepartment();
+        UUID actor = bootstrapAdminId();
+        Encounter previous = openEncounterService.checkIn(
+                new OpenEncounterCommand(patientId, originalDepartment, null, actor));
+        encounterRepository.updateState(previous.id(), EncounterState.CONSULT_COMPLETE);
+        Appointment appointment = createFollowUpAppointmentService.create(new CreateFollowUpAppointmentCommand(
+                patientId, previous.id(), java.time.Instant.now().plusSeconds(3600), null, actor));
+
+        OpenEncounterService.CheckInResult result = openEncounterService.checkInResult(
+                new OpenEncounterCommand(patientId, returnDepartment, appointment.id(), actor));
+
+        assertThat(result.existingEncounter()).isFalse();
+        assertThat(result.encounter().id()).isNotEqualTo(previous.id());
+        assertThat(result.encounter().departmentId()).isEqualTo(returnDepartment);
+        assertThat(result.encounter().state()).isEqualTo(EncounterState.AWAITING_TRIAGE);
+        assertThat(encounterRepository.findById(previous.id()).orElseThrow().state()).isEqualTo(EncounterState.CLOSED);
+        Appointment attended = appointmentRepository.findById(appointment.id()).orElseThrow();
+        assertThat(attended.status()).isEqualTo(AppointmentStatus.ATTENDED);
+        assertThat(attended.attendedEncounterId()).isEqualTo(result.encounter().id());
+        assertThat(encounterRepository.findOpenByPatientId(patientId).orElseThrow().id()).isEqualTo(result.encounter().id());
+    }
+
     // 05-receptionist.md ⚠7: "An impatient patient clicked through twice
     // must not produce a duplicate queue entry or a second consultation
     // charge." Fires two real concurrent transactions against the same

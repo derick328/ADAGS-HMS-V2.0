@@ -2,8 +2,10 @@ import { FeedbackState } from '../../shared/components/FeedbackState';
 import { PageHeader } from '../../shared/components/PageHeader';
 import { TableRegion } from '../../shared/components/TableRegion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import type { EncounterResponse } from '../../shared/api/encounters';
-import { resumeEncounter, searchEncounters } from '../../shared/api/encounters';
+import { fetchEncounterById, openEncounter, resumeEncounter, searchEncounters } from '../../shared/api/encounters';
+import { ApiError } from '../../shared/api/client';
 import { fetchExpectedReturnAppointments, cancelOverdueClinic, canCancelOverdueClinic, clinicArrivalLabel, type ClinicAppointment } from '../../shared/api/appointments';
 import { fetchPatientById } from '../../shared/api/patients';
 import { useAuth } from '../../shared/auth/AuthProvider';
@@ -130,6 +132,7 @@ function AwaitingResultsRow({
 
 function FollowUpAppointmentsSection() {
   const { accessToken } = useAuth();
+  const [checkInFeedback, setCheckInFeedback] = useState<{ message: string; error: boolean } | null>(null);
 
   const { data: appointments, isLoading } = useQuery({
     queryKey: ['expected-returns', 'follow-ups'],
@@ -142,8 +145,9 @@ function FollowUpAppointmentsSection() {
     <section className="staff-data-section">
       <h2>Follow-up appointments</h2>
       <p style={{ padding: '0 var(--space-4)', margin: 0, color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>
-        Doctor-booked reviews — checking in opens a new encounter and routes through triage. Check in through Patient Intake.
+        Doctor-booked reviews — check the patient in here when they arrive. A new visit opens and goes to triage.
       </p>
+      {checkInFeedback && <p role={checkInFeedback.error ? 'alert' : 'status'} className={checkInFeedback.error ? 'form-error' : 'badge badge-success'}>{checkInFeedback.message}</p>}
       {isLoading ? (
         <FeedbackState loading>Loading…</FeedbackState>
       ) : !appointments || appointments.length === 0 ? (
@@ -163,7 +167,7 @@ function FollowUpAppointmentsSection() {
           </thead>
           <tbody>
             {appointments.map((a) => (
-              <FollowUpRow key={a.id} appointment={a} />
+              <FollowUpRow key={a.id} appointment={a} onCheckInResult={setCheckInFeedback} />
             ))}
           </tbody>
         </table></TableRegion>
@@ -172,7 +176,10 @@ function FollowUpAppointmentsSection() {
   );
 }
 
-function FollowUpRow({ appointment }: { appointment: ClinicAppointment }) {
+function FollowUpRow({ appointment, onCheckInResult }: {
+  appointment: ClinicAppointment;
+  onCheckInResult: (result: { message: string; error: boolean }) => void;
+}) {
   const { accessToken } = useAuth();
   const { data: patient } = useQuery({
     queryKey: ['patient', appointment.patientId],
@@ -184,6 +191,42 @@ function FollowUpRow({ appointment }: { appointment: ClinicAppointment }) {
   const arrival = clinicArrivalLabel(appointment.scheduledAt);
   const queryClient = useQueryClient();
   const canManage = usePermission('APPOINTMENT_CANCEL');
+  const canCheckIn = usePermission('ENCOUNTER_OPEN');
+  // Older follow-ups have no clinic department. Their source encounter supplies
+  // the facility needed to open the return visit without another desk lookup.
+  const sourceEncounter = useQuery({
+    queryKey: ['encounters', appointment.sourceEncounterId],
+    queryFn: () => fetchEncounterById(appointment.sourceEncounterId!, accessToken as string),
+    enabled: !!accessToken && canCheckIn && !appointment.departmentId && !!appointment.sourceEncounterId,
+  });
+  const checkIn = useMutation({
+    mutationFn: () => openEncounter({
+      patientId: appointment.patientId!,
+      appointmentId: appointment.id,
+      departmentId: appointment.departmentId,
+      facilityId: appointment.departmentId ? undefined : sourceEncounter.data?.facilityId,
+    }, accessToken as string),
+    onSuccess: (encounter) => {
+      const name = patient?.fullName ?? 'Patient';
+      const checkedInForThisAppointment = encounter.appointmentId === appointment.id;
+      onCheckInResult(encounter.existingEncounter && !checkedInForThisAppointment
+        ? { message: `${name} already has an open visit (${encounter.state?.replaceAll('_', ' ').toLowerCase() ?? 'in progress'}). Check the patient record before continuing.`, error: true }
+        : { message: checkedInForThisAppointment && encounter.existingEncounter
+          ? `${name} is already checked in for this appointment.`
+          : `${name} checked in and sent to triage.`, error: false });
+      if (!encounter.existingEncounter || checkedInForThisAppointment) {
+        void queryClient.invalidateQueries({ queryKey: ['expected-returns'] });
+        void queryClient.invalidateQueries({ queryKey: ['appointments'] });
+        void queryClient.invalidateQueries({ queryKey: ['here-now'] });
+        void queryClient.invalidateQueries({ queryKey: ['triage-queue'] });
+        void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      }
+    },
+    onError: (error) => onCheckInResult({
+      message: error instanceof ApiError ? error.message : 'Could not check in the patient. Please try again.',
+      error: true,
+    }),
+  });
   const cancel = useMutation({ mutationFn: () => cancelOverdueClinic(appointment.id!, accessToken as string),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['expected-returns'] }); queryClient.invalidateQueries({ queryKey: ['appointments'] }); } });
 
@@ -194,7 +237,12 @@ function FollowUpRow({ appointment }: { appointment: ClinicAppointment }) {
       <td>{appointment.clinic ?? 'General follow-up'} · {appointment.doctor ?? '—'}</td>
       <td style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>{formatDateTime(appointment.scheduledAt)}</td>
       <td><span className={arrival === 'Overdue' ? 'badge badge-warning' : 'badge badge-info'}>{appointment.status} · {arrival}</span></td>
-      <td>{canManage && appointment.clinicFollowUpId && canCancelOverdueClinic(appointment.scheduledAt) && <button type="button" className="btn btn-ghost" disabled={cancel.isPending} onClick={() => cancel.mutate()}>Cancel appointment</button>}
+      <td style={{ whiteSpace: 'nowrap' }}>
+        {canCheckIn && <button type="button" className="btn btn-primary" disabled={checkIn.isPending || !appointment.id || !appointment.patientId || (!appointment.departmentId && !sourceEncounter.data?.facilityId)} onClick={() => checkIn.mutate()}>
+          {checkIn.isPending ? 'Checking in…' : 'Check in · Send to triage'}
+        </button>}
+        {canCheckIn && !appointment.departmentId && sourceEncounter.isError && <span className="form-error">Could not load the visit facility.</span>}
+        {canManage && appointment.clinicFollowUpId && canCancelOverdueClinic(appointment.scheduledAt) && <button type="button" className="btn btn-ghost" disabled={cancel.isPending || checkIn.isPending} onClick={() => cancel.mutate()}>Cancel appointment</button>}
         {cancel.error && <span className="form-error">Could not cancel appointment.</span>}</td>
     </tr>
   );

@@ -34,10 +34,6 @@ import { usePermission } from '../../shared/auth/usePermission';
 import { formatMoney } from '../../shared/format/money';
 
 // 06-triage.md §2/§4/§5/§6 — Screen 2, the Triage Assessment Form.
-// No `infection_type` enum and no isolation_required auto-set.
-//     infectionRisk is a bare boolean server-side; §7.5 of the real spec
-//     flags this explicitly as "decoration... no downstream effect" and
-//     unresolved, not a built feature this form can wire into.
 // Similarly no "reason for choosing a specialist" field — no such column
 // exists on SubmitTriageAssessmentCommand either.
 //
@@ -114,14 +110,18 @@ export function TriageAssessmentFormPage() {
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { fallRisk: false, infectionRisk: false, dangerSigns: [] },
+    defaultValues: { dangerSigns: [] },
   });
 
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     if (hydrated) return;
     if (ownDraft?.formState && Object.keys(ownDraft.formState).length > 0) {
-      const { hasPain: _hasPain, painScore: _painScore, painLocation: _painLocation, ...formState } = ownDraft.formState;
+      const {
+        hasPain: _hasPain, painScore: _painScore, painLocation: _painLocation,
+        fallRisk: _fallRisk, fallScore: _fallScore, infectionRisk: _infectionRisk,
+        ...formState
+      } = ownDraft.formState;
       reset(formState as Values);
       setHydrated(true);
     } else if (ownDraft === null) {
@@ -130,7 +130,6 @@ export function TriageAssessmentFormPage() {
   }, [ownDraft, hydrated, reset]);
 
   const priority = watch('priority');
-  const fallRisk = watch('fallRisk');
   const immediateReason = watch('immediateReason');
   const dangerSigns = watch('dangerSigns') ?? [];
   const weightKg = watch('weightKg');
@@ -244,9 +243,8 @@ export function TriageAssessmentFormPage() {
       expectedEncounterVersion: encounter.version,
       assignedProviderId: values.assignedProviderId,
       hasPain: false,
-      fallRisk: values.fallRisk,
-      fallScore: values.fallRisk ? values.fallScore : undefined,
-      infectionRisk: values.infectionRisk,
+      fallRisk: false,
+      infectionRisk: false,
       // Priority is optional in the UI — the backend column is NOT NULL and
       // downstream queue ordering assumes a value, so we default a blank
       // selection to NON_URGENT rather than reject on submit.
@@ -350,18 +348,6 @@ export function TriageAssessmentFormPage() {
             <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>BMI: {bmi.toFixed(1)} (computed, not enterable)</p>
           )}
         </FormSection>
-
-        <FormSection title="Risk assessment" columns={1}>
-
-          <Checkbox  className="clinical-choice" {...register('fallRisk')} label={<>Fall risk</>} />
-          {fallRisk && (
-            <FormRow label="Fall risk score" error={errors.fallScore?.message}>
-              <input className="clinical-control" type="number" {...register('fallScore', { valueAsNumber: true })} style={fieldStyle} />
-            </FormRow>
-          )}
-          <Checkbox  className="clinical-choice" {...register('infectionRisk')} label={<>Infection risk</>} />
-        </FormSection>
-
 
         <FormSection title="Triage priority (optional)" columns={1}>
 
@@ -555,7 +541,6 @@ const FIELD_LABELS: Record<string, string> = {
   spo2Pct: 'SpO₂',
   weightKg: 'Weight',
   heightCm: 'Height',
-  fallScore: 'Fall risk score',
   priority: 'Triage priority',
   immediateReason: 'IMMEDIATE reason',
   immediateReasonOtherText: 'IMMEDIATE reason description',
@@ -593,9 +578,6 @@ function buildSchema() {
       spo2Pct: z.number({ invalid_type_error: 'Enter the SpO2' }),
       weightKg: z.number({ invalid_type_error: 'Enter the weight' }).positive('Enter a weight greater than 0'),
       heightCm: z.number({ invalid_type_error: 'Enter the height' }).positive('Enter a height greater than 0'),
-      fallRisk: z.boolean(),
-      fallScore: z.number().optional(),
-      infectionRisk: z.boolean(),
       // Optional. An untouched radio group hands react-hook-form `null`, and
       // cancelling the IMMEDIATE modal sets it to '' — neither of which a bare
       // `.optional()` enum accepts ("Expected '…', received null"). Coerce both

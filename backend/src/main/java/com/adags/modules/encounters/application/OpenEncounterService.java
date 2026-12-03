@@ -65,8 +65,7 @@ public class OpenEncounterService {
             boolean completed = previous.state() == EncounterState.CONSULT_COMPLETE
                     || previous.state() == EncounterState.PENDING_SETTLEMENT;
             if (!completed
-                    || (command.facilityId() != null && !command.facilityId().equals(previous.facilityId()))
-                    || (command.departmentId() != null && !command.departmentId().equals(previous.departmentId()))) {
+                    || (command.facilityId() != null && !command.facilityId().equals(previous.facilityId()))) {
                 return new CheckInResult(previous, true);
             }
         }

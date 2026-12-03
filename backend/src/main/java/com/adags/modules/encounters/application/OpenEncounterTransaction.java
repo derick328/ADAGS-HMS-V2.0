@@ -40,15 +40,14 @@ class OpenEncounterTransaction {
     @Transactional
     OpenEncounterService.CheckInResult runAfterCompletedVisit(Encounter toInsert, UUID actorUserId) {
         // The lock serializes a new arrival with another check-in or a state change.
-        // Only a clinically completed visit in the same department can be
-        // finalized by this receptionist action.
+        // A clinically completed visit at this facility can be finalized even
+        // when the scheduled return is to a different clinic department.
         var current = encounterRepository.findOpenByPatientIdForUpdate(toInsert.patientId());
         if (current.isPresent()) {
             Encounter previous = current.get();
             if ((previous.state() != EncounterState.CONSULT_COMPLETE
                     && previous.state() != EncounterState.PENDING_SETTLEMENT)
-                    || !toInsert.facilityId().equals(previous.facilityId())
-                    || (toInsert.departmentId() != null && !toInsert.departmentId().equals(previous.departmentId()))) {
+                    || !toInsert.facilityId().equals(previous.facilityId())) {
                 return new OpenEncounterService.CheckInResult(previous, true);
             }
             if (previous.state() == EncounterState.CONSULT_COMPLETE) {

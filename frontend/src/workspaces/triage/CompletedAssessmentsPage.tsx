@@ -23,7 +23,7 @@ import { dayRange, formatDateTime, todayLocalDate } from '../../shared/format/da
 //
 // Printable per assessment prints exactly the fields this screen already
 // has — chief complaint, symptoms, allergies, comorbidities, mode of
-// ambulation, pain/fall/infection risk, pregnancy status, priority and its
+// ambulation, pain, pregnancy status, priority and its
 // reason, notes, who/when. Deliberately NOT included: the vitals recorded
 // alongside it. VitalSigns has no read endpoint anywhere in the backend —
 // only ever written, during triage submission and ward rounds — so
@@ -225,8 +225,6 @@ function PrintOverlay({ assessment, onClose }: { assessment: CompletedTriageAsse
         <DetailRow label="Comorbidities" value={assessment.comorbidities} />
         <DetailRow label="Mode of ambulation" value={assessment.modeOfAmbulation} />
         <DetailRow label="Pain" value={assessment.hasPain ? `${assessment.painScore}/10 at ${assessment.painLocation}` : 'None'} />
-        <DetailRow label="Fall risk" value={assessment.fallRisk ? `Yes (score ${assessment.fallScore})` : 'No'} />
-        <DetailRow label="Infection risk" value={assessment.infectionRisk ? 'Yes' : 'No'} />
         {assessment.pregnancyStatus && <DetailRow label="Pregnancy status" value={assessment.pregnancyStatus} />}
         {assessment.notes && <DetailRow label="Notes" value={assessment.notes} />}
         <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)', marginTop: 'var(--space-3)' }}>
