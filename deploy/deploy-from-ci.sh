@@ -44,7 +44,9 @@ compose=(docker compose --env-file .env.production -f compose.production.yml -f 
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --build
 
-for attempt in {1..30}; do
+# A cold backend build can need more than a minute to finish Spring startup
+# and Flyway validation on the VPS. Give it three minutes before failing.
+for attempt in {1..90}; do
     if curl -fsS --max-time 5 -H "Host: $app_domain" \
         http://127.0.0.1:18080/actuator/health 2>/dev/null | grep -q '"status":"UP"'; then
         "${compose[@]}" ps
@@ -54,6 +56,6 @@ for attempt in {1..30}; do
     sleep 2
 done
 
-"${compose[@]}" logs --tail=100 backend caddy >&2
+"${compose[@]}" logs --tail=100 backend >&2
 echo "Deployment health check failed" >&2
 exit 1
