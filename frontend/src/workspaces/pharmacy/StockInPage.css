@@ -14,4 +14,6 @@
 .stock-in-calculation { margin: 0; padding: var(--space-4); background: var(--green-100); border-radius: var(--radius); line-height: 1.6; }
 .stock-in-total { font-weight: var(--weight-bold); text-align: right; font-variant-numeric: tabular-nums; }
 .stock-in-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: flex-end; padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.stock-in-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); margin-block: var(--space-4); }
+.stock-in-pagination span { color: var(--text-secondary); font-size: var(--text-sm); }
 @media (max-width: 720px) { .stock-in-grid { grid-template-columns: minmax(0, 1fr); } .stock-in-card, .stock-in-line { padding: var(--space-4); } .stock-in-actions .btn { flex: 1 1 180px; } }

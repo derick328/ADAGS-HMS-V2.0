@@ -22,6 +22,26 @@ vi.mock('../../shared/components/Combobox', () => ({
 }));
 
 describe('pharmacy stock in pack counts', () => {
+  it('shows 15 delivery medicines per page and keeps earlier lines when adding or removing one', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><StockInPage /></QueryClientProvider>);
+    const add = screen.getByRole('button', { name: /Add another medicine/ });
+    for (let index = 1; index < 16; index += 1) fireEvent.click(add);
+
+    const pages = screen.getByRole('navigation', { name: 'Medicine entry pages' });
+    expect(within(pages).getByText('Showing medicines 16–16 of 16 · Page 2 of 2')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: /^Medicine \d+$/ })).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Medicine 16' })).toBeInTheDocument();
+
+    fireEvent.click(within(pages).getByRole('button', { name: 'Previous' }));
+    expect(screen.getAllByRole('heading', { name: /^Medicine \d+$/ })).toHaveLength(15);
+    expect(screen.getByRole('heading', { name: 'Medicine 1' })).toBeInTheDocument();
+    fireEvent.click(within(pages).getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove medicine' }));
+    expect(screen.queryByRole('navigation', { name: 'Medicine entry pages' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Medicine 15' })).toBeInTheDocument();
+  });
+
   it('shows blister and pill fields for the selected medicine pack and calculates accepted units', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><StockInPage /></QueryClientProvider>);
