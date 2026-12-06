@@ -73,6 +73,11 @@ public class JdbcPatientRepository implements PatientRepository {
 
     @Override
     public List<PatientSearchResult> search(String query, int limit) {
+        return search(query, limit, null);
+    }
+
+    @Override
+    public List<PatientSearchResult> search(String query, int limit, Boolean imported) {
         // Token-based AND match. The query is split on whitespace and every
         // token must appear somewhere in a searchable field. Matching each
         // name column on the whole string instead would make a full-name
@@ -87,6 +92,11 @@ public class JdbcPatientRepository implements PatientRepository {
         MapSqlParameterSource params = new MapSqlParameterSource().addValue("limit", limit);
 
         StringBuilder where = new StringBuilder("merged_into_id IS NULL");
+        if (imported != null) {
+            where.append(imported
+                    ? " AND EXISTS (SELECT 1 FROM legacy_patient_link l WHERE l.patient_id = patient.id)"
+                    : " AND NOT EXISTS (SELECT 1 FROM legacy_patient_link l WHERE l.patient_id = patient.id)");
+        }
         int i = 0;
         for (String token : tokens) {
             if (token.isEmpty()) {
@@ -131,13 +141,18 @@ public class JdbcPatientRepository implements PatientRepository {
 
     @Override
     public List<PatientListResult> listRecent(Instant from, Instant to, String payerFilter, int offset, int limit) {
+        return listRecent(from, to, payerFilter, offset, limit, null);
+    }
+
+    @Override
+    public List<PatientListResult> listRecent(Instant from, Instant to, String payerFilter, int offset, int limit, Boolean imported) {
         MapSqlParameterSource params = new MapSqlParameterSource();
         String sql = """
                 SELECT p.id, p.hospital_no, p.given_name, p.middle_name, p.family_name,
                        p.date_of_birth, p.dob_is_estimated, p.phone, p.created_at,
                        s.code  AS scheme_code,
                        s.name  AS scheme_name
-                """ + listFromWhere(from, to, payerFilter, params)
+                """ + listFromWhere(from, to, payerFilter, imported, params)
                 + " ORDER BY p.created_at DESC, p.id DESC OFFSET :offset LIMIT :limit";
         params.addValue("offset", offset);
         params.addValue("limit", limit);
@@ -163,8 +178,13 @@ public class JdbcPatientRepository implements PatientRepository {
 
     @Override
     public long countRecent(Instant from, Instant to, String payerFilter) {
+        return countRecent(from, to, payerFilter, null);
+    }
+
+    @Override
+    public long countRecent(Instant from, Instant to, String payerFilter, Boolean imported) {
         MapSqlParameterSource params = new MapSqlParameterSource();
-        String sql = "SELECT count(*) " + listFromWhere(from, to, payerFilter, params);
+        String sql = "SELECT count(*) " + listFromWhere(from, to, payerFilter, imported, params);
         Long count = jdbcTemplate.queryForObject(sql, params, Long.class);
         return count == null ? 0L : count;
     }
@@ -177,7 +197,7 @@ public class JdbcPatientRepository implements PatientRepository {
     // patient — an admin scanning the list wants to see the payer they
     // will bill against, not every historical policy stitched into
     // duplicate rows.
-    private String listFromWhere(Instant from, Instant to, String payerFilter, MapSqlParameterSource params) {
+    private String listFromWhere(Instant from, Instant to, String payerFilter, Boolean imported, MapSqlParameterSource params) {
         StringBuilder sql = new StringBuilder("""
                 FROM patient p
                 LEFT JOIN LATERAL (
@@ -192,6 +212,12 @@ public class JdbcPatientRepository implements PatientRepository {
                 LEFT JOIN insurance_scheme s ON s.id = active_policy.scheme_id
                 WHERE p.merged_into_id IS NULL
                 """);
+
+        if (imported != null) {
+            sql.append(imported
+                    ? " AND EXISTS (SELECT 1 FROM legacy_patient_link l WHERE l.patient_id = p.id)"
+                    : " AND NOT EXISTS (SELECT 1 FROM legacy_patient_link l WHERE l.patient_id = p.id)");
+        }
 
         if (from != null) {
             sql.append(" AND p.created_at >= :from");
@@ -216,8 +242,16 @@ public class JdbcPatientRepository implements PatientRepository {
 
     @Override
     public long countCreatedBetween(Instant from, Instant to) {
+        return countCreatedBetween(from, to, null);
+    }
+
+    @Override
+    public long countCreatedBetween(Instant from, Instant to, Boolean imported) {
+        String originFilter = imported == null ? "" : imported
+                ? " AND EXISTS (SELECT 1 FROM legacy_patient_link l WHERE l.patient_id = patient.id)"
+                : " AND NOT EXISTS (SELECT 1 FROM legacy_patient_link l WHERE l.patient_id = patient.id)";
         Long count = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM patient WHERE created_at >= :from AND created_at < :to",
+                "SELECT count(*) FROM patient WHERE created_at >= :from AND created_at < :to" + originFilter,
                 new MapSqlParameterSource()
                         .addValue("from", Timestamp.from(from))
                         .addValue("to", Timestamp.from(to)),

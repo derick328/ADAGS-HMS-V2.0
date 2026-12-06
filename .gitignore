@@ -12,6 +12,8 @@ backend/out/
 
 # OS
 .DS_Store
+__pycache__/
+*.pyc
 
 # Local env overrides — never commit real secrets
 .env

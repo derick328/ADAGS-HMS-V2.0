@@ -133,6 +133,7 @@ export function App() {
         <Route path="revenue" element={<RevenuePage />} />
         <Route path="payment-bypass-waivers" element={<PaymentBypassWaiverPage />} />
         <Route path="patients" element={<PatientsPage />} />
+        <Route path="imported-patients" element={<PatientsPage importedOnly />} />
         <Route path="tat" element={<TatPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="departments" element={<DepartmentsPage />} />

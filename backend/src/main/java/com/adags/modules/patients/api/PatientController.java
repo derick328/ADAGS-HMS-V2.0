@@ -3,6 +3,7 @@ package com.adags.modules.patients.api;
 import com.adags.modules.patients.application.RegisterPatientCommand;
 import com.adags.modules.patients.application.RegisterPatientService;
 import com.adags.modules.patients.application.SearchPatientsService;
+import com.adags.modules.patients.application.LegacyPatientOriginService;
 import com.adags.modules.patients.domain.InsurancePolicy;
 import com.adags.modules.patients.domain.NextOfKin;
 import com.adags.modules.patients.domain.Patient;
@@ -44,17 +45,20 @@ public class PatientController {
     private final SearchPatientsService searchPatientsService;
     private final PatientRepository patientRepository;
     private final AuthorizationService authorizationService;
+    private final LegacyPatientOriginService legacyPatientOriginService;
 
     public PatientController(
             RegisterPatientService registerPatientService,
             SearchPatientsService searchPatientsService,
             PatientRepository patientRepository,
-            AuthorizationService authorizationService
+            AuthorizationService authorizationService,
+            LegacyPatientOriginService legacyPatientOriginService
     ) {
         this.registerPatientService = registerPatientService;
         this.searchPatientsService = searchPatientsService;
         this.patientRepository = patientRepository;
         this.authorizationService = authorizationService;
+        this.legacyPatientOriginService = legacyPatientOriginService;
     }
 
     @PostMapping
@@ -73,20 +77,21 @@ public class PatientController {
                 request.notSamePersonConfirmationReason());
 
         Patient saved = registerPatientService.register(command);
-        return PatientResponse.from(saved);
+        return PatientResponse.from(saved, false);
     }
 
     @GetMapping("/search")
     public List<PatientSearchResult> search(
             @RequestParam("q") String query,
             @RequestParam(value = "limit", defaultValue = "20") int limit,
+            @RequestParam(value = "imported", required = false) Boolean imported,
             @AuthenticationPrincipal Actor actor
     ) {
         // Unscoped — see class comment: no facility_id to check a scope against.
         if (!authorizationService.hasPermission(actor, "PATIENT_SEARCH")) {
             throw new AccessDeniedException("Missing permission: PATIENT_SEARCH");
         }
-        return searchPatientsService.search(query, limit, actor.userId());
+        return searchPatientsService.search(query, limit, actor.userId(), imported);
     }
 
     // Admin Patients page and the doctor workspace's "All patients" tab open
@@ -101,12 +106,13 @@ public class PatientController {
             @RequestParam(value = "payer", required = false) String payer,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "pageSize", defaultValue = "50") int pageSize,
+            @RequestParam(value = "imported", required = false) Boolean imported,
             @AuthenticationPrincipal Actor actor
     ) {
         if (!authorizationService.hasPermission(actor, "PATIENT_SEARCH")) {
             throw new AccessDeniedException("Missing permission: PATIENT_SEARCH");
         }
-        return searchPatientsService.listRecent(from, to, payer, page, pageSize, actor.userId());
+        return searchPatientsService.listRecent(from, to, payer, page, pageSize, actor.userId(), imported);
     }
 
     // 05-receptionist.md §3's "Registered today" dashboard tile — a count,
@@ -116,12 +122,14 @@ public class PatientController {
     public long registeredCount(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(value = "imported", required = false) Boolean imported,
             @AuthenticationPrincipal Actor actor
     ) {
         if (!authorizationService.hasPermission(actor, "PATIENT_SEARCH")) {
             throw new AccessDeniedException("Missing permission: PATIENT_SEARCH");
         }
-        return patientRepository.countCreatedBetween(from, to);
+        return imported == null ? patientRepository.countCreatedBetween(from, to)
+                : patientRepository.countCreatedBetween(from, to, imported);
     }
 
     @GetMapping("/{id}")
@@ -132,7 +140,7 @@ public class PatientController {
         }
         Patient patient = patientRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Patient not found: " + id));
-        return PatientResponse.from(patient);
+        return PatientResponse.from(patient, legacyPatientOriginService.isImported(patient.id()));
     }
 
     private NextOfKin toNextOfKin(NextOfKinRequest request) {

@@ -94,6 +94,30 @@ class PatientListPaginationTest extends IntegrationTestSupport {
                 .hasSize(2);
     }
 
+    @Test
+    void importedAndRegularPagesAndSearchesStaySeparate() {
+        List<UUID> ids = insertPatients(2);
+        UUID imported = ids.get(0);
+        UUID regular = ids.get(1);
+        jdbcTemplate.update("""
+                INSERT INTO legacy_patient_link
+                    (source_system, source_patient_id, patient_id, imported_by, match_method, source_payload)
+                VALUES ('TEST', :sourceId, :patientId, :actorId, 'CREATED', '{}'::jsonb)
+                """, new MapSqlParameterSource().addValue("sourceId", UUID.randomUUID())
+                .addValue("patientId", imported).addValue("actorId", UUID.randomUUID()));
+
+        assertThat(patientRepository.countRecent(null, null, null, false)).isEqualTo(1);
+        assertThat(patientRepository.countRecent(null, null, null, true)).isEqualTo(1);
+        assertThat(patientRepository.listRecent(null, null, null, 0, PAGE_SIZE, false))
+                .extracting(PatientListResult::id).containsExactly(regular);
+        assertThat(patientRepository.listRecent(null, null, null, 0, PAGE_SIZE, true))
+                .extracting(PatientListResult::id).containsExactly(imported);
+        assertThat(patientRepository.search("Mhidze", 20, false))
+                .extracting(result -> result.id()).containsExactly(regular);
+        assertThat(patientRepository.search("Mhidze", 20, true))
+                .extracting(result -> result.id()).containsExactly(imported);
+    }
+
     /** Returns the ids in the order the list orders them — newest registration first. */
     private List<UUID> insertPatients(int count) {
         Instant base = Instant.now().truncatedTo(ChronoUnit.MILLIS);

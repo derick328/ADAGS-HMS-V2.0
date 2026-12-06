@@ -20,5 +20,9 @@
 .patient-profile-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin: var(--space-4) 0 0; }
 .patient-profile-details dt { color: var(--text-muted); font-size: var(--text-xs); }
 .patient-profile-details dd { margin: var(--space-1) 0 0; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.legacy-registration-entry + .legacy-registration-entry { border-top: 1px solid var(--border); margin-top: var(--space-4); padding-top: var(--space-4); }
+.legacy-registration-entry h4 { margin: var(--space-4) 0 var(--space-2); }
+.legacy-registration-group h5 { margin: var(--space-4) 0 0; color: var(--text-secondary); }
+.legacy-registration-group .patient-profile-details { margin-top: var(--space-2); }
 @media (max-width: 700px) { .patient-profile-details { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .patient-profile-details { grid-template-columns: 1fr; } }

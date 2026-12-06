@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { LabResultAttachments } from '../../shared/components/LabResultAttachments';
 import { FeedbackState } from '../../shared/components/FeedbackState';
 import { fetchConsultationRecordsByEncounter, fetchDiagnosesByEncounter } from '../../shared/api/clinical';
+import { fetchLegacyClinicalHistory } from '../../shared/api/legacyClinicalHistory';
 import { fetchEncountersByPatient, type EncounterResponse } from '../../shared/api/encounters';
 import { fetchLabOrdersByEncounter } from '../../shared/api/labOrders';
 import { fetchLabResultsByOrder } from '../../shared/api/labResults';
@@ -12,21 +13,25 @@ import { fetchTriageHistoryByEncounter } from '../../shared/api/triage';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { usePermission } from '../../shared/auth/usePermission';
 import { formatDateTime } from '../../shared/format/date';
+import { LegacyClinicalHistory } from './LegacyClinicalHistory';
 
 export function PreviousMedicalHistory({ patientId, currentEncounterId }: { patientId?: string; currentEncounterId: string }) {
   const { accessToken } = useAuth();
   const canSee = usePermission('PATIENT_READ_VISIT_HISTORY');
   const encounters = useQuery({ queryKey: ['encounters', 'by-patient', patientId],
     queryFn: () => fetchEncountersByPatient(patientId!, accessToken!), enabled: !!patientId && !!accessToken && canSee });
+  const legacy = useQuery({ queryKey: ['legacy-clinical-history', patientId],
+    queryFn: () => fetchLegacyClinicalHistory(patientId!, accessToken!), enabled: !!patientId && !!accessToken && canSee });
   if (!canSee || !patientId) return null;
   const current = encounters.data?.find(e => e.id === currentEncounterId);
   const prior = (encounters.data ?? []).filter(e => e.id !== currentEncounterId && e.state !== 'CANCELLED_IN_ERROR' &&
     (!current?.createdAt || (e.createdAt ?? '') <= current.createdAt)).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   return <section className="history-panel" aria-label="Previous medical history">
     <h2>Previous medical history</h2>
+    <LegacyClinicalHistory records={legacy.data ?? []} loading={legacy.isLoading} error={legacy.isError} embedded />
     {encounters.isLoading ? <FeedbackState loading>Loading previous visits…</FeedbackState> :
       encounters.isError ? <FeedbackState>Previous visits could not be loaded.</FeedbackState> :
-      prior.length === 0 ? <FeedbackState>No earlier visits on record.</FeedbackState> :
+      prior.length === 0 ? <FeedbackState>No earlier visits in this system.</FeedbackState> :
       prior.map(e => <HistoryEncounter key={e.id} encounter={e} />)}
   </section>;
 }

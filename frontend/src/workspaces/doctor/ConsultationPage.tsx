@@ -43,6 +43,7 @@ import { searchItems, type ItemSearchResultResponse } from '../../shared/api/ite
 import { fetchLabOrdersByEncounter, placeLabOrder, type LabOrderUrgency } from '../../shared/api/labOrders';
 import { fetchLabTests, fetchPendingLabClassifications } from '../../shared/api/labTests';
 import { fetchPatientById, type PatientResponse } from '../../shared/api/patients';
+import { fetchVisitSummaries } from '../../shared/api/presence';
 import { searchPriceCatalog, type PriceCatalogItemResponse } from '../../shared/api/priceCatalog';
 import { placePrescription, type PrescriptionFrequency } from '../../shared/api/prescriptions';
 import { fetchMedicinePackaging } from '../../shared/api/medicinePackaging';
@@ -259,9 +260,16 @@ function ConsultationWorkspace({
     queryFn: () => fetchEncountersByPatient(encounter!.patientId!, accessToken as string),
     enabled: !!accessToken && !!encounter?.patientId,
   });
+  const visitSummary = useQuery({
+    queryKey: ['visit-summaries', encounter?.facilityId, encounter?.patientId],
+    queryFn: () => fetchVisitSummaries(encounter!.facilityId!, [encounter!.patientId!], accessToken as string),
+    enabled: !!accessToken && !!encounter?.facilityId && !!encounter?.patientId,
+  });
   const validVisits = (history.data ?? []).filter(e => e.state !== 'CANCELLED_IN_ERROR');
   const previousVisits = validVisits.filter(e => e.id !== encounterId && (!encounter?.createdAt || (e.createdAt ?? '') <= encounter.createdAt));
   const lastVisit = previousVisits.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))[0];
+  const totalVisitCount = visitSummary.data?.[0]?.totalVisits ?? validVisits.length;
+  const previousVisitCount = Math.max(previousVisits.length, totalVisitCount - 1);
 
   const patientAge = ageFromDob(patient?.dateOfBirth);
 
@@ -282,10 +290,10 @@ function ConsultationWorkspace({
         </div>
       </section>}
       <section className="consultation-visit-summary" aria-label="Patient visit summary">
-        <strong>{history.isLoading ? 'Loading visit history…' : history.isError ? 'Visit history unavailable' : previousVisits.length === 0 ? 'New patient visit' : 'Returning patient'}</strong>
-        <span>Total visits: {history.isLoading ? '…' : validVisits.length}</span>
-        <span>Previous visits: {history.isLoading ? '…' : previousVisits.length}</span>
-        <span>Last visit: {lastVisit ? formatWeekdayDate(lastVisit.createdAt) : 'None'}</span>
+        <strong>{visitSummary.isLoading ? 'Loading visit history…' : visitSummary.isError && history.isError ? 'Visit history unavailable' : previousVisitCount === 0 ? 'New patient visit' : 'Returning patient'}</strong>
+        <span>Total visits: {visitSummary.isLoading ? '…' : totalVisitCount}</span>
+        <span>Previous visits: {visitSummary.isLoading ? '…' : previousVisitCount}</span>
+        <span>Last visit: {lastVisit ? formatWeekdayDate(lastVisit.createdAt) : previousVisitCount > 0 ? 'Previous system' : 'None'}</span>
         <span className={allergiesError || (allergies?.length ?? 0) > 0 ? 'consultation-allergy-alert' : 'consultation-allergy-clear'}>Allergies: {allergiesError ? 'Unavailable' : allergies == null ? 'Loading…' : allergies.length ? allergies.map(a => a.description).join(', ') : 'None recorded'}</span>
       </section>
       <PreviousMedicalHistory patientId={encounter?.patientId} currentEncounterId={encounterId} />

@@ -5,6 +5,7 @@ import { fetchClinicCategories, fetchClinicCatalogue, fetchMyClinics } from '../
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchEncounterById, fetchEncountersByPatient, searchEncounters, type EncounterResponse } from '../../shared/api/encounters';
 import { fetchPatientById } from '../../shared/api/patients';
+import { fetchVisitSummaries } from '../../shared/api/presence';
 import { fetchPatientAppointments } from '../../shared/api/appointments';
 import { searchCompletedAssessments, type CompletedTriageAssessmentResponse, type TriagePriority } from '../../shared/api/triage';
 import { useAuth } from '../../shared/auth/AuthProvider';
@@ -155,10 +156,10 @@ function EncounterIdentity({ encounterId }: { encounterId: string }) {
     enabled: accessToken != null,
     staleTime: 60_000,
   });
-  return <PatientLabel patientId={encounter?.patientId} currentEncounterId={encounterId} appointmentId={encounter?.appointmentId} />;
+  return <PatientLabel patientId={encounter?.patientId} facilityId={encounter?.facilityId} currentEncounterId={encounterId} appointmentId={encounter?.appointmentId} />;
 }
 
-function PatientLabel({ patientId, currentEncounterId, appointmentId }: { patientId?: string; currentEncounterId: string; appointmentId?: string }) {
+function PatientLabel({ patientId, facilityId, currentEncounterId, appointmentId }: { patientId?: string; facilityId?: string; currentEncounterId: string; appointmentId?: string }) {
   const { accessToken } = useAuth();
   const { data: patient } = useQuery({
     queryKey: ['patients', patientId],
@@ -172,10 +173,14 @@ function PatientLabel({ patientId, currentEncounterId, appointmentId }: { patien
   const priorClinicVisits = clinicHistory.data?.filter(a => a.clinicFollowUpId === clinicAppointment?.clinicFollowUpId && a.status === 'ATTENDED' && a.id !== appointmentId).length ?? 0;
   const history = useQuery({ queryKey: ['encounters', 'by-patient', patientId],
     queryFn: () => fetchEncountersByPatient(patientId!, accessToken as string), enabled: !!accessToken && !!patientId, staleTime: 60_000 });
+  const visitSummary = useQuery({ queryKey: ['visit-summaries', facilityId, patientId],
+    queryFn: () => fetchVisitSummaries(facilityId!, [patientId!], accessToken!), enabled: !!accessToken && !!facilityId && !!patientId });
   if (!patientId) return <span>Loading…</span>;
   const valid = (history.data ?? []).filter(e => e.state !== 'CANCELLED_IN_ERROR');
   const current = valid.find(e => e.id === currentEncounterId);
   const prior = valid.filter(e => e.id !== currentEncounterId && (!current?.createdAt || (e.createdAt ?? '') <= current.createdAt)).sort((a,b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+  const totalVisits = visitSummary.data?.[0]?.totalVisits ?? valid.length;
+  const previousVisits = Math.max(prior.length, totalVisits - 1);
 
   const age = patient?.dateOfBirth ? ageFromDob(patient.dateOfBirth) : null;
   return (
@@ -184,8 +189,8 @@ function PatientLabel({ patientId, currentEncounterId, appointmentId }: { patien
       {clinicAppointment && <span className="badge badge-info" style={{ marginLeft: 8 }}>Clinic Follow-Up · {clinicAppointment.clinic} · Scheduled {formatDateTime(clinicAppointment.scheduledAt)} · Arrived {formatDateTime(clinicAppointment.arrivedAt)} · {priorClinicVisits} prior clinic visits</span>}
       {age != null && ` · ${age}${patient?.gender?.[0] ?? ''}`}
       {patient?.hospitalNo && ` · ${patient.hospitalNo}`}
-      {history.isLoading ? ' · Loading visits…' : history.isError ? ' · Visit history unavailable' :
-        ` · ${prior.length === 0 ? 'New' : 'Returning'} · ${valid.length} visit${valid.length === 1 ? '' : 's'} · ${prior.length} previous · Last ${prior[0]?.createdAt ? new Intl.DateTimeFormat('en-TZ', { dateStyle: 'medium', timeZone: 'Africa/Dar_es_Salaam' }).format(new Date(prior[0].createdAt)) : 'none'}`}
+      {visitSummary.isLoading ? ' · Loading visits…' : visitSummary.isError && history.isError ? ' · Visit history unavailable' :
+        ` · ${previousVisits === 0 ? 'New' : 'Returning'} · ${totalVisits} visit${totalVisits === 1 ? '' : 's'} · ${previousVisits} previous · Last ${prior[0]?.createdAt ? new Intl.DateTimeFormat('en-TZ', { dateStyle: 'medium', timeZone: 'Africa/Dar_es_Salaam' }).format(new Date(prior[0].createdAt)) : previousVisits > 0 ? 'previous system' : 'none'}`}
     </span>
   );
 }

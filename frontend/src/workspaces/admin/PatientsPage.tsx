@@ -9,6 +9,7 @@ import { TableRegion } from '../../shared/components/TableRegion';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { searchInvoices, type InvoiceResponse } from '../../shared/api/invoices';
+import { fetchLegacyRegistration, type RegistrationField } from '../../shared/api/legacyRegistration';
 import { fetchPresence, fetchVisitSummaries } from '../../shared/api/presence';
 import { useAdminFacilityId } from '../../shared/auth/useFacilityScope';
 import {
@@ -26,7 +27,8 @@ import { formatMoney } from '../../shared/format/money';
 import { TatPatientHistory } from './TatPatientHistory';
 
 // 18-admin.md §3.1: identity + hospital number + invoice history, no
-// clinical (R2). Landing view puts three registration counts (today /
+// clinical (R2). Imported profiles also show the old receptionist's
+// registration fields, excluding the source clinical payload. Landing view puts three registration counts (today /
 // month / year) across the top, then the always-visible filter row
 // (search + payer + date range + outstanding-only), then the results
 // table.
@@ -38,7 +40,7 @@ import { TatPatientHistory } from './TatPatientHistory';
 // the list and, once a patient is picked, their invoice history — one
 // filter panel, two stages, no reapply. Search still overrides the
 // list when submitted.
-export function PatientsPage() {
+export function PatientsPage({ importedOnly = false }: { importedOnly?: boolean }) {
   const { accessToken } = useAuth();
   const canReadInvoices = usePermission('INVOICE_READ');
 
@@ -55,13 +57,13 @@ export function PatientsPage() {
   const searchActive = submittedQuery.trim() !== '';
 
   const { data: searchResults, isLoading: searchLoading, isError: searchError } = useQuery({
-    queryKey: ['patients', 'search', submittedQuery],
-    queryFn: () => searchPatients(submittedQuery, accessToken as string),
+    queryKey: ['patients', 'search', submittedQuery, importedOnly],
+    queryFn: () => searchPatients(submittedQuery, accessToken as string, importedOnly),
     enabled: accessToken != null && searchActive,
   });
 
   const { data: recentResults, isLoading: recentLoading, isError: recentError } = useQuery({
-    queryKey: ['patients', 'recent', from, to, payerFilter],
+    queryKey: ['patients', 'recent', from, to, payerFilter, importedOnly],
     queryFn: () =>
       listRecentPatients(
         {
@@ -69,6 +71,7 @@ export function PatientsPage() {
           to: to ? `${to}T23:59:59Z` : undefined,
           payer: payerFilter === 'ALL' ? undefined : payerFilter,
           pageSize: 50,
+          imported: importedOnly,
         },
         accessToken as string,
       ),
@@ -89,9 +92,11 @@ export function PatientsPage() {
 
   return (
     <div className="admin-patients-page">
-      <PageHeader title={<>Patients</>} description={<>Identity, hospital number, and invoice history. Clinical detail is restricted to clinical workspaces.</>} />
+      <PageHeader title={importedOnly ? <>Imported patients</> : <>Patients</>} description={importedOnly
+        ? <>Patients brought from the previous system. Open a patient to see their original registration details.</>
+        : <>Patients registered in this system. Clinical detail is restricted to clinical workspaces.</>} />
 
-      <PatientSummary accessToken={accessToken} />
+      <PatientSummary accessToken={accessToken} importedOnly={importedOnly} />
 
       <section
         style={{
@@ -314,6 +319,7 @@ export function PatientsPage() {
       {selected && (
         <PatientDetailCard
           patient={selected}
+          showLegacyRegistration={importedOnly && selected.importedPatient === true}
           showInvoices={canReadInvoices}
           accessToken={accessToken}
           payerFilter={payerFilter}
@@ -326,22 +332,22 @@ export function PatientsPage() {
   );
 }
 
-function PatientSummary({ accessToken }: { accessToken: string | null }) {
+function PatientSummary({ accessToken, importedOnly }: { accessToken: string | null; importedOnly: boolean }) {
   const { todayRange, monthRange, yearRange } = useMemo(makeRanges, []);
 
   const today = useQuery({
-    queryKey: ['patients', 'count', todayRange.from, todayRange.to],
-    queryFn: () => fetchRegisteredPatientCount(todayRange.from, todayRange.to, accessToken as string),
+    queryKey: ['patients', 'count', todayRange.from, todayRange.to, importedOnly],
+    queryFn: () => fetchRegisteredPatientCount(todayRange.from, todayRange.to, accessToken as string, importedOnly),
     enabled: accessToken != null,
   });
   const month = useQuery({
-    queryKey: ['patients', 'count', monthRange.from, monthRange.to],
-    queryFn: () => fetchRegisteredPatientCount(monthRange.from, monthRange.to, accessToken as string),
+    queryKey: ['patients', 'count', monthRange.from, monthRange.to, importedOnly],
+    queryFn: () => fetchRegisteredPatientCount(monthRange.from, monthRange.to, accessToken as string, importedOnly),
     enabled: accessToken != null,
   });
   const year = useQuery({
-    queryKey: ['patients', 'count', yearRange.from, yearRange.to],
-    queryFn: () => fetchRegisteredPatientCount(yearRange.from, yearRange.to, accessToken as string),
+    queryKey: ['patients', 'count', yearRange.from, yearRange.to, importedOnly],
+    queryFn: () => fetchRegisteredPatientCount(yearRange.from, yearRange.to, accessToken as string, importedOnly),
     enabled: accessToken != null,
   });
 
@@ -354,9 +360,9 @@ function PatientSummary({ accessToken }: { accessToken: string | null }) {
         marginBottom: 'var(--space-4)',
       }}
     >
-      <SummaryTile label="Registered today" value={formatCount(today.data)} loading={today.isLoading} icon={<CalendarDays size={19} />} />
-      <SummaryTile label="Registered this month" value={formatCount(month.data)} loading={month.isLoading} icon={<Users size={19} />} />
-      <SummaryTile label="Registered this year" value={formatCount(year.data)} loading={year.isLoading} icon={<UserRound size={19} />} />
+      <SummaryTile label={importedOnly ? 'Imported today' : 'Registered today'} value={formatCount(today.data)} loading={today.isLoading} icon={<CalendarDays size={19} />} />
+      <SummaryTile label={importedOnly ? 'Imported this month' : 'Registered this month'} value={formatCount(month.data)} loading={month.isLoading} icon={<Users size={19} />} />
+      <SummaryTile label={importedOnly ? 'Imported this year' : 'Registered this year'} value={formatCount(year.data)} loading={year.isLoading} icon={<UserRound size={19} />} />
     </section>
   );
 }
@@ -381,6 +387,7 @@ function SummaryTile({ label, value, loading, icon }: { label: string; value: st
 
 function PatientDetailCard({
   patient,
+  showLegacyRegistration,
   showInvoices,
   accessToken,
   payerFilter,
@@ -389,6 +396,7 @@ function PatientDetailCard({
   outstandingOnly,
 }: {
   patient: PatientResponse;
+  showLegacyRegistration: boolean;
   showInvoices: boolean;
   accessToken: string | null;
   payerFilter: PayerFilter;
@@ -404,9 +412,11 @@ function PatientDetailCard({
   return (
     <div style={{ display: 'grid', gap: 'var(--space-4)', marginTop: 'var(--space-4)' }}>
       <section className="patient-profile">
-        <div className="patient-profile-heading"><div className="patient-profile-avatar" aria-hidden="true">{(patient.fullName ?? 'P').split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase()}</div><div><span className="patient-profile-kicker">Patient profile</span><h2>{patient.fullName}</h2><div className="patient-profile-tags"><span className="badge badge-success">{patient.hospitalNo ?? 'Hospital number unavailable'}</span>{visitCount != null && <span className="badge badge-info">{visitCount > 1 ? 'Returning patient' : 'First visit'}</span>}{presenceStatus && <span className="badge badge-info">{presenceStatus.replaceAll('_', ' ').toLowerCase()}</span>}{!patient.active && <span className="badge badge-neutral">Inactive</span>}</div></div></div>
+        <div className="patient-profile-heading"><div className="patient-profile-avatar" aria-hidden="true">{(patient.fullName ?? 'P').split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase()}</div><div><span className="patient-profile-kicker">Patient profile</span><h2>{patient.fullName}</h2><div className="patient-profile-tags"><span className="badge badge-success">{patient.hospitalNo ?? 'Hospital number unavailable'}</span>{patient.importedPatient && <span className="badge badge-info">Imported patient</span>}{visitCount != null && <span className="badge badge-info">{visitCount > 1 ? 'Returning patient' : 'First visit'}</span>}{presenceStatus && <span className="badge badge-info">{presenceStatus.replaceAll('_', ' ').toLowerCase()}</span>}{!patient.active && <span className="badge badge-neutral">Inactive</span>}</div></div></div>
         <dl className="patient-profile-details"><DetailRow label="Date of birth" value={patient.dateOfBirth ? `${patient.dateOfBirth}${patient.dobIsEstimated ? ' (estimated)' : ''}` : undefined} /><DetailRow label="Gender" value={patient.gender} /><DetailRow label="Marital status" value={patient.maritalStatus} /><DetailRow label="National ID" value={patient.nationalId} /><DetailRow label="Phone" value={patient.phone} /><DetailRow label="Email" value={patient.email} /></dl>
       </section>
+
+      {showLegacyRegistration && patient.id && accessToken && <LegacyRegistrationPanel patientId={patient.id} accessToken={accessToken} />}
 
       {patient.id && accessToken && showInvoices && <PatientVisitsPanel patientId={patient.id} accessToken={accessToken} />}
 
@@ -424,6 +434,39 @@ function PatientDetailCard({
       {patient.id && accessToken && <TatPatientHistory patientId={patient.id} accessToken={accessToken} />}
     </div>
   );
+}
+
+function LegacyRegistrationPanel({ patientId, accessToken }: { patientId: string; accessToken: string }) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['patients', 'legacy-registration', patientId],
+    queryFn: () => fetchLegacyRegistration(patientId, accessToken),
+  });
+
+  return <section className="patient-profile" aria-label="Original registration details">
+    <h3>Original registration details</h3>
+    <p>Information recorded by reception in the previous system. Historical entries are read only.</p>
+    {isLoading ? <p>Loading original registration…</p> : isError ?
+      <p role="alert">Original registration details could not be loaded. Refresh the page and try again.</p> :
+      !data?.length ? <p>No original registration details were found.</p> : data.map((entry, index) =>
+        <div className="legacy-registration-entry" key={`${entry.registrationDate ?? 'unknown'}-${index}`}>
+          <h4>Registration {entry.registrationDate ?? 'date unavailable'}{data.length > 1 ? ` · source record ${index + 1}` : ''}</h4>
+          <RegistrationGroup title="Identity" fields={entry.identity ?? []} />
+          <RegistrationGroup title="Contact and address" fields={entry.contactAndAddress ?? []} />
+          <RegistrationGroup title="Insurance" fields={entry.insurance ?? []} />
+          <RegistrationGroup title="Next of kin" fields={entry.nextOfKin ?? []} />
+          <RegistrationGroup title="Record details" fields={entry.recordDetails ?? []} />
+        </div>)}
+  </section>;
+}
+
+function RegistrationGroup({ title, fields }: { title: string; fields: RegistrationField[] }) {
+  if (fields.length === 0) return null;
+  return <div className="legacy-registration-group">
+    <h5>{title}</h5>
+    <dl className="patient-profile-details">
+      {fields.map((field, index) => <DetailRow key={field.label ?? index} label={field.label ?? 'Detail'} value={field.value} />)}
+    </dl>
+  </div>;
 }
 
 function PatientInvoiceHistory({

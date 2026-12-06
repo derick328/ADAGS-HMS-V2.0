@@ -15,6 +15,7 @@ const NAV: NavGroup[] = [
   { title: 'Overview', items: [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/patients', label: 'Patients', icon: Users, permission: 'PATIENT_SEARCH' },
+    { to: '/admin/imported-patients', label: 'Imported patients', icon: Users, permission: 'PATIENT_SEARCH' },
     { to: '/admin/tat', label: 'Turnaround time', icon: Clock3, permission: 'TAT_ANALYTICS_READ' },
   ] },
   { title: 'Finance', items: [

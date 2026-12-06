@@ -1015,9 +1015,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_9"];
         put?: never;
         post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicine-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_10"];
+        put?: never;
+        post: operations["create_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1097,7 +1113,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create_6"];
+        post: operations["create_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1289,7 +1305,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create_7"];
+        post: operations["create_8"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1353,7 +1369,7 @@ export interface paths {
         };
         get: operations["search_6"];
         put?: never;
-        post: operations["create_8"];
+        post: operations["create_9"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1737,7 +1753,7 @@ export interface paths {
         };
         get: operations["units"];
         put?: never;
-        post: operations["create_9"];
+        post: operations["create_10"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1945,7 +1961,7 @@ export interface paths {
         };
         get: operations["scheduledBetween"];
         put?: never;
-        post: operations["create_10"];
+        post: operations["create_11"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2167,7 +2183,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_12"];
+        get: operations["list_15"];
         put?: never;
         post: operations["record_6"];
         delete?: never;
@@ -2199,7 +2215,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_13"];
+        get: operations["list_16"];
         put?: never;
         post: operations["record_8"];
         delete?: never;
@@ -2948,6 +2964,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patients/{patientId}/legacy-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{patientId}/legacy-clinical-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_7"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/patients/{id}": {
         parameters: {
             query?: never;
@@ -3035,7 +3083,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3163,7 +3211,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3516,6 +3564,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/medicines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["medicines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}": {
         parameters: {
             query?: never;
@@ -3555,7 +3619,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3811,7 +3875,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4051,7 +4115,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_11"];
+        get: operations["list_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4243,7 +4307,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_14"];
+        get: operations["list_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4275,7 +4339,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_15"];
+        get: operations["list_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4519,7 +4583,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_16"];
+        get: operations["list_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5643,6 +5707,7 @@ export interface components {
             phone?: string;
             email?: string;
             active?: boolean;
+            importedPatient?: boolean;
         };
         CreateAllergyRequest: {
             /** Format: uuid */
@@ -5695,6 +5760,20 @@ export interface components {
             sourceDocument?: string;
             /** Format: date */
             sourceDate?: string;
+        };
+        SuggestionRequest: {
+            medicineName: string;
+            details: string;
+        };
+        Suggestion: {
+            /** Format: uuid */
+            id?: string;
+            medicineName?: string;
+            details?: string;
+            /** Format: uuid */
+            suggestedBy?: string;
+            /** Format: date-time */
+            suggestedAt?: string;
         };
         ConfigureRoutesRequest: {
             routes: string[];
@@ -7539,6 +7618,37 @@ export interface components {
             insuranceSchemeCode?: string;
             insuranceSchemeName?: string;
         };
+        LegacyRegistrationEntry: {
+            registrationDate?: string;
+            identity?: components["schemas"]["RegistrationField"][];
+            contactAndAddress?: components["schemas"]["RegistrationField"][];
+            insurance?: components["schemas"]["RegistrationField"][];
+            nextOfKin?: components["schemas"]["RegistrationField"][];
+            recordDetails?: components["schemas"]["RegistrationField"][];
+        };
+        RegistrationField: {
+            label?: string;
+            value?: string;
+        };
+        LegacyClinicalRecord: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            sourceTable?: string;
+            /** Format: uuid */
+            parentSourceId?: string;
+            parentSourceTable?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: date-time */
+            sourceLocalAt?: string;
+            sourceTimezone?: string;
+            sourceStatus?: string;
+            authorSnapshot?: string;
+            title?: string;
+            payload?: components["schemas"]["JsonNode"];
+        };
         VisitHistoryResponse: {
             /** Format: uuid */
             encounterId?: string;
@@ -7949,6 +8059,11 @@ export interface components {
         MisclassificationReportResponse: {
             candidates?: components["schemas"]["MisclassificationCandidateResponse"][];
             controlledReleases?: components["schemas"]["ControlledReleaseResponse"][];
+        };
+        MedicinePage: {
+            items?: components["schemas"]["ItemSearchResultResponse"][];
+            /** Format: int64 */
+            totalCount?: number;
         };
         InvoiceLineResponse: {
             /** Format: uuid */
@@ -10327,6 +10442,7 @@ export interface operations {
                 payer?: string;
                 page?: number;
                 pageSize?: number;
+                imported?: boolean;
             };
             header?: never;
             path?: never;
@@ -10417,7 +10533,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -10457,6 +10573,53 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["WatchlistEntryResponse"];
+                };
+            };
+        };
+    };
+    list_10: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Suggestion"][];
+                };
+            };
+        };
+    };
+    create_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Suggestion"];
                 };
             };
         };
@@ -10583,7 +10746,7 @@ export interface operations {
             };
         };
     };
-    create_6: {
+    create_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -10891,7 +11054,7 @@ export interface operations {
             };
         };
     };
-    create_7: {
+    create_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -11016,7 +11179,7 @@ export interface operations {
             };
         };
     };
-    create_8: {
+    create_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -11713,7 +11876,7 @@ export interface operations {
             };
         };
     };
-    create_9: {
+    create_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -12064,7 +12227,7 @@ export interface operations {
             };
         };
     };
-    create_10: {
+    create_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -12446,7 +12609,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -12520,7 +12683,7 @@ export interface operations {
             };
         };
     };
-    list_13: {
+    list_16: {
         parameters: {
             query?: never;
             header?: never;
@@ -13620,6 +13783,53 @@ export interface operations {
             };
         };
     };
+    list_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LegacyRegistrationEntry"][];
+                };
+            };
+        };
+    };
+    list_7: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LegacyClinicalRecord"][];
+                };
+            };
+        };
+    };
     getById_3: {
         parameters: {
             query?: never;
@@ -13669,6 +13879,7 @@ export interface operations {
             query: {
                 q: string;
                 limit?: number;
+                imported?: boolean;
             };
             header?: never;
             path?: never;
@@ -13692,6 +13903,7 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
+                imported?: boolean;
             };
             header?: never;
             path?: never;
@@ -13734,7 +13946,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_8: {
         parameters: {
             query: {
                 facilityId: string;
@@ -13912,7 +14124,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -14390,6 +14602,30 @@ export interface operations {
             };
         };
     };
+    medicines: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MedicinePage"];
+                };
+            };
+        };
+    };
     getById_4: {
         parameters: {
             query?: never;
@@ -14434,7 +14670,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -14784,7 +15020,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -15096,7 +15332,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_14: {
         parameters: {
             query?: {
                 payerCategory?: "CASH" | "NHIF" | "PRIVATE_SCHEME" | "CORPORATE" | "STAFF";
@@ -15353,7 +15589,7 @@ export interface operations {
             };
         };
     };
-    list_14: {
+    list_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -15397,7 +15633,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    list_18: {
         parameters: {
             query?: never;
             header?: never;
@@ -15759,7 +15995,7 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    list_19: {
         parameters: {
             query?: never;
             header?: never;

@@ -36,9 +36,14 @@ public class SearchPatientsService {
     }
 
     public List<PatientSearchResult> search(String query, int requestedLimit, UUID actorUserId) {
+        return search(query, requestedLimit, actorUserId, null);
+    }
+
+    public List<PatientSearchResult> search(String query, int requestedLimit, UUID actorUserId, Boolean imported) {
         int limit = Math.min(Math.max(requestedLimit, 1), MAX_RESULTS);
         auditRecorder.record(actorUserId, "PATIENT_SEARCH", "PATIENT", null, null);
-        return patientRepository.search(query, limit);
+        return imported == null ? patientRepository.search(query, limit)
+                : patientRepository.search(query, limit, imported);
     }
 
     // Admin Patients page and the doctor workspace's "All patients" tab both
@@ -49,12 +54,19 @@ public class SearchPatientsService {
     // which is the point.
     public PatientListPage listRecent(Instant from, Instant to, String payerFilter,
                                       int requestedPage, int requestedPageSize, UUID actorUserId) {
+        return listRecent(from, to, payerFilter, requestedPage, requestedPageSize, actorUserId, null);
+    }
+
+    public PatientListPage listRecent(Instant from, Instant to, String payerFilter,
+                                      int requestedPage, int requestedPageSize, UUID actorUserId, Boolean imported) {
         int pageSize = Math.min(Math.max(requestedPageSize, 1), MAX_PAGE_SIZE);
         int page = Math.max(requestedPage, 0);
         auditRecorder.record(actorUserId, "PATIENT_SEARCH", "PATIENT", null, null);
-        long total = patientRepository.countRecent(from, to, payerFilter);
+        long total = imported == null ? patientRepository.countRecent(from, to, payerFilter)
+                : patientRepository.countRecent(from, to, payerFilter, imported);
         List<PatientListResult> items =
-                patientRepository.listRecent(from, to, payerFilter, page * pageSize, pageSize);
+                imported == null ? patientRepository.listRecent(from, to, payerFilter, page * pageSize, pageSize)
+                        : patientRepository.listRecent(from, to, payerFilter, page * pageSize, pageSize, imported);
         return new PatientListPage(page, pageSize, total, items);
     }
 }

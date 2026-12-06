@@ -16,12 +16,13 @@ public record PatientResponse(
         String nationalId,
         String phone,
         String email,
-        boolean active
+        boolean active,
+        boolean importedPatient
 ) {
-    public static PatientResponse from(Patient patient) {
+    public static PatientResponse from(Patient patient, boolean importedPatient) {
         return new PatientResponse(
                 patient.id(), patient.hospitalNo(), patient.fullName(), patient.dateOfBirth(),
                 patient.dobIsEstimated(), patient.gender(), patient.maritalStatus(), patient.nationalId(),
-                patient.phone(), patient.email(), patient.active());
+                patient.phone(), patient.email(), patient.active(), importedPatient);
     }
 }

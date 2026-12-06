@@ -5,8 +5,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { fetchAllergiesByPatient, fetchConsultationRecordsByEncounter, fetchDiagnosesByEncounter } from '../../shared/api/clinical';
 import { fetchEncountersByPatient, type EncounterResponse } from '../../shared/api/encounters';
 import { fetchPatientById } from '../../shared/api/patients';
+import { fetchLegacyClinicalHistory } from '../../shared/api/legacyClinicalHistory';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { formatDate } from '../../shared/format/date';
+import { LegacyClinicalHistory } from './LegacyClinicalHistory';
 
 // 08-doctor-navigation.md §3. The Patient page's brief: patient identity +
 // clinical alerts (allergies — root CLAUDE.md "Safety": inline,
@@ -33,6 +35,21 @@ export function PatientPage() {
     queryFn: () => fetchEncountersByPatient(patientId as string, accessToken as string),
     enabled: accessToken != null && !!patientId,
   });
+  const legacyHistory = useQuery({
+    queryKey: ['legacy-clinical-history', patientId],
+    queryFn: () => fetchLegacyClinicalHistory(patientId as string, accessToken as string),
+    enabled: accessToken != null && !!patientId,
+  });
+  const historicalAllergyNote = (legacyHistory.data ?? []).find(record => {
+    if (record.sourceTable !== 'medical_records' && record.sourceTable !== 'triage_assessments') return false;
+    const payload = record.payload;
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+    const value = (payload as Record<string, unknown>)[record.sourceTable === 'medical_records' ? 'drug_food_allergies' : 'known_allergies'];
+    return typeof value === 'string' && !!value.trim();
+  });
+  const historicalAllergyText = historicalAllergyNote?.payload && typeof historicalAllergyNote.payload === 'object' && !Array.isArray(historicalAllergyNote.payload)
+    ? (historicalAllergyNote.payload as Record<string, unknown>)[historicalAllergyNote.sourceTable === 'medical_records' ? 'drug_food_allergies' : 'known_allergies']
+    : null;
 
   const sortedEncounters = [...(encounters ?? [])].sort(
     (a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime(),
@@ -60,8 +77,10 @@ export function PatientPage() {
             hospitalNo={patient.hospitalNo}
             gender={patient.gender}
             dateOfBirth={patient.dateOfBirth}
+            importedPatient={patient.importedPatient}
           />
-          <AllergyStrip allergies={allergies ?? []} />
+          <AllergyStrip allergies={allergies ?? []} historicalNote={typeof historicalAllergyText === 'string' ? historicalAllergyText : null}
+            historicalHistoryError={legacyHistory.isError} historicalHistoryLoading={legacyHistory.isLoading} />
         </>
       )}
 
@@ -80,6 +99,7 @@ export function PatientPage() {
           ))}
         </div>
       )}
+      <LegacyClinicalHistory records={legacyHistory.data ?? []} loading={legacyHistory.isLoading} error={legacyHistory.isError} />
     </div>
   );
 }
@@ -89,11 +109,13 @@ function PatientHeader({
   hospitalNo,
   gender,
   dateOfBirth,
+  importedPatient,
 }: {
   fullName?: string;
   hospitalNo?: string;
   gender?: string;
   dateOfBirth?: string;
+  importedPatient?: boolean;
 }) {
   const age = dateOfBirth ? ageFromDob(dateOfBirth) : null;
   return (
@@ -102,6 +124,7 @@ function PatientHeader({
       {gender && ` · ${genderLabel(gender)}`}
       {age != null && ` · ${age} y`}
       {dateOfBirth && ` (DOB ${formatDate(dateOfBirth)})`}
+      {importedPatient && <> · <span className="badge badge-info">Imported patient</span></>}
     </>} />
   );
 }
@@ -109,11 +132,15 @@ function PatientHeader({
 // Root CLAUDE.md "Safety": allergies inline and unmissable. Warning-styled
 // when present, muted "No known allergies" when not — never collapsed
 // behind a tab or button.
-function AllergyStrip({ allergies }: { allergies: { description?: string; severity?: string; confirmationStatus?: string; recordedAt?: string }[] }) {
-  if (allergies.length === 0) {
+function AllergyStrip({ allergies, historicalNote, historicalHistoryError, historicalHistoryLoading }: {
+  allergies: { description?: string; severity?: string; confirmationStatus?: string; recordedAt?: string }[];
+  historicalNote: string | null; historicalHistoryError: boolean; historicalHistoryLoading: boolean;
+}) {
+  if (allergies.length === 0 && !historicalNote) {
     return (
       <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', padding: 'var(--space-2) 0' }}>
-        No known allergies recorded.
+        {historicalHistoryError ? 'Current allergies are not recorded; imported allergy history is unavailable.' :
+          historicalHistoryLoading ? 'Checking imported allergy history…' : 'No known allergies recorded.'}
       </div>
     );
   }
@@ -129,10 +156,10 @@ function AllergyStrip({ allergies }: { allergies: { description?: string; severi
         marginTop: 'var(--space-2)',
       }}
     >
-      <strong>⚠ Allergies:</strong>{' '}
-      {allergies
-        .map((a) => `${a.description ?? '—'}${a.severity ? ` (${a.severity.toLowerCase()})` : ''}${a.confirmationStatus ? ` [${a.confirmationStatus.toLowerCase()}]` : ''}`)
-        .join(' · ')}
+      {allergies.length > 0 && <><strong>⚠ Allergies:</strong>{' '}
+        {allergies.map((a) => `${a.description ?? '—'}${a.severity ? ` (${a.severity.toLowerCase()})` : ''}${a.confirmationStatus ? ` [${a.confirmationStatus.toLowerCase()}]` : ''}`).join(' · ')}
+      </>}
+      {historicalNote && <div><strong>⚠ Imported allergy information (not reconciled):</strong> {historicalNote}</div>}
     </div>
   );
 }

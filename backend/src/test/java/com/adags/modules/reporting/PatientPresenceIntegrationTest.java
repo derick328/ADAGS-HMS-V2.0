@@ -44,6 +44,42 @@ class PatientPresenceIntegrationTest extends IntegrationTestSupport {
   assertThatThrownBy(()->departure.confirm(id,FACILITY,"CARE_COMPLETE",null,new Actor(adminId)))
       .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
  }
+ @Test void confirmedHistoricalVisitsMakePatientReturningWithoutOpeningAnEncounter() {
+  UUID patient=jdbc.queryForObject("""
+      INSERT INTO patient(hospital_no,given_name,family_name,date_of_birth,gender,phone)
+      VALUES(:number,'Synthetic','History',DATE '1990-01-01','OTHER','000') RETURNING id
+      """,Map.of("number","P-"+UUID.randomUUID()),UUID.class);
+  UUID admin=jdbc.queryForObject("SELECT id FROM app_user WHERE username='admin'",Map.of(),UUID.class);
+  for(String status:List.of("IN_PROGRESS","SCHEDULED")) {
+   jdbc.update("""
+       INSERT INTO legacy_clinical_record(source_system,source_table,source_id,patient_id,facility_id,
+         occurred_at,source_local_at,source_status,payload,imported_by)
+       VALUES('TEST','appointments',:source,:patient,:facility,
+         TIMESTAMPTZ '2026-01-01 06:00:00+00',TIMESTAMP '2026-01-01 09:00:00',:status,'{}'::jsonb,:actor)
+       """,Map.of("source",UUID.randomUUID(),"patient",patient,"facility",FACILITY,"status",status,"actor",admin));
+  }
+  var summary=presence.summaries(FACILITY,List.of(patient)).getFirst();
+  assertThat(summary.totalVisits()).isEqualTo(1);
+  assertThat(summary.completedVisits()).isZero();
+  assertThat(summary.firstVisit()).isNotNull();
+  assertThat(jdbc.queryForObject("SELECT count(*) FROM encounter WHERE patient_id=:patient",
+      Map.of("patient",patient),Integer.class)).isZero();
+ }
+ @Test void firstNewEncounterAfterHistoricalVisitIsNumberedAsRevisit() {
+  UUID encounter=fixture("AWAITING_TRIAGE");
+  UUID patient=jdbc.queryForObject("SELECT patient_id FROM encounter WHERE id=:id",Map.of("id",encounter),UUID.class);
+  UUID admin=jdbc.queryForObject("SELECT id FROM app_user WHERE username='admin'",Map.of(),UUID.class);
+  jdbc.update("""
+      INSERT INTO legacy_clinical_record(source_system,source_table,source_id,patient_id,facility_id,
+        occurred_at,source_local_at,source_status,payload,imported_by)
+      VALUES('TEST','appointments',:source,:patient,:facility,
+        TIMESTAMPTZ '2026-01-01 06:00:00+00',TIMESTAMP '2026-01-01 09:00:00',
+        'COMPLETED','{}'::jsonb,:actor)
+      """,Map.of("source",UUID.randomUUID(),"patient",patient,"facility",FACILITY,"actor",admin));
+  assertThat(presence.summaries(FACILITY,List.of(patient)).getFirst().totalVisits()).isEqualTo(2);
+  assertThat(presence.list(FACILITY,patient,false).stream().filter(row->row.encounterId().equals(encounter))
+      .findFirst().orElseThrow().visitNumber()).isEqualTo(2);
+ }
  private Actor actor(){return new Actor(receptionistId);}
  private UUID fixture(String state) {
   receptionistId=jdbc.queryForObject("""

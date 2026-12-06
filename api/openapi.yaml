@@ -1638,6 +1638,11 @@ paths:
           type: integer
           format: int32
           default: 50
+      - name: imported
+        in: query
+        required: false
+        schema:
+          type: boolean
       responses:
         "200":
           description: OK
@@ -1711,7 +1716,7 @@ paths:
     get:
       tags:
       - watchlist-controller
-      operationId: list_7
+      operationId: list_9
       responses:
         "200":
           description: OK
@@ -1736,6 +1741,52 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/WatchlistEntryResponse"
+  /api/medicine-suggestions:
+    get:
+      tags:
+      - medicine-suggestion-controller
+      operationId: list_10
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 15
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Suggestion"
+    post:
+      tags:
+      - medicine-suggestion-controller
+      operationId: create_6
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuggestionRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Suggestion"
   /api/medicine-routes/items/{itemId}:
     get:
       tags:
@@ -1852,7 +1903,7 @@ paths:
     post:
       tags:
       - lab-stock-request-controller
-      operationId: create_6
+      operationId: create_7
       requestBody:
         content:
           application/json:
@@ -2129,7 +2180,7 @@ paths:
     post:
       tags:
       - item-controller
-      operationId: create_7
+      operationId: create_8
       requestBody:
         content:
           application/json:
@@ -2275,7 +2326,7 @@ paths:
     post:
       tags:
       - invoice-controller
-      operationId: create_8
+      operationId: create_9
       requestBody:
         content:
           application/json:
@@ -2926,7 +2977,7 @@ paths:
     post:
       tags:
       - department-management-controller
-      operationId: create_9
+      operationId: create_10
       requestBody:
         content:
           application/json:
@@ -3254,7 +3305,7 @@ paths:
     post:
       tags:
       - appointment-controller
-      operationId: create_10
+      operationId: create_11
       requestBody:
         content:
           application/json:
@@ -3588,7 +3639,7 @@ paths:
     get:
       tags:
       - wound-care-controller
-      operationId: list_12
+      operationId: list_15
       parameters:
       - name: admissionId
         in: path
@@ -3659,7 +3710,7 @@ paths:
     get:
       tags:
       - shift-handover-controller
-      operationId: list_13
+      operationId: list_16
       parameters:
       - name: admissionId
         in: path
@@ -4782,6 +4833,62 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/EmergencyBypassResponse"
+  /api/patients/{patientId}/legacy-registration:
+    get:
+      tags:
+      - legacy-registration-controller
+      operationId: list_6
+      parameters:
+      - name: patientId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LegacyRegistrationEntry"
+  /api/patients/{patientId}/legacy-clinical-records:
+    get:
+      tags:
+      - legacy-clinical-history-controller
+      operationId: list_7
+      parameters:
+      - name: patientId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 100
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LegacyClinicalRecord"
   /api/patients/{id}:
     get:
       tags:
@@ -4840,6 +4947,11 @@ paths:
           type: integer
           format: int32
           default: 20
+      - name: imported
+        in: query
+        required: false
+        schema:
+          type: boolean
       responses:
         "200":
           description: OK
@@ -4867,6 +4979,11 @@ paths:
         schema:
           type: string
           format: date-time
+      - name: imported
+        in: query
+        required: false
+        schema:
+          type: boolean
       responses:
         "200":
           description: OK
@@ -4906,7 +5023,7 @@ paths:
     get:
       tags:
       - patient-presence-controller
-      operationId: list_6
+      operationId: list_8
       parameters:
       - name: facilityId
         in: query
@@ -5098,7 +5215,7 @@ paths:
     get:
       tags:
       - lab-test-controller
-      operationId: list_8
+      operationId: list_11
       responses:
         "200":
           description: OK
@@ -5488,6 +5605,39 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/MisclassificationReportResponse"
+  /api/items/medicines:
+    get:
+      tags:
+      - item-controller
+      operationId: medicines
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ""
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 15
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MedicinePage"
   /api/invoices/{id}:
     get:
       tags:
@@ -5532,7 +5682,7 @@ paths:
     get:
       tags:
       - insurance-scheme-controller
-      operationId: list_9
+      operationId: list_12
       responses:
         "200":
           description: OK
@@ -5858,7 +6008,7 @@ paths:
     get:
       tags:
       - department-controller
-      operationId: list_10
+      operationId: list_13
       responses:
         "200":
           description: OK
@@ -6104,7 +6254,7 @@ paths:
     get:
       tags:
       - receivables-controller
-      operationId: list_11
+      operationId: list_14
       parameters:
       - name: payerCategory
         in: query
@@ -6343,7 +6493,7 @@ paths:
     get:
       tags:
       - medication-administration-controller
-      operationId: list_14
+      operationId: list_17
       parameters:
       - name: admissionId
         in: path
@@ -6385,7 +6535,7 @@ paths:
     get:
       tags:
       - ward-alert-notification-controller
-      operationId: list_15
+      operationId: list_18
       parameters:
       - name: admissionId
         in: path
@@ -6832,7 +6982,7 @@ paths:
     get:
       tags:
       - catalog-import-controller
-      operationId: list_16
+      operationId: list_19
       responses:
         "200":
           description: OK
@@ -9040,6 +9190,8 @@ components:
           type: string
         active:
           type: boolean
+        importedPatient:
+          type: boolean
     CreateAllergyRequest:
       required:
       - description
@@ -9138,6 +9290,36 @@ components:
         sourceDate:
           type: string
           format: date
+    SuggestionRequest:
+      required:
+      - details
+      - medicineName
+      type: object
+      properties:
+        medicineName:
+          maxLength: 200
+          minLength: 0
+          type: string
+        details:
+          maxLength: 2000
+          minLength: 0
+          type: string
+    Suggestion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        medicineName:
+          type: string
+        details:
+          type: string
+        suggestedBy:
+          type: string
+          format: uuid
+        suggestedAt:
+          type: string
+          format: date-time
     ConfigureRoutesRequest:
       required:
       - reason
@@ -12707,6 +12889,70 @@ components:
           type: string
         insuranceSchemeName:
           type: string
+    LegacyRegistrationEntry:
+      type: object
+      properties:
+        registrationDate:
+          type: string
+        identity:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationField"
+        contactAndAddress:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationField"
+        insurance:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationField"
+        nextOfKin:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationField"
+        recordDetails:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationField"
+    RegistrationField:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+    LegacyClinicalRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceId:
+          type: string
+          format: uuid
+        sourceTable:
+          type: string
+        parentSourceId:
+          type: string
+          format: uuid
+        parentSourceTable:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        sourceLocalAt:
+          type: string
+          format: date-time
+        sourceTimezone:
+          type: string
+        sourceStatus:
+          type: string
+        authorSnapshot:
+          type: string
+        title:
+          type: string
+        payload:
+          $ref: "#/components/schemas/JsonNode"
     VisitHistoryResponse:
       type: object
       properties:
@@ -13476,6 +13722,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ControlledReleaseResponse"
+    MedicinePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemSearchResultResponse"
+        totalCount:
+          type: integer
+          format: int64
     InvoiceLineResponse:
       type: object
       properties:

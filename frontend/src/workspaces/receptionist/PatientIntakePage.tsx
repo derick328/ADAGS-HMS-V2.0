@@ -321,7 +321,11 @@ function StartEncounterModal({ patient, onClose }: { patient: PatientSearchResul
       ) : isLoading ? (
         <FeedbackState loading>Loading visit history…</FeedbackState>
       ) : !history || history.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)', margin: 0 }}>No previous visits — this is their first time at the facility.</p>
+        <p style={{ color: 'var(--text-muted)', margin: 0 }}>
+          {(stats?.totalVisits ?? 0) > 0
+            ? 'Previous visits are recorded in the old system; there are no visits in this system yet.'
+            : 'No previous visits — this is their first time at the facility.'}
+        </p>
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
           {history.map((h) => (

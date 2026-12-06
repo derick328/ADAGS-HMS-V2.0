@@ -48,8 +48,10 @@ export class DuplicatePatientError extends Error {
   }
 }
 
-export function searchPatients(query: string, accessToken: string): Promise<PatientSearchResult[]> {
-  return authFetch(`/api/patients/search?q=${encodeURIComponent(query)}`, accessToken);
+export function searchPatients(query: string, accessToken: string, imported?: boolean): Promise<PatientSearchResult[]> {
+  const params = new URLSearchParams({ q: query });
+  if (imported != null) params.set('imported', String(imported));
+  return authFetch(`/api/patients/search?${params}`, accessToken);
 }
 
 export function fetchPatientById(id: string, accessToken: string): Promise<PatientResponse> {
@@ -57,8 +59,10 @@ export function fetchPatientById(id: string, accessToken: string): Promise<Patie
 }
 
 /** A count only — deliberately no browsable list backs this (root CLAUDE.md's "no browse-all-patients" reasoning). */
-export function fetchRegisteredPatientCount(from: string, to: string, accessToken: string): Promise<number> {
-  return authFetch(`/api/patients/registered-count?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, accessToken);
+export function fetchRegisteredPatientCount(from: string, to: string, accessToken: string, imported?: boolean): Promise<number> {
+  const params = new URLSearchParams({ from, to });
+  if (imported != null) params.set('imported', String(imported));
+  return authFetch(`/api/patients/registered-count?${params}`, accessToken);
 }
 
 // Registration list — the admin Patients page and the doctor workspace's
@@ -66,7 +70,7 @@ export function fetchRegisteredPatientCount(from: string, to: string, accessToke
 // gated on PATIENT_SEARCH. See the backend PatientListResult for the
 // deviation from 05-receptionist.md §5.1's "no list-all" line.
 export function listRecentPatients(
-  params: { from?: string; to?: string; payer?: string; page?: number; pageSize?: number },
+  params: { from?: string; to?: string; payer?: string; page?: number; pageSize?: number; imported?: boolean },
   accessToken: string,
 ): Promise<PatientListPage> {
   const search = new URLSearchParams();
@@ -75,6 +79,7 @@ export function listRecentPatients(
   if (params.payer) search.set('payer', params.payer);
   if (params.page != null) search.set('page', String(params.page));
   if (params.pageSize != null) search.set('pageSize', String(params.pageSize));
+  if (params.imported != null) search.set('imported', String(params.imported));
   const qs = search.toString();
   return authFetch(`/api/patients${qs ? `?${qs}` : ''}`, accessToken);
 }
