@@ -54,12 +54,21 @@ def decode_copy(value):
     return COPY_ESCAPE.sub(replace, value)
 
 
-def read_archive(archive):
+def read_archive(archive, restore_with_postgres_18_container=False):
+    command = ["pg_restore", "--data-only", "--file=-", str(archive)]
+    if restore_with_postgres_18_container:
+        command = [
+            "docker", "run", "--rm", "--network", "none",
+            "--mount", f"type=bind,source={archive.resolve()},target=/archive,readonly",
+            "postgres:18-alpine", "pg_restore", "--data-only", "--file=-", "/archive",
+        ]
     result = subprocess.run(
-        ["pg_restore", "--data-only", "--file=-", str(archive)],
+        command,
         capture_output=True, text=True, check=False,
     )
     if result.returncode:
+        if restore_with_postgres_18_container:
+            raise RuntimeError("PostgreSQL 18 restore container could not read the source archive; check Docker image availability")
         raise RuntimeError("pg_restore could not read the source archive")
     rows = defaultdict(list)
     table = None
@@ -364,6 +373,8 @@ def main():
                         help="Apply the operator-reviewed identity decision for the pinned archive")
     parser.add_argument("--allow-existing-patients", action="store_true",
                         help="Preserve existing patients; stop if an identifier or identity may overlap")
+    parser.add_argument("--restore-with-postgres-18-container", action="store_true",
+                        help="Read a newer custom archive with an isolated pg_restore 18 container")
     arguments = parser.parse_args()
     facility_id = uuid(arguments.facility_id)
     actor_id = uuid(arguments.actor_id)
@@ -371,7 +382,7 @@ def main():
         parser.error("Output must be outside the Git repository")
     if arguments.output.exists():
         parser.error("Output already exists; choose a new private filename")
-    rows = read_archive(arguments.archive)
+    rows = read_archive(arguments.archive, arguments.restore_with_postgres_18_container)
     archive_sha256 = hashlib.sha256(arguments.archive.read_bytes()).hexdigest()
     identity_map = reviewed_identity_map(rows, archive_sha256) if arguments.merge_confirmed_duplicate else {}
     names = Counter((r["first_name"].casefold().strip(), r["last_name"].casefold().strip(),

@@ -1,6 +1,7 @@
 import runpy
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 MODULE = runpy.run_path(str(Path(__file__).resolve().parents[1] / "build-legacy-clinical-import.py"))
@@ -40,6 +41,17 @@ class LegacyClinicalImportConversionTest(unittest.TestCase):
     def test_reviewed_pair_rejects_different_archive(self):
         with self.assertRaisesRegex(ValueError, "archive changed"):
             MODULE["reviewed_identity_map"]({"patients": [], "next_of_kin": []}, "changed")
+
+    def test_newer_archive_uses_isolated_read_only_restore_container(self):
+        subprocess_module = MODULE["read_archive"].__globals__["subprocess"]
+        with patch.object(subprocess_module, "run") as run:
+            run.return_value.returncode = 1
+            with self.assertRaisesRegex(RuntimeError, "PostgreSQL 18 restore container"):
+                MODULE["read_archive"](Path("/private/source.dump"), True)
+        command = run.call_args.args[0]
+        self.assertEqual(command[:5], ["docker", "run", "--rm", "--network", "none"])
+        self.assertIn("type=bind,source=/private/source.dump,target=/archive,readonly", command)
+        self.assertEqual(command[-5:], ["postgres:18-alpine", "pg_restore", "--data-only", "--file=-", "/archive"])
 
 
 if __name__ == "__main__":

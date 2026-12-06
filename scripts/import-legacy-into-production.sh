@@ -62,7 +62,8 @@ printf 'Backup verified. Checking source archive and preparing transaction...\n'
 python3 scripts/build-legacy-clinical-import.py \
   --archive "$archive" --output "$sql_file" \
   --facility-id "$facility_id" --actor-id "$actor_id" \
-  --merge-confirmed-duplicate --allow-existing-patients
+  --merge-confirmed-duplicate --allow-existing-patients \
+  --restore-with-postgres-18-container
 
 if ! "${compose[@]}" exec -T postgres psql -X -q -U adags -d adags -v ON_ERROR_STOP=1 \
   < "$sql_file" > "$private_log" 2>&1; then
