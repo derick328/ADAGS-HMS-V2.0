@@ -569,6 +569,7 @@ function CatalogueItemsBrowser() {
   const [type, setType] = useState('');
   const [billingCategory, setBillingCategory] = useState('');
   const [activeOnly, setActiveOnly] = useState(true);
+  const [unpricedOnly, setUnpricedOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<CatalogItem | null>(null);
   const [newPrice, setNewPrice] = useState('');
@@ -625,7 +626,7 @@ function CatalogueItemsBrowser() {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['catalog-items', { q: submittedQ, type, billingCategory, activeOnly, page }],
+    queryKey: ['catalog-items', { q: submittedQ, type, billingCategory, activeOnly, unpricedOnly, page }],
     queryFn: () =>
       searchCatalogItems(
         {
@@ -633,6 +634,7 @@ function CatalogueItemsBrowser() {
           type: type || undefined,
           billingCategory: billingCategory || undefined,
           activeOnly,
+          unpricedOnly,
           page,
           pageSize,
         },
@@ -766,6 +768,7 @@ function CatalogueItemsBrowser() {
           ))}
         </select>
         <Checkbox  className="clinical-choice" checked={activeOnly} onChange={(e) => { setActiveOnly(e.target.checked); setPage(0); }} label={<>Active only</>} />
+        <Checkbox className="clinical-choice" checked={unpricedOnly} onChange={(e) => { setUnpricedOnly(e.target.checked); setPage(0); }} label={<>Unassigned CASH price only</>} />
         <button type="submit" className="btn btn-secondary">Search</button>
       </form>
 

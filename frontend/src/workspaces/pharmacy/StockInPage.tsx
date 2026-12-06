@@ -37,8 +37,6 @@ interface DeliveryLine {
   notes: string;
 }
 
-const MEDICINES_PER_PAGE = 15;
-
 const freshLine = (): DeliveryLine => ({ key: crypto.randomUUID(), item: null, unit: '', factor: 0,
   blistersPerPack: '', unitsPerBlister: '', approvedBlistersPerPack: null, approvedUnitsPerBlister: null,
   ordered: '', received: '', accepted: '', rejected: '', batch: '', expiry: '', unitCost: '',
@@ -70,14 +68,10 @@ export function StockInPage() {
   const [deliveryDate, setDeliveryDate] = useState(facilityDate());
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<DeliveryLine[]>([freshLine()]);
-  const [page, setPage] = useState(0);
   const [reviewing, setReviewing] = useState(false);
   const [error, setError] = useState('');
   const [key, setKey] = useState(crypto.randomUUID());
   const [confirmed, setConfirmed] = useState<StockReceipt | null>(null);
-  const pageCount = Math.max(1, Math.ceil(lines.length / MEDICINES_PER_PAGE));
-  const pageStart = page * MEDICINES_PER_PAGE;
-  const visibleLines = lines.slice(pageStart, pageStart + MEDICINES_PER_PAGE);
 
   const { data: store, isError: storeError, isLoading: storeLoading } = useQuery({ queryKey: ['stores', 'mine-pharmacy'],
     queryFn: () => fetchMyPharmacyStore(accessToken as string), enabled: accessToken != null });
@@ -133,7 +127,6 @@ export function StockInPage() {
           !line.batch.trim() || !line.expiry || line.expiry <= facilityDate() ||
           line.ordered && ordered == null ||
           !calculationValid || !blisterCountsValid) {
-        setPage(Math.floor(index / MEDICINES_PER_PAGE));
         setError(!blisterCountsValid
           ? `Check medicine line ${index + 1}: enter the blisters per pack and pills per blister so they match the approved pack conversion.`
           : `Check medicine line ${index + 1}: unit, quantities, batch, future expiry, or cost is invalid.`);
@@ -181,7 +174,7 @@ export function StockInPage() {
     <p>Receipt <strong>{confirmed.receiptNumber}</strong> contains {confirmed.lines.length} medicine lines.
       {' '}Accepted stock value: {confirmed.totalAcceptedCostMinor == null ? 'Unknown' : formatMoney(confirmed.totalAcceptedCostMinor, confirmed.currencyCode)}.</p>
     <button type="button" className="btn btn-primary" onClick={() => {
-      setConfirmed(null); setLines([freshLine()]); setPage(0); setReviewing(false); setKey(crypto.randomUUID());
+      setConfirmed(null); setLines([freshLine()]); setReviewing(false); setKey(crypto.randomUUID());
       setInvoiceNumber(''); setDeliveryNoteNumber(''); setNotes('');
     }}>New delivery</button>
   </div>;
@@ -217,15 +210,11 @@ export function StockInPage() {
 
     <section className="stock-in-card" aria-label="Medicines">
       <div className="stock-in-section-heading"><h3>Medicines</h3><span>{lines.length} line{lines.length === 1 ? '' : 's'}</span></div>
-      {visibleLines.map((line, index) => <MedicineLine key={line.key} line={line} index={pageStart + index}
+      {lines.map((line, index) => <MedicineLine key={line.key} line={line} index={index}
         token={accessToken as string} update={(change) => updateLine(line.key, change)}
-        remove={() => { setLines((current) => current.filter((row) => row.key !== line.key));
-          setPage((current) => Math.min(current, Math.max(0, Math.ceil((lines.length - 1) / MEDICINES_PER_PAGE) - 1)));
-          setReviewing(false); setKey(crypto.randomUUID()); }}
+        remove={() => { setLines((current) => current.filter((row) => row.key !== line.key)); setReviewing(false); setKey(crypto.randomUUID()); }}
         canRemove={lines.length > 1} />)}
-      <StockInPages page={page} pageCount={pageCount} total={lines.length} onPageChange={setPage} label="Medicine entry pages" />
-      <button type="button" className="btn btn-secondary" onClick={() => { setLines((current) => [...current, freshLine()]);
-        setPage(Math.floor(lines.length / MEDICINES_PER_PAGE)); setReviewing(false); setKey(crypto.randomUUID()); }}>+ Add another medicine</button>
+      <button type="button" className="btn btn-secondary" onClick={() => { setLines((current) => [...current, freshLine()]); setReviewing(false); setKey(crypto.randomUUID()); }}>+ Add another medicine</button>
     </section>
 
     {error && <div className="form-error" role="alert">{error}</div>}
@@ -238,32 +227,18 @@ export function StockInPage() {
         <h3>Review and confirm</h3>
         <p>{suppliers?.find((s) => s.id === supplierChoice)?.name ?? newSupplierName} · Invoice {invoiceNumber} · Delivery note {deliveryNoteNumber}</p>
         <TableRegion label="Receiving summary"><table className="table"><thead><tr><th>Medicine</th><th>Ordered</th><th>Received</th><th>Accepted base units</th><th>Rejected</th><th>Missing</th><th>Discrepancy reason</th><th>Accepted cost</th></tr></thead><tbody>
-          {visibleLines.map((line) => <tr key={line.key}><td>{line.item?.name}</td><td>{line.ordered || '—'}</td><td>{line.received} {line.unit}</td>
+          {lines.map((line) => <tr key={line.key}><td>{line.item?.name}</td><td>{line.ordered || '—'}</td><td>{line.received} {line.unit}</td>
             <td>{Number(line.accepted) * line.factor} {line.item?.unit}{line.blistersPerPack && line.unitsPerBlister && <small> · {line.blistersPerPack} blisters/pack × {line.unitsPerBlister} {line.item?.unit}/blister</small>}</td><td>{line.rejected} {line.unit}</td>
             <td>{line.ordered ? Math.max(Number(line.ordered) - Number(line.received), 0) : '—'}</td>
             <td>{line.discrepancyReason || '—'}</td>
             <td>{line.unitCost.trim() === '' ? 'Unknown' : formatMoney(Number(line.accepted) * Number(line.unitCost), 'TZS')}</td></tr>)}
         </tbody></table></TableRegion>
-        <StockInPages page={page} pageCount={pageCount} total={lines.length} onPageChange={setPage} label="Receiving summary pages" />
         <p className="stock-in-total">Total received purchase value: {lines.some((line) => line.unitCost.trim() === '') ? 'Unknown' : formatMoney(lines.reduce((sum, line) => sum + Number(line.received) * Number(line.unitCost), 0), 'TZS')}</p>
         <p className="stock-in-total">Accepted stock value: {lines.some((line) => line.unitCost.trim() === '') ? 'Unknown' : formatMoney(lines.reduce((sum, line) => sum + Number(line.accepted) * Number(line.unitCost), 0), 'TZS')}</p>
         <div className="stock-in-actions"><button type="button" className="btn btn-secondary" onClick={() => setReviewing(false)}>Back to edit</button>
           <button type="button" className="btn btn-primary" onClick={() => confirm.mutate()} disabled={confirm.isPending}>{confirm.isPending ? 'Confirming…' : 'Confirm stock in'}</button></div>
       </section>}
   </div>;
-}
-
-function StockInPages({ page, pageCount, total, onPageChange, label }: {
-  page: number; pageCount: number; total: number; onPageChange: (page: number) => void; label: string;
-}) {
-  if (pageCount === 1) return null;
-  const start = page * MEDICINES_PER_PAGE + 1;
-  const end = Math.min(total, (page + 1) * MEDICINES_PER_PAGE);
-  return <nav className="stock-in-pagination" aria-label={label}>
-    <button type="button" className="btn btn-secondary" disabled={page === 0} onClick={() => onPageChange(page - 1)}>Previous</button>
-    <span>Showing medicines {start}–{end} of {total} · Page {page + 1} of {pageCount}</span>
-    <button type="button" className="btn btn-secondary" disabled={page + 1 >= pageCount} onClick={() => onPageChange(page + 1)}>Next</button>
-  </nav>;
 }
 
 function MedicineLine({ line, index, token, update, remove, canRemove }: {

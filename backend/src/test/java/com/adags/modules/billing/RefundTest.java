@@ -1,6 +1,7 @@
 package com.adags.modules.billing;
 
 import com.adags.modules.billing.application.OpenCashierShiftService;
+import com.adags.modules.billing.application.PaidLineRefundService;
 import com.adags.modules.billing.application.PostPaymentCommand;
 import com.adags.modules.billing.application.PostPaymentService;
 import com.adags.modules.billing.application.RequestRefundCommand;
@@ -47,6 +48,8 @@ class RefundTest extends IntegrationTestSupport {
     @Autowired
     private RequestRefundService requestRefundService;
     @Autowired
+    private PaidLineRefundService paidLineRefundService;
+    @Autowired
     private ReviewRefundService reviewRefundService;
     @Autowired
     private PostPaymentService postPaymentService;
@@ -83,6 +86,50 @@ class RefundTest extends IntegrationTestSupport {
 
         Invoice reloaded = invoiceRepository.findById(settled.invoiceId()).orElseThrow();
         assertThat(reloaded.outstandingTotal()).isEqualTo(new Money(200_000, "TZS"));
+    }
+
+    @Test
+    void paidItemRefundWaitsForAdminAndLeavesAnOffsettingCreditNote() {
+        UUID requester = bootstrapAdminId();
+        UUID reviewer = insertFixtureUser();
+        SettledAllocation settled = settleFixtureInvoice(500_000, requester);
+        UUID lineId = invoiceLineRepository.findByInvoiceId(settled.invoiceId()).get(0).id();
+
+        var pending = paidLineRefundService.request(lineId,
+                "Duplicate item charge, please return the payment", requester);
+        assertThat(pending.status()).isEqualTo("PENDING");
+        assertThat(invoiceRepository.findById(settled.invoiceId()).orElseThrow().outstandingTotal())
+                .isEqualTo(new Money(0, "TZS"));
+        assertThatThrownBy(() -> paidLineRefundService.review(pending.id(), true, null, requester))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        var approved = paidLineRefundService.review(pending.id(), true, "Confirmed duplicate", reviewer);
+        assertThat(approved.status()).isEqualTo("APPROVED");
+        assertThat(invoiceRepository.findById(settled.invoiceId()).orElseThrow().outstandingTotal())
+                .isEqualTo(new Money(0, "TZS"));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM refund WHERE payment_allocation_id = :id AND status = 'APPLIED'",
+                new MapSqlParameterSource("id", settled.allocationId()), Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM credit_note WHERE invoice_id = :id AND status = 'APPLIED'",
+                new MapSqlParameterSource("id", settled.invoiceId()), Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void rejectedPaidItemRequestDoesNotMoveMoney() {
+        UUID requester = bootstrapAdminId();
+        UUID reviewer = insertFixtureUser();
+        SettledAllocation settled = settleFixtureInvoice(250_000, requester);
+        UUID lineId = invoiceLineRepository.findByInvoiceId(settled.invoiceId()).get(0).id();
+        var pending = paidLineRefundService.request(lineId,
+                "Charge was disputed by the patient at the desk", requester);
+
+        var rejected = paidLineRefundService.review(pending.id(), false, "Charge was correct", reviewer);
+        assertThat(rejected.status()).isEqualTo("REJECTED");
+        assertThat(invoiceRepository.findById(settled.invoiceId()).orElseThrow().outstandingTotal())
+                .isEqualTo(new Money(0, "TZS"));
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM refund WHERE payment_allocation_id = :id",
+                new MapSqlParameterSource("id", settled.allocationId()), Integer.class)).isZero();
     }
 
     @Test

@@ -3150,6 +3150,31 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RefundResponse"
+  /api/billing/paid-line-refund-requests/{id}/review:
+    post:
+      tags:
+      - paid-line-refund-controller
+      operationId: review_5
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewPaidLineRefundBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaidLineRefundRequestView"
   /api/billing/invoices/{invoiceId}/write-offs:
     post:
       tags:
@@ -3225,11 +3250,36 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/InvoiceCancellationRequestResponse"
+  /api/billing/invoice-lines/{lineId}/refund-requests:
+    post:
+      tags:
+      - paid-line-refund-controller
+      operationId: request_4
+      parameters:
+      - name: lineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaidLineRefundRequestBody"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaidLineRefundRequestView"
   /api/billing/credit-notes/{id}/review:
     post:
       tags:
       - credit-note-controller
-      operationId: review_5
+      operationId: review_6
       parameters:
       - name: id
         in: path
@@ -3254,7 +3304,7 @@ paths:
     post:
       tags:
       - invoice-cancellation-controller
-      operationId: review_6
+      operationId: review_7
       parameters:
       - name: id
         in: path
@@ -3870,6 +3920,12 @@ paths:
         schema:
           type: boolean
           default: true
+      - name: unpricedOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
       - name: page
         in: query
         required: false
@@ -6300,6 +6356,20 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AgingSummaryResponse"
+  /api/billing/paid-line-refund-requests/pending:
+    get:
+      tags:
+      - paid-line-refund-controller
+      operationId: pending_5
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PaidLineRefundRequestView"
   /api/billing/credit-notes/{id}:
     get:
       tags:
@@ -6323,7 +6393,7 @@ paths:
     get:
       tags:
       - credit-note-controller
-      operationId: pending_5
+      operationId: pending_6
       responses:
         "200":
           description: OK
@@ -6356,7 +6426,7 @@ paths:
     get:
       tags:
       - invoice-cancellation-controller
-      operationId: pending_6
+      operationId: pending_7
       responses:
         "200":
           description: OK
@@ -11025,6 +11095,50 @@ components:
           format: int64
         reason:
           type: string
+    ReviewPaidLineRefundBody:
+      type: object
+      properties:
+        approve:
+          type: boolean
+        note:
+          type: string
+    PaidLineRefundRequestView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceLineId:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        amountMinor:
+          type: integer
+          format: int64
+        currencyCode:
+          type: string
+        reason:
+          type: string
+        requestedBy:
+          type: string
+          format: uuid
+        requestedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        reviewedBy:
+          type: string
+          format: uuid
+        reviewedAt:
+          type: string
+          format: date-time
+        reviewNote:
+          type: string
     RequestInvoiceWriteOffRequest:
       required:
       - reason
@@ -11133,6 +11247,13 @@ components:
         supersedesRequestId:
           type: string
           format: uuid
+    PaidLineRefundRequestBody:
+      required:
+      - reason
+      type: object
+      properties:
+        reason:
+          type: string
     ReviewCreditNoteRequest:
       required:
       - decision

@@ -47,6 +47,13 @@ describe('admin catalogue items', () => {
     }), 'test-token'));
   });
 
+  it('filters the catalogue to items without an assigned CASH price', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByLabelText('Unassigned CASH price only'));
+    await waitFor(() => expect(searchCatalogItems).toHaveBeenCalledWith(
+      expect.objectContaining({ unpricedOnly: true, page: 0 }), 'test-token'));
+  });
+
   it('opens an unpriced item and saves all editable fields with the original snapshot', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));

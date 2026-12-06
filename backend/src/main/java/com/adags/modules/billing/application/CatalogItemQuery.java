@@ -13,6 +13,7 @@ public record CatalogItemQuery(
         CatalogItemType type,
         CatalogBillingCategory billingCategory,
         boolean activeOnly,
+        boolean unpricedOnly,
         int page,
         int pageSize
 ) {

@@ -134,12 +134,13 @@ public class CatalogImportController {
             @RequestParam(required = false) CatalogItemType type,
             @RequestParam(required = false) CatalogBillingCategory billingCategory,
             @RequestParam(defaultValue = "true") boolean activeOnly,
+            @RequestParam(defaultValue = "false") boolean unpricedOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int pageSize,
             @AuthenticationPrincipal Actor actor
     ) {
         requirePermission(actor);
-        CatalogItemQuery query = new CatalogItemQuery(q, type, billingCategory, activeOnly, page, pageSize);
+        CatalogItemQuery query = new CatalogItemQuery(q, type, billingCategory, activeOnly, unpricedOnly, page, pageSize);
         int total = catalogItemLookup.countItems(query);
         List<CatalogItemResponse> items = catalogItemLookup.listItems(query).stream()
                 .map(CatalogItemResponse::from).toList();

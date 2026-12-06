@@ -15,6 +15,7 @@ import {
   reviewCancellationRequest,
   type InvoiceCancellationRequestResponse,
 } from '../../shared/api/billing';
+import { fetchPendingPaidLineRefunds, reviewPaidLineRefund } from '../../shared/api/paidLineRefunds';
 import {
   fetchRevenueAdjustments,
   fetchRevenueByCategory,
@@ -66,11 +67,14 @@ export function RevenuePage() {
   const { accessToken } = useAuth();
   const queryClient = useQueryClient();
   const canApprove = usePermission('INVOICE_CANCEL_APPROVE');
+  const canReviewRefund = usePermission('PAID_LINE_REFUND_REVIEW');
   const canReadReports = usePermission('FINANCIAL_REPORT_READ');
   const facilityId = useAdminFacilityId();
 
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [reviewNote, setReviewNote] = useState('');
+  const [refundReviewId, setRefundReviewId] = useState<string | null>(null);
+  const [refundReviewNote, setRefundReviewNote] = useState('');
   const [preset, setPreset] = useState<RangePreset>('MTD');
   const [custom, setCustom] = useState<DateRange>(() => {
     const today = toLocalIsoDate(new Date());
@@ -114,6 +118,19 @@ export function RevenuePage() {
     queryKey: ['cancellation-requests', 'pending'],
     queryFn: () => fetchPendingCancellationRequests(accessToken as string),
     enabled: accessToken != null,
+  });
+  const refundRequests = useQuery({
+    queryKey: ['paid-line-refund-requests', 'pending'],
+    queryFn: () => fetchPendingPaidLineRefunds(accessToken as string),
+    enabled: accessToken != null && canReviewRefund,
+  });
+  const refundReview = useMutation({
+    mutationFn: (approve: boolean) => reviewPaidLineRefund(refundReviewId as string, approve, refundReviewNote, accessToken as string),
+    onSuccess: () => {
+      setRefundReviewId(null); setRefundReviewNote('');
+      void queryClient.invalidateQueries({ queryKey: ['paid-line-refund-requests'] });
+      void queryClient.invalidateQueries({ queryKey: ['reporting'] });
+    },
   });
 
   const review = useMutation({
@@ -434,6 +451,32 @@ export function RevenuePage() {
           </div>
         </>
       )}
+
+      {canReviewRefund && <section>
+        <QueueShell headingLevel={2} title="Paid item refund requests" isLoading={refundRequests.isLoading}
+          emptyMessage="No pending paid item refunds"
+          rows={(refundRequests.data ?? []).map((request) => ({
+            id: request.id ?? '',
+            primary: <span>{request.itemName} · {formatMoney(request.amountMinor, request.currencyCode)}</span>,
+            secondary: request.reason,
+            meta: `Invoice ${shortId(request.invoiceId)} · ${formatRequestedAt(request.requestedAt)}`,
+            action: <button type="button" className="btn btn-secondary" disabled={!request.id} onClick={() => { setRefundReviewId(request.id ?? null); setRefundReviewNote(''); }}>Review</button>,
+          }))} />
+        {refundRequests.isError && <p role="alert">Could not load refund requests.</p>}
+        {refundReviewId && <div className="staff-form-card">
+          <h3>Review paid item refund</h3>
+          <p>{refundRequests.data?.find((request) => request.id === refundReviewId)?.reason}</p>
+          <label>Decision note
+            <textarea className="clinical-control" rows={3} value={refundReviewNote} onChange={(event) => setRefundReviewNote(event.target.value)} />
+          </label>
+          {refundReview.isError && <p role="alert" className="form-error">{refundReview.error instanceof Error ? refundReview.error.message : 'Could not review refund.'}</p>}
+          <div className="staff-page-actions">
+            <button type="button" className="btn btn-primary" disabled={refundReview.isPending} onClick={() => refundReview.mutate(true)}>Approve refund</button>
+            <button type="button" className="btn btn-danger" disabled={refundReview.isPending || refundReviewNote.trim().length < 10} onClick={() => refundReview.mutate(false)}>Reject request</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setRefundReviewId(null)}>Cancel</button>
+          </div>
+        </div>}
+      </section>}
 
       {/* Row 6 — cancellations, unchanged behaviour */}
       <section>

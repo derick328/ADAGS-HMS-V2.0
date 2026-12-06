@@ -7,6 +7,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useEffect, useState, type CSSProperties } from 'react';
 import { ApiError } from '../../shared/api/client';
 import { requestInvoiceCancellation } from '../../shared/api/billing';
+import { requestPaidLineRefund } from '../../shared/api/paidLineRefunds';
 import { fetchOpenEncounterForPatient } from '../../shared/api/encounters';
 import {
   createInvoice,
@@ -163,6 +164,7 @@ export function BillingPage() {
           {selectedInvoiceId && selectedPatientInvoices?.some((invoice) => invoice.id === selectedInvoiceId) && (
             <InvoiceDetailPanel
               invoiceId={selectedInvoiceId}
+              paidView={paidView}
               onRecordPayment={(patientId) => {
                 setPaymentPatientId(patientId);
                 setTab('payment');
@@ -237,17 +239,23 @@ function InvoiceStateBadge({ state }: { state: InvoiceResponse['state'] }) {
 
 function InvoiceDetailPanel({
   invoiceId,
+  paidView,
   onRecordPayment,
 }: {
   invoiceId: string;
+  paidView: boolean;
   onRecordPayment: (patientId: string) => void;
 }) {
   const { accessToken } = useAuth();
   const queryClient = useQueryClient();
   const canCreate = usePermission('INVOICE_CREATE');
   const canCancel = usePermission('INVOICE_CANCEL_REQUEST');
+  const canRequestRefund = usePermission('PAID_LINE_REFUND_REQUEST');
   const [cancelReason, setCancelReason] = useState('');
   const [showCancelForm, setShowCancelForm] = useState(false);
+  const [refundLineId, setRefundLineId] = useState<string | null>(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [refundSuccess, setRefundSuccess] = useState(false);
 
   const { data: invoice } = useQuery({
     queryKey: ['invoices', invoiceId],
@@ -272,6 +280,10 @@ function InvoiceDetailPanel({
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
     },
   });
+  const refund = useMutation({
+    mutationFn: () => requestPaidLineRefund(refundLineId as string, refundReason.trim(), accessToken as string),
+    onSuccess: () => { setRefundLineId(null); setRefundReason(''); setRefundSuccess(true); void queryClient.invalidateQueries({ queryKey: ['paid-line-refund-requests'] }); },
+  });
 
   return (
     <div className="staff-form-card invoice-detail-card" style={{ ...cardStyle, marginTop: 'var(--space-4)' }}>
@@ -281,7 +293,7 @@ function InvoiceDetailPanel({
       <TableRegion label="Invoice lines"><table className="table" style={{ marginBottom: 'var(--space-3)' }}>
         <caption className="sr-only">Invoice lines</caption>
         <thead>
-          <tr><th>Item</th><th>Qty</th><th>Gross</th><th>Remaining</th></tr>
+          <tr><th>Item</th><th>Qty</th><th>Gross</th><th>Remaining</th>{paidView && canRequestRefund && <th>Refund</th>}</tr>
         </thead>
         <tbody>
           {(lines ?? []).map((l) => (
@@ -290,10 +302,23 @@ function InvoiceDetailPanel({
               <td>{l.quantity}</td>
               <td className="money">{formatMoney(l.grossAmountMinor, l.currencyCode)}</td>
               <td className="money">{formatMoney(l.remainingMinor, l.currencyCode)}</td>
+              {paidView && canRequestRefund && <td><button type="button" className="btn btn-secondary" onClick={() => { setRefundLineId(l.id ?? null); setRefundReason(''); setRefundSuccess(false); refund.reset(); }}>Request refund</button></td>}
             </tr>
           ))}
         </tbody>
       </table></TableRegion>
+      {refundSuccess && <p role="status">Refund request sent for admin review.</p>}
+
+      {refundLineId && <form onSubmit={(event) => { event.preventDefault(); refund.mutate(); }}>
+        <h3>Request refund for {lines?.find((line) => line.id === refundLineId)?.serviceItemName}</h3>
+        <p>The admin must approve this request before money is returned. The paid bill remains in the record.</p>
+        <label>Detailed reason
+          <textarea className="clinical-control" rows={3} minLength={20} required value={refundReason} onChange={(event) => setRefundReason(event.target.value)} />
+        </label>
+        {refund.isError && <p role="alert" className="form-error">{refund.error instanceof Error ? refund.error.message : 'Could not request refund.'}</p>}
+        <div className="staff-page-actions"><button type="submit" className="btn btn-primary" disabled={refund.isPending || refundReason.trim().length < 20}>Submit request</button>
+          <button type="button" className="btn btn-secondary" onClick={() => setRefundLineId(null)}>Cancel</button></div>
+      </form>}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
         {invoice?.state === 'DRAFT' && canCreate && (

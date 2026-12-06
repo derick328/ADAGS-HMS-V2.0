@@ -19,7 +19,7 @@ const NAV: NavGroup[] = [
     { to: '/admin/tat', label: 'Turnaround time', icon: Clock3, permission: 'TAT_ANALYTICS_READ' },
   ] },
   { title: 'Finance', items: [
-    { to: '/admin/revenue', label: 'Revenue & cancellations', icon: Wallet, permission: 'INVOICE_CANCEL_APPROVE' },
+    { to: '/admin/revenue', label: 'Revenue & approvals', icon: Wallet, permission: 'INVOICE_CANCEL_APPROVE' },
     { to: '/admin/pricing', label: 'Pricing & proposals', icon: Tags, permission: 'PHARMACY_ITEM_APPROVE' },
     { to: '/admin/packaging-approvals', label: 'Packaging approvals', icon: Package, permission: 'PACKAGING_APPROVE' },
     { to: '/admin/payment-bypass-waivers', label: 'Payment bypass waivers', icon: CreditCard, permission: 'PAYMENT_BYPASS_WAIVE' },

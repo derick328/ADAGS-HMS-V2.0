@@ -188,6 +188,12 @@ public class JdbcCatalogItemLookup implements CatalogItemLookupPort {
         if (query.activeOnly()) {
             where.append(" AND si.is_active = TRUE ");
         }
+        if (query.unpricedOnly()) {
+            where.append(" AND NOT EXISTS (SELECT 1 FROM price_list_entry price "
+                    + "JOIN price_list cash ON cash.id = price.price_list_id "
+                    + "WHERE price.service_item_id = si.id AND cash.payer_category = 'CASH' "
+                    + "AND price.valid_to IS NULL) ");
+        }
         if (query.query() != null && !query.query().isBlank()) {
             // Admin browse: match against name, the effective storage
             // code, AND the raw source code — so a search for "DIS0001"

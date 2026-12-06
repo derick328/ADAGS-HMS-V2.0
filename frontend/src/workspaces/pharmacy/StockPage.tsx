@@ -139,6 +139,8 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
   const [search, setSearch] = useState('');
   const [storeFilter, setStoreFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(0);
+  const pageSize = 15;
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['stock-reports', 'current-stock'],
     queryFn: () => fetchCurrentStock(accessToken as string),
@@ -148,6 +150,9 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
     (!storeFilter || row.storeId === storeFilter) &&
     (!statusFilter || row.stockStatus === statusFilter) &&
     (!search || `${row.itemName} ${row.itemCode}`.toLowerCase().includes(search.toLowerCase())));
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageRows = rows.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const totalsByItem = new Map<string, CurrentStockResponse[]>();
   (data ?? []).filter((row) => !storeFilter || row.storeId === storeFilter).forEach((row) => {
     if (row.itemId) {
@@ -160,9 +165,9 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
   return (
     <>
     <div className="stock-toolbar">
-      <label>Search medicine <SearchField value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder="Name or code" /></label>
-      <DropdownSelect label="Store" value={storeFilter} onChange={setStoreFilter} options={[{ value: '', label: 'All authorized stores' }, ...[...new Map((data ?? []).filter((row) => row.storeId).map((row) => [row.storeId, row.storeName])).entries()].map(([id, name]) => ({ value: id ?? '', label: name ?? id ?? 'Store' }))]} />
-      <DropdownSelect label="Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: '', label: 'All statuses' }, ...[...new Set((data ?? []).map((row) => row.stockStatus).filter((status): status is string => Boolean(status)))].map((status) => ({ value: status, label: status }))]} />
+      <label>Search medicine <SearchField value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} onClear={() => { setSearch(''); setPage(0); }} placeholder="Name or code" /></label>
+      <DropdownSelect label="Store" value={storeFilter} onChange={(value) => { setStoreFilter(value); setPage(0); }} options={[{ value: '', label: 'All authorized stores' }, ...[...new Map((data ?? []).filter((row) => row.storeId).map((row) => [row.storeId, row.storeName])).entries()].map(([id, name]) => ({ value: id ?? '', label: name ?? id ?? 'Store' }))]} />
+      <DropdownSelect label="Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(0); }} options={[{ value: '', label: 'All statuses' }, ...[...new Set((data ?? []).map((row) => row.stockStatus).filter((status): status is string => Boolean(status)))].map((status) => ({ value: status, label: status }))]} />
     </div>
     <TableShell isLoading={isLoading} isError={isError} onRetry={() => void refetch()} isEmpty={rows.length === 0} emptyMessage={search || storeFilter || statusFilter ? 'No stock matches these filters.' : 'No stock on hand.'} action={canRestock && !search && !storeFilter && !statusFilter ? <button type="button" className="btn btn-primary" onClick={onStockIn}>Stock in</button> : undefined}>
       <thead>
@@ -179,8 +184,8 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
         </tr>
       </thead>
       <tbody>
-        {rows.map((r, i) => (
-          <tr key={i}>
+        {pageRows.map((r) => (
+          <tr key={`${r.itemId}-${r.batchNumber}-${r.storeId}`}>
             <td>{r.itemName} <span style={{ color: 'var(--text-muted)' }}>· {r.itemCode}</span></td>
             <td className="tabular">{stockTotalDisplay(totalsByItem.get(r.itemId ?? '') ?? [])}</td>
             <td>{r.strength ?? '—'}</td>
@@ -195,6 +200,11 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
         ))}
       </tbody>
     </TableShell>
+    {rows.length > pageSize && <nav className="stock-in-actions" aria-label="Current stock pages">
+      <button type="button" className="btn btn-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
+      <span>Showing {currentPage * pageSize + 1}–{Math.min(rows.length, (currentPage + 1) * pageSize)} of {rows.length} · Page {currentPage + 1} of {pageCount}</span>
+      <button type="button" className="btn btn-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
+    </nav>}
     </>
   );
 }

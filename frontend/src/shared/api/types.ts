@@ -1872,6 +1872,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/paid-line-refund-requests/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["review_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/billing/invoices/{invoiceId}/write-offs": {
         parameters: {
             query?: never;
@@ -1920,6 +1936,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/invoice-lines/{lineId}/refund-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["request_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/billing/credit-notes/{id}/review": {
         parameters: {
             query?: never;
@@ -1929,7 +1961,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["review_5"];
+        post: operations["review_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1945,7 +1977,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["review_6"];
+        post: operations["review_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4140,6 +4172,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/paid-line-refund-requests/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pending_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/billing/credit-notes/{id}": {
         parameters: {
             query?: never;
@@ -4163,7 +4211,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_5"];
+        get: operations["pending_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4195,7 +4243,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_6"];
+        get: operations["pending_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6601,6 +6649,33 @@ export interface components {
             amountMinor?: number;
             reason: string;
         };
+        ReviewPaidLineRefundBody: {
+            approve?: boolean;
+            note?: string;
+        };
+        PaidLineRefundRequestView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            invoiceLineId?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            itemName?: string;
+            /** Format: int64 */
+            amountMinor?: number;
+            currencyCode?: string;
+            reason?: string;
+            /** Format: uuid */
+            requestedBy?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            status?: string;
+            /** Format: uuid */
+            reviewedBy?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            reviewNote?: string;
+        };
         RequestInvoiceWriteOffRequest: {
             /** Format: int64 */
             amountMinor?: number;
@@ -6659,6 +6734,9 @@ export interface components {
             reviewNote?: string;
             /** Format: uuid */
             supersedesRequestId?: string;
+        };
+        PaidLineRefundRequestBody: {
+            reason: string;
         };
         ReviewCreditNoteRequest: {
             /** @enum {string} */
@@ -12074,6 +12152,32 @@ export interface operations {
             };
         };
     };
+    review_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPaidLineRefundBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaidLineRefundRequestView"];
+                };
+            };
+        };
+    };
     request_2: {
         parameters: {
             query?: never;
@@ -12152,7 +12256,33 @@ export interface operations {
             };
         };
     };
-    review_5: {
+    request_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaidLineRefundRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaidLineRefundRequestView"];
+                };
+            };
+        };
+    };
+    review_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -12178,7 +12308,7 @@ export interface operations {
             };
         };
     };
-    review_6: {
+    review_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -12807,6 +12937,7 @@ export interface operations {
                 type?: "PHARMACY" | "PROCEDURE" | "SURGERY" | "LABORATORY" | "RADIOLOGY" | "OPTICAL" | "DIALYSIS" | "OTHERS" | "OTHER_GENERAL_CHARGES";
                 billingCategory?: "SURGICAL_CHARGES" | "MEDICINES_AND_CONSUMABLES" | "DIAGNOSTIC_EXAMINATIONS" | "PROCEDURAL_CHARGES" | "INPATIENT_CHARGES" | "REGISTRATION_CONSULTATION_CHARGES" | "OTHER_CHARGES" | "ADVANCE_PAYMENT";
                 activeOnly?: boolean;
+                unpricedOnly?: boolean;
                 page?: number;
                 pageSize?: number;
             };
@@ -15375,6 +15506,26 @@ export interface operations {
             };
         };
     };
+    pending_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaidLineRefundRequestView"][];
+                };
+            };
+        };
+    };
     findById_4: {
         parameters: {
             query?: never;
@@ -15397,7 +15548,7 @@ export interface operations {
             };
         };
     };
-    pending_5: {
+    pending_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -15439,7 +15590,7 @@ export interface operations {
             };
         };
     };
-    pending_6: {
+    pending_7: {
         parameters: {
             query?: never;
             header?: never;

@@ -57,10 +57,20 @@ class CatalogItemLookupOriginalCodeTest extends IntegrationTestSupport {
         // proving the WHERE clause matches on original_code in addition
         // to code and name.
         List<CatalogItemView> browsed = lookup.listItems(new CatalogItemQuery(
-                suite, null, null, true, 0, 20));
+                suite, null, null, true, false, 0, 20));
         assertThat(browsed)
                 .extracting(CatalogItemView::name)
                 .contains("Ankle Support L", "Ankle Support XL", "Knee Support XXL");
+
+        CatalogItemQuery unpriced = new CatalogItemQuery(suite, null, null, true, true, 0, 20);
+        assertThat(lookup.countItems(unpriced)).isEqualTo(3);
+        jdbcTemplate.update("""
+                INSERT INTO price_list_entry (price_list_id, service_item_id, amount_minor, created_by)
+                VALUES ((SELECT id FROM price_list WHERE payer_category = 'CASH'), :item, 1000,
+                        (SELECT id FROM app_user ORDER BY created_at LIMIT 1))
+                """, new MapSqlParameterSource("item", first));
+        assertThat(lookup.countItems(unpriced)).isEqualTo(2);
+        assertThat(lookup.listItems(unpriced)).extracting(CatalogItemView::serviceItemId).doesNotContain(first);
 
         // Sanity: the persisted rows carry the same original_code and
         // distinct effective codes.
