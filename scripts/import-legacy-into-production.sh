@@ -37,10 +37,11 @@ fi
 [[ "$links" == 0 ]] || { printf 'Partial historical import found; stop and investigate.\n' >&2; exit 1; }
 
 facility_id=$(query "SELECT id FROM facility WHERE code = 'MAIN'")
-actor_id=$(query "SELECT id FROM app_user WHERE username = 'admin'")
-[[ -n "$facility_id" && -n "$actor_id" ]] || {
-  printf 'MAIN facility or admin import actor was not found.\n' >&2; exit 1;
+actor_ids=$(query "SELECT DISTINCT ra.user_id FROM role_assignment ra JOIN role r ON r.id = ra.role_id WHERE r.code = 'ADMIN' AND ra.revoked_at IS NULL AND ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())")
+[[ -n "$facility_id" && -n "$actor_ids" && "$actor_ids" != *$'\n'* ]] || {
+  printf 'Expected one MAIN facility and one active admin-role import actor.\n' >&2; exit 1;
 }
+actor_id=$actor_ids
 baseline=$(query 'SELECT count(*) FROM patient')
 
 private_dir="$HOME/adags-private-migration"
