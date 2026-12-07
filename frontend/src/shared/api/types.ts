@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-alerts/minimum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["minimum"];
+        put: operations["setMinimum"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medicines/{itemId}/default-purchase-cost": {
         parameters: {
             query?: never;
@@ -611,7 +627,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post: operations["request"];
         delete?: never;
@@ -1015,7 +1031,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_10"];
         put?: never;
         post: operations["add"];
         delete?: never;
@@ -1031,7 +1047,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_11"];
         put?: never;
         post: operations["create_6"];
         delete?: never;
@@ -2215,7 +2231,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_15"];
+        get: operations["list_16"];
         put?: never;
         post: operations["record_6"];
         delete?: never;
@@ -2247,7 +2263,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_16"];
+        get: operations["list_17"];
         put?: never;
         post: operations["record_8"];
         delete?: never;
@@ -2564,38 +2580,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/stock-alerts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["stockAlerts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/stock-alerts/minimum": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["stockMinimum"];
-        put: operations["setStockMinimum"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/stock-reports/low-stock": {
         parameters: {
             query?: never;
@@ -2676,6 +2660,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-adjustments/batches": {
         parameters: {
             query?: never;
@@ -2699,7 +2699,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3035,7 +3035,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3051,7 +3051,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3147,7 +3147,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3275,7 +3275,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_11"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3683,7 +3683,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_12"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3939,7 +3939,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_13"];
+        get: operations["list_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4179,7 +4179,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_14"];
+        get: operations["list_15"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4387,7 +4387,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_17"];
+        get: operations["list_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4419,7 +4419,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_18"];
+        get: operations["list_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4663,7 +4663,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_19"];
+        get: operations["list_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4715,6 +4715,13 @@ export interface components {
             /** Format: uuid */
             hodUnitId?: string;
             vacateHodUnitIds?: string[];
+        };
+        SetMinimumRequest: {
+            /** Format: uuid */
+            itemId: string;
+            /** Format: uuid */
+            storeId: string;
+            minimumQuantity: number;
         };
         Update: {
             unit: string;
@@ -7301,54 +7308,6 @@ export interface components {
             /** Format: int32 */
             reorderLevel?: number;
         };
-        SetStockMinimumRequest: {
-            /** Format: uuid */
-            itemId: string;
-            /** Format: uuid */
-            storeId: string;
-            minimumQuantity: number;
-        };
-        StockMinimum: {
-            reorderLevel?: number;
-            minimumQuantity?: number | null;
-            effectiveMinimum?: number;
-        };
-        StockAlerts: {
-            lowStock?: components["schemas"]["LowStockAlert"][];
-            expiringBatches?: components["schemas"]["ExpiringStockAlert"][];
-        };
-        LowStockAlert: {
-            /** Format: uuid */
-            itemId?: string;
-            itemCode?: string;
-            itemName?: string;
-            baseUnit?: string;
-            /** Format: uuid */
-            storeId?: string;
-            storeName?: string;
-            availableQuantity?: number;
-            referenceQuantity?: number | null;
-            minimumQuantity?: number | null;
-            effectiveMinimum?: number;
-            thirtyPercentLow?: boolean;
-            belowMinimum?: boolean;
-        };
-        ExpiringStockAlert: {
-            /** Format: uuid */
-            batchId?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemCode?: string;
-            itemName?: string;
-            baseUnit?: string;
-            /** Format: uuid */
-            storeId?: string;
-            storeName?: string;
-            batchNumber?: string;
-            /** Format: date */
-            expiryDate?: string;
-            availableQuantity?: number;
-        };
         ExpiringBatchResponse: {
             /** Format: uuid */
             batchId?: string;
@@ -7423,6 +7382,55 @@ export interface components {
             /** Format: uuid */
             receivedById?: string;
             receivedByName?: string;
+        };
+        Alerts: {
+            lowStock?: components["schemas"]["LowStockAlert"][];
+            expiringBatches?: components["schemas"]["ExpiringAlert"][];
+        };
+        ExpiringAlert: {
+            /** Format: uuid */
+            batchId?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            baseUnit?: string;
+            /** Format: uuid */
+            storeId?: string;
+            storeName?: string;
+            batchNumber?: string;
+            /** Format: date */
+            expiryDate?: string;
+            /** Format: double */
+            availableQuantity?: number;
+        };
+        LowStockAlert: {
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            baseUnit?: string;
+            /** Format: uuid */
+            storeId?: string;
+            storeName?: string;
+            /** Format: double */
+            availableQuantity?: number;
+            /** Format: double */
+            referenceQuantity?: number;
+            /** Format: double */
+            minimumQuantity?: number;
+            /** Format: double */
+            effectiveMinimum?: number;
+            thirtyPercentLow?: boolean;
+            belowMinimum?: boolean;
+        };
+        Minimum: {
+            /** Format: double */
+            reorderLevel?: number;
+            /** Format: double */
+            minimumQuantity?: number;
+            /** Format: double */
+            effectiveMinimum?: number;
         };
         PhysicalBatch: {
             /** Format: uuid */
@@ -8751,6 +8759,51 @@ export interface operations {
             };
         };
     };
+    minimum: {
+        parameters: {
+            query: {
+                itemId: string;
+                storeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Minimum"];
+                };
+            };
+        };
+    };
+    setMinimum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMinimumRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     current: {
         parameters: {
             query?: never;
@@ -9946,7 +9999,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query: {
                 storeId: string;
@@ -10691,7 +10744,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -10735,7 +10788,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_11: {
         parameters: {
             query?: {
                 page?: number;
@@ -12819,7 +12872,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    list_16: {
         parameters: {
             query?: never;
             header?: never;
@@ -12893,7 +12946,7 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    list_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -13393,71 +13446,6 @@ export interface operations {
             };
         };
     };
-    stockAlerts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Store-scoped low-stock and upcoming-expiry alerts */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["StockAlerts"];
-                };
-            };
-        };
-    };
-    stockMinimum: {
-        parameters: {
-            query: {
-                itemId: string;
-                storeId: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Effective and pharmacist-set minimum */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["StockMinimum"];
-                };
-            };
-        };
-    };
-    setStockMinimum: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetStockMinimumRequest"];
-            };
-        };
-        responses: {
-            /** @description Minimum saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     lowStock: {
         parameters: {
             query?: never;
@@ -13562,6 +13550,26 @@ export interface operations {
             };
         };
     };
+    list_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Alerts"];
+                };
+            };
+        };
+    };
     batches: {
         parameters: {
             query: {
@@ -13584,7 +13592,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -14059,7 +14067,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -14081,7 +14089,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query?: {
                 limit?: number;
@@ -14222,7 +14230,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query: {
                 facilityId: string;
@@ -14400,7 +14408,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -14946,7 +14954,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -15296,7 +15304,7 @@ export interface operations {
             };
         };
     };
-    list_13: {
+    list_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -15608,7 +15616,7 @@ export interface operations {
             };
         };
     };
-    list_14: {
+    list_15: {
         parameters: {
             query?: {
                 payerCategory?: "CASH" | "NHIF" | "PRIVATE_SCHEME" | "CORPORATE" | "STAFF";
@@ -15885,7 +15893,7 @@ export interface operations {
             };
         };
     };
-    list_17: {
+    list_18: {
         parameters: {
             query?: never;
             header?: never;
@@ -15929,7 +15937,7 @@ export interface operations {
             };
         };
     };
-    list_18: {
+    list_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -16291,7 +16299,7 @@ export interface operations {
             };
         };
     };
-    list_19: {
+    list_20: {
         parameters: {
             query?: never;
             header?: never;

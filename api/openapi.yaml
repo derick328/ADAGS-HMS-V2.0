@@ -47,6 +47,44 @@ paths:
       responses:
         "200":
           description: OK
+  /api/stock-alerts/minimum:
+    get:
+      tags:
+      - stock-alert-controller
+      operationId: minimum
+      parameters:
+      - name: itemId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Minimum"
+    put:
+      tags:
+      - stock-alert-controller
+      operationId: setMinimum
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMinimumRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
   /api/medicines/{itemId}/default-purchase-cost:
     get:
       tags:
@@ -1068,7 +1106,7 @@ paths:
     get:
       tags:
       - stock-adjustment-controller
-      operationId: list_4
+      operationId: list_5
       parameters:
       - name: storeId
         in: query
@@ -1716,7 +1754,7 @@ paths:
     get:
       tags:
       - watchlist-controller
-      operationId: list_9
+      operationId: list_10
       responses:
         "200":
           description: OK
@@ -1745,7 +1783,7 @@ paths:
     get:
       tags:
       - medicine-suggestion-controller
-      operationId: list_10
+      operationId: list_11
       parameters:
       - name: page
         in: query
@@ -3689,7 +3727,7 @@ paths:
     get:
       tags:
       - wound-care-controller
-      operationId: list_15
+      operationId: list_16
       parameters:
       - name: admissionId
         in: path
@@ -3760,7 +3798,7 @@ paths:
     get:
       tags:
       - shift-handover-controller
-      operationId: list_16
+      operationId: list_17
       parameters:
       - name: admissionId
         in: path
@@ -4246,52 +4284,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/StockValuationResponse"
-  /api/stock-alerts:
-    get:
-      tags:
-      - stock-alert-controller
-      operationId: stockAlerts
-      responses:
-        "200":
-          description: Store-scoped low-stock and upcoming-expiry alerts
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/StockAlerts"
-  /api/stock-alerts/minimum:
-    get:
-      tags:
-      - stock-alert-controller
-      operationId: stockMinimum
-      parameters:
-      - name: itemId
-        in: query
-        required: true
-        schema: { type: string, format: uuid }
-      - name: storeId
-        in: query
-        required: true
-        schema: { type: string, format: uuid }
-      responses:
-        "200":
-          description: Effective and pharmacist-set minimum
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/StockMinimum"
-    put:
-      tags:
-      - stock-alert-controller
-      operationId: setStockMinimum
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SetStockMinimumRequest"
-      responses:
-        "200":
-          description: Minimum saved
   /api/stock-reports/low-stock:
     get:
       tags:
@@ -4374,6 +4366,18 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Movement"
+  /api/stock-alerts:
+    get:
+      tags:
+      - stock-alert-controller
+      operationId: list_4
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Alerts"
   /api/stock-adjustments/batches:
     get:
       tags:
@@ -4399,7 +4403,7 @@ paths:
     get:
       tags:
       - role-controller
-      operationId: list_5
+      operationId: list_6
       responses:
         "200":
           description: OK
@@ -4939,7 +4943,7 @@ paths:
     get:
       tags:
       - legacy-registration-controller
-      operationId: list_6
+      operationId: list_7
       parameters:
       - name: patientId
         in: path
@@ -4960,7 +4964,7 @@ paths:
     get:
       tags:
       - legacy-clinical-history-controller
-      operationId: list_7
+      operationId: list_8
       parameters:
       - name: patientId
         in: path
@@ -5125,7 +5129,7 @@ paths:
     get:
       tags:
       - patient-presence-controller
-      operationId: list_8
+      operationId: list_9
       parameters:
       - name: facilityId
         in: query
@@ -5317,7 +5321,7 @@ paths:
     get:
       tags:
       - lab-test-controller
-      operationId: list_11
+      operationId: list_12
       responses:
         "200":
           description: OK
@@ -5784,7 +5788,7 @@ paths:
     get:
       tags:
       - insurance-scheme-controller
-      operationId: list_12
+      operationId: list_13
       responses:
         "200":
           description: OK
@@ -6110,7 +6114,7 @@ paths:
     get:
       tags:
       - department-controller
-      operationId: list_13
+      operationId: list_14
       responses:
         "200":
           description: OK
@@ -6356,7 +6360,7 @@ paths:
     get:
       tags:
       - receivables-controller
-      operationId: list_14
+      operationId: list_15
       parameters:
       - name: payerCategory
         in: query
@@ -6609,7 +6613,7 @@ paths:
     get:
       tags:
       - medication-administration-controller
-      operationId: list_17
+      operationId: list_18
       parameters:
       - name: admissionId
         in: path
@@ -6651,7 +6655,7 @@ paths:
     get:
       tags:
       - ward-alert-notification-controller
-      operationId: list_18
+      operationId: list_19
       parameters:
       - name: admissionId
         in: path
@@ -7098,7 +7102,7 @@ paths:
     get:
       tags:
       - catalog-import-controller
-      operationId: list_19
+      operationId: list_20
       responses:
         "200":
           description: OK
@@ -7169,6 +7173,23 @@ components:
           items:
             type: string
             format: uuid
+    SetMinimumRequest:
+      required:
+      - itemId
+      - minimumQuantity
+      - storeId
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        storeId:
+          type: string
+          format: uuid
+        minimumQuantity:
+          minimum: 0
+          exclusiveMinimum: false
+          type: number
     Update:
       required:
       - amountMinor
@@ -12328,56 +12349,6 @@ components:
         reorderLevel:
           type: integer
           format: int32
-    SetStockMinimumRequest:
-      type: object
-      required: [itemId, storeId, minimumQuantity]
-      properties:
-        itemId: { type: string, format: uuid }
-        storeId: { type: string, format: uuid }
-        minimumQuantity: { type: number, minimum: 0 }
-    StockMinimum:
-      type: object
-      properties:
-        reorderLevel: { type: number }
-        minimumQuantity: { type: number, nullable: true }
-        effectiveMinimum: { type: number }
-    StockAlerts:
-      type: object
-      properties:
-        lowStock:
-          type: array
-          items: { $ref: "#/components/schemas/LowStockAlert" }
-        expiringBatches:
-          type: array
-          items: { $ref: "#/components/schemas/ExpiringStockAlert" }
-    LowStockAlert:
-      type: object
-      properties:
-        itemId: { type: string, format: uuid }
-        itemCode: { type: string }
-        itemName: { type: string }
-        baseUnit: { type: string }
-        storeId: { type: string, format: uuid }
-        storeName: { type: string }
-        availableQuantity: { type: number }
-        referenceQuantity: { type: number, nullable: true }
-        minimumQuantity: { type: number, nullable: true }
-        effectiveMinimum: { type: number }
-        thirtyPercentLow: { type: boolean }
-        belowMinimum: { type: boolean }
-    ExpiringStockAlert:
-      type: object
-      properties:
-        batchId: { type: string, format: uuid }
-        itemId: { type: string, format: uuid }
-        itemCode: { type: string }
-        itemName: { type: string }
-        baseUnit: { type: string }
-        storeId: { type: string, format: uuid }
-        storeName: { type: string }
-        batchNumber: { type: string }
-        expiryDate: { type: string, format: date }
-        availableQuantity: { type: number }
     ExpiringBatchResponse:
       type: object
       properties:
@@ -12502,6 +12473,90 @@ components:
           format: uuid
         receivedByName:
           type: string
+    Alerts:
+      type: object
+      properties:
+        lowStock:
+          type: array
+          items:
+            $ref: "#/components/schemas/LowStockAlert"
+        expiringBatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpiringAlert"
+    ExpiringAlert:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        baseUnit:
+          type: string
+        storeId:
+          type: string
+          format: uuid
+        storeName:
+          type: string
+        batchNumber:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        availableQuantity:
+          type: number
+          format: double
+    LowStockAlert:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        baseUnit:
+          type: string
+        storeId:
+          type: string
+          format: uuid
+        storeName:
+          type: string
+        availableQuantity:
+          type: number
+          format: double
+        referenceQuantity:
+          type: number
+          format: double
+        minimumQuantity:
+          type: number
+          format: double
+        effectiveMinimum:
+          type: number
+          format: double
+        thirtyPercentLow:
+          type: boolean
+        belowMinimum:
+          type: boolean
+    Minimum:
+      type: object
+      properties:
+        reorderLevel:
+          type: number
+          format: double
+        minimumQuantity:
+          type: number
+          format: double
+        effectiveMinimum:
+          type: number
+          format: double
     PhysicalBatch:
       type: object
       properties:

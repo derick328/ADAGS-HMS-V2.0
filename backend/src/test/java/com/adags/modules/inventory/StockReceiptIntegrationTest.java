@@ -48,6 +48,11 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
                 TRUNCATE stock_adjustment, stock_balance, stock_movement, stock_batch,
                   stock_receipt_line, stock_receipt, medicine_packaging, item, store, supplier CASCADE
                 """, new MapSqlParameterSource());
+        jdbc.update("""
+                DELETE FROM sequence_counter
+                WHERE facility_id IN (SELECT id FROM facility WHERE code LIKE 'STOCK-ALERT-TEST-%')
+                """, new MapSqlParameterSource());
+        jdbc.update("DELETE FROM facility WHERE code LIKE 'STOCK-ALERT-TEST-%'", new MapSqlParameterSource());
     }
 
     @Test
@@ -88,7 +93,10 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
     void expiryAlertsRespectNinetyDayWindowAndStoreScope() {
         UUID actor = bootstrapAdminId();
         UUID firstStore = store();
-        UUID secondStore = store();
+        UUID secondFacility = jdbc.queryForObject("""
+                INSERT INTO facility (code, name) VALUES (:code, 'Stock alert test facility') RETURNING id
+                """, new MapSqlParameterSource("code", "STOCK-ALERT-TEST-" + UUID.randomUUID()), UUID.class);
+        UUID secondStore = store(secondFacility);
         UUID supplier = supplier();
         UUID medicine = item("EXPIRY-ALERT", "Expiry alert tablets", "TABLET");
         LocalDate today = LocalDate.now(FACILITY_ZONE);
@@ -615,10 +623,14 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
     }
 
     private UUID store() {
+        return store(FACILITY);
+    }
+
+    private UUID store(UUID facilityId) {
         return jdbc.queryForObject("""
                 INSERT INTO store (name, type, facility_id)
                 VALUES ('Main Pharmacy', 'MAIN_PHARMACY', :facility) RETURNING id
-                """, new MapSqlParameterSource("facility", FACILITY), UUID.class);
+                """, new MapSqlParameterSource("facility", facilityId), UUID.class);
     }
 
     private UUID supplier() {
