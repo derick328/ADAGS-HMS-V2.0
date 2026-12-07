@@ -7,6 +7,14 @@
 .stock-in-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
 .stock-in-grid label { display: grid; gap: var(--space-2); min-width: 0; color: var(--text-secondary); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .stock-in-grid .clinical-control { width: 100%; }
+.stock-in-supplier-fields { display: grid; gap: var(--space-4); margin-bottom: var(--space-5); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-raised); }
+.stock-in-supplier-fields > label { display: grid; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.stock-in-supplier-fields .clinical-control { width: 100%; }
+.stock-in-add-supplier { display: grid; gap: var(--space-2); min-width: 0; }
+.stock-in-add-supplier > label { color: var(--text-secondary); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.stock-in-add-supplier-controls { display: flex; gap: var(--space-2); }
+.stock-in-add-supplier-controls input { min-width: 0; flex: 1; }
+.stock-in-add-supplier-controls button { flex: 0 0 auto; }
 .stock-in-line { min-width: 0; margin-block: var(--space-5); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-raised); display: grid; gap: var(--space-5); }
 .stock-in-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); }
 .stock-in-section-heading h3, .stock-in-section-heading h4 { margin: 0; font-size: var(--text-lg); }
@@ -14,4 +22,5 @@
 .stock-in-calculation { margin: 0; padding: var(--space-4); background: var(--green-100); border-radius: var(--radius); line-height: 1.6; }
 .stock-in-total { font-weight: var(--weight-bold); text-align: right; font-variant-numeric: tabular-nums; }
 .stock-in-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: flex-end; padding-top: var(--space-4); border-top: 1px solid var(--border); }
-@media (max-width: 720px) { .stock-in-grid { grid-template-columns: minmax(0, 1fr); } .stock-in-card, .stock-in-line { padding: var(--space-4); } .stock-in-actions .btn { flex: 1 1 180px; } }
+.stock-alert-list { display: grid; gap: var(--space-2); }
+@media (max-width: 720px) { .stock-in-grid { grid-template-columns: minmax(0, 1fr); } .stock-in-card, .stock-in-line { padding: var(--space-4); } .stock-in-actions .btn { flex: 1 1 180px; } .stock-in-add-supplier-controls { flex-wrap: wrap; } }

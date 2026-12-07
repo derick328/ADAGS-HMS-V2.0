@@ -9,7 +9,7 @@ import { fetchMedicinePackaging, type MedicinePackaging } from '../../shared/api
 import { fetchMedicinePurchaseCost } from '../../shared/api/medicinePurchaseCost';
 import { confirmStockReceipt, type StockReceipt, type StockReceiptLineRequest } from '../../shared/api/stockReceipts';
 import { fetchMyPharmacyStore } from '../../shared/api/stores';
-import { createSupplier, fetchSuppliers } from '../../shared/api/suppliers';
+import { createSupplier, fetchSuppliers, type SupplierResponse } from '../../shared/api/suppliers';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { useMe } from '../../shared/auth/useMe';
 import { formatMoney } from '../../shared/format/money';
@@ -78,6 +78,20 @@ export function StockInPage() {
   const { data: suppliers, isError: suppliersError, isLoading: suppliersLoading } = useQuery({ queryKey: ['suppliers'],
     queryFn: () => fetchSuppliers(accessToken as string), enabled: accessToken != null });
 
+  const addSupplier = useMutation({
+    mutationFn: () => createSupplier({ name: newSupplierName.trim() }, accessToken as string),
+    onSuccess: (supplier) => {
+      queryClient.setQueryData<SupplierResponse[]>(['suppliers'], (current) =>
+        [...(current ?? []).filter((item) => item.id !== supplier.id), supplier]
+          .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')));
+      setSupplierChoice(supplier.id as string);
+      setNewSupplierName('');
+      setReviewing(false);
+      setError('');
+      setKey(crypto.randomUUID());
+    },
+  });
+
   const updateLine = (key: string, change: Partial<DeliveryLine>) => {
     setLines((current) => current.map((line) => line.key === key ? { ...line, ...change } : line));
     setReviewing(false);
@@ -93,7 +107,7 @@ export function StockInPage() {
   };
 
   function validate(): StockReceiptLineRequest[] | null {
-    if (!store || !supplierChoice || supplierChoice === '__new__' && !newSupplierName.trim() ||
+    if (!store || !supplierChoice ||
         !invoiceNumber.trim() || !deliveryNoteNumber.trim() || !invoiceDate || !deliveryDate) {
       setError('Complete the supplier, invoice, delivery note, dates, and receiving store.');
       return null;
@@ -153,10 +167,7 @@ export function StockInPage() {
     mutationFn: async () => {
       const valid = validate();
       if (!valid || !store) throw new Error('Please correct the receiving form.');
-      const supplierId = supplierChoice === '__new__'
-        ? (await createSupplier({ name: newSupplierName.trim() }, accessToken as string)).id as string
-        : supplierChoice;
-      return confirmStockReceipt({ supplierId, storeId: store.id as string,
+      return confirmStockReceipt({ supplierId: supplierChoice, storeId: store.id as string,
         invoiceNumber: invoiceNumber.trim(), deliveryNoteNumber: deliveryNoteNumber.trim(),
         invoiceDate, deliveryDate, notes: notes.trim() || undefined,
         idempotencyKey: key, lines: valid }, accessToken as string);
@@ -164,6 +175,7 @@ export function StockInPage() {
     onSuccess: (receipt) => {
       setConfirmed(receipt);
       queryClient.invalidateQueries({ queryKey: ['stock-reports'] });
+      queryClient.invalidateQueries({ queryKey: ['stock-alerts'] });
       queryClient.invalidateQueries({ queryKey: ['stock-receipts'] });
       queryClient.invalidateQueries({ queryKey: ['suppliers'] });
     },
@@ -184,20 +196,26 @@ export function StockInPage() {
     {(storeError || suppliersError) && <p role="alert" className="form-error">Could not load the receiving store or suppliers. Refresh this page before confirming stock.</p>}
     <section className="stock-in-card" aria-label="Supplier information">
       <h3>Supplier and delivery</h3>
-      <div className="stock-in-grid">
-        <div><Combobox label="Supplier" placeholder="Search supplier name" minChars={1}
+      <div className="stock-in-supplier-fields">
+        <label>Supplier <select className="clinical-control" value={supplierChoice}
           disabled={suppliersLoading || suppliersError}
-          search={async (query) => (suppliers ?? []).filter((supplier) =>
-            supplier.name?.toLowerCase().includes(query.toLowerCase()))}
-          getKey={(supplier) => supplier.id as string}
-          renderOption={(supplier) => supplier.name}
-          onSelect={(supplier) => { setSupplierChoice(supplier.id as string); setReviewing(false); setKey(crypto.randomUUID()); }} />
-          <p className="stock-in-selected">Selected: {supplierChoice === '__new__' ? 'New supplier' :
-            (suppliers ?? []).find((supplier) => supplier.id === supplierChoice)?.name ?? 'None'}</p>
-          <button type="button" className="btn btn-ghost" onClick={() => { setSupplierChoice('__new__'); setReviewing(false); setKey(crypto.randomUUID()); }}>
-            Add a new supplier</button>
+          onChange={(e) => editDelivery(() => setSupplierChoice(e.target.value))}>
+          <option value="">Select a supplier</option>
+          {(suppliers ?? []).map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+        </select></label>
+        <div className="stock-in-add-supplier">
+          <label htmlFor="stock-in-new-supplier">New supplier name</label>
+          <div className="stock-in-add-supplier-controls">
+            <input id="stock-in-new-supplier" className="clinical-control" maxLength={120}
+              placeholder="Type the supplier name" value={newSupplierName}
+              onChange={(e) => setNewSupplierName(e.target.value)} />
+            <button type="button" className="btn btn-secondary" disabled={!newSupplierName.trim() || addSupplier.isPending || suppliersError}
+              onClick={() => addSupplier.mutate()}>{addSupplier.isPending ? 'Saving…' : 'Add supplier to list'}</button>
+          </div>
+          {addSupplier.error && <p role="alert" className="form-error">{addSupplier.error.message}</p>}
         </div>
-        {supplierChoice === '__new__' && <label>New supplier name <input className="clinical-control" value={newSupplierName} onChange={(e) => editDelivery(() => setNewSupplierName(e.target.value))} /></label>}
+      </div>
+      <div className="stock-in-grid">
         <label>Invoice number <input className="clinical-control" value={invoiceNumber} onChange={(e) => editDelivery(() => setInvoiceNumber(e.target.value))} /></label>
         <label>Delivery note number <input className="clinical-control" value={deliveryNoteNumber} onChange={(e) => editDelivery(() => setDeliveryNoteNumber(e.target.value))} /></label>
         <label>Invoice date <input className="clinical-control" type="date" max={facilityDate()} value={invoiceDate} onChange={(e) => editDelivery(() => setInvoiceDate(e.target.value))} /></label>
@@ -225,7 +243,7 @@ export function StockInPage() {
     {!reviewing ? <button type="button" className="btn btn-primary" onClick={() => { if (validate()) setReviewing(true); }}>Review delivery</button> :
       <section className="stock-in-card" aria-label="Receiving summary">
         <h3>Review and confirm</h3>
-        <p>{suppliers?.find((s) => s.id === supplierChoice)?.name ?? newSupplierName} · Invoice {invoiceNumber} · Delivery note {deliveryNoteNumber}</p>
+        <p>{suppliers?.find((s) => s.id === supplierChoice)?.name} · Invoice {invoiceNumber} · Delivery note {deliveryNoteNumber}</p>
         <TableRegion label="Receiving summary"><table className="table"><thead><tr><th>Medicine</th><th>Ordered</th><th>Received</th><th>Accepted base units</th><th>Rejected</th><th>Missing</th><th>Discrepancy reason</th><th>Accepted cost</th></tr></thead><tbody>
           {lines.map((line) => <tr key={line.key}><td>{line.item?.name}</td><td>{line.ordered || '—'}</td><td>{line.received} {line.unit}</td>
             <td>{Number(line.accepted) * line.factor} {line.item?.unit}{line.blistersPerPack && line.unitsPerBlister && <small> · {line.blistersPerPack} blisters/pack × {line.unitsPerBlister} {line.item?.unit}/blister</small>}</td><td>{line.rejected} {line.unit}</td>

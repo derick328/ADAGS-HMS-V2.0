@@ -55,6 +55,30 @@ describe('shared idle logout', () => {
     expect(api.logout).toHaveBeenCalledWith('refreshed-token');
   });
 
+  it('keeps an active user signed in beyond one hour', async () => {
+    vi.mocked(api.login).mockResolvedValue({
+      accessToken: 'access-token',
+      accessTokenExpiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    } as Awaited<ReturnType<typeof api.login>>);
+    vi.mocked(api.refresh).mockImplementation(async () => ({
+      accessToken: 'refreshed-token',
+      accessTokenExpiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    } as Awaited<ReturnType<typeof api.refresh>>));
+    render(<QueryClientProvider client={new QueryClient()}><AuthProvider><AuthControls /></AuthProvider></QueryClientProvider>);
+    await act(async () => { fireEvent.click(screen.getByText('Sign in')); });
+
+    for (let step = 0; step < 4; step++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(20 * 60 * 1000); });
+      fireEvent.keyDown(window, { key: 'Tab' });
+    }
+    expect(screen.getByText('authenticated')).toBeInTheDocument();
+    expect(api.refresh).toHaveBeenCalled();
+    expect(api.logout).not.toHaveBeenCalled();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(IDLE_TIMEOUT_MS); });
+    expect(screen.getByText('unauthenticated')).toBeInTheDocument();
+  });
+
   it('does not restore a refresh cookie after an idle browser reload', async () => {
     window.localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now() - IDLE_TIMEOUT_MS));
     await act(async () => {

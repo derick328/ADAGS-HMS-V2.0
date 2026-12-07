@@ -56,7 +56,10 @@ public class RedisSessionStore implements SessionStore {
             throw new InvalidTokenException();
         }
         redisTemplate.delete(key);
-        return storeNewSession(session.get().userId(), session.get().expiresAt());
+        // A refresh rotates credentials and renews the session window. The
+        // browser's idle guard permits refresh only while the user has been
+        // active within the configured inactivity period.
+        return storeNewSession(session.get().userId(), clock.instant().plus(sessionTtl));
     }
 
     @Override

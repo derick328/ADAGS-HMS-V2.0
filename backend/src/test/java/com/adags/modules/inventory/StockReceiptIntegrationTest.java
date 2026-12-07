@@ -5,6 +5,11 @@ import com.adags.modules.inventory.api.MedicinePurchaseCostController;
 import com.adags.shared.authz.Actor;
 import com.adags.modules.inventory.application.StockReceiptService;
 import com.adags.modules.inventory.application.MedicinePackagingService;
+import com.adags.modules.inventory.application.StockAlertService;
+import com.adags.modules.inventory.domain.MovementType;
+import com.adags.modules.inventory.domain.StockBalanceRepository;
+import com.adags.modules.inventory.domain.StockMovement;
+import com.adags.modules.inventory.domain.StockMovementRepository;
 import com.adags.modules.inventory.domain.StockViewRepository;
 import com.adags.modules.inventory.domain.ItemRepository;
 import com.adags.support.IntegrationTestSupport;
@@ -33,6 +38,9 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
     @Autowired StockViewRepository stockViews;
     @Autowired ItemRepository itemRepository;
     @Autowired NamedParameterJdbcTemplate jdbc;
+    @Autowired StockAlertService stockAlerts;
+    @Autowired StockBalanceRepository balances;
+    @Autowired StockMovementRepository movements;
 
     @AfterEach
     void clean() {
@@ -40,6 +48,64 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
                 TRUNCATE stock_adjustment, stock_balance, stock_movement, stock_batch,
                   stock_receipt_line, stock_receipt, medicine_packaging, item, store, supplier CASCADE
                 """, new MapSqlParameterSource());
+    }
+
+    @Test
+    void lowStockAlertUsesReceiptHighWaterAndCustomMinimum() {
+        UUID actor = bootstrapAdminId();
+        UUID store = store();
+        UUID supplier = supplier();
+        UUID medicine = item("ALERT-TEST", "Alert test tablets", "TABLET");
+        packageRule(medicine, "PACK_1000", 1000, true);
+        packageRule(medicine, "PACK_100", 100, true);
+        receipts.confirm(request(supplier, store, "alert-first", List.of(
+                line(medicine, "PACK_1000", 1, 1, 0, 1000, "ALERT-1"))), actor);
+        UUID batch = stockViews.findCurrentStock(List.of(store)).getFirst().batchId();
+        balances.applyDelta(medicine, batch, store, -700);
+        movements.insert(StockMovement.record(medicine, batch, store, -700,
+                MovementType.DISPENSE, "TEST", UUID.randomUUID(), actor));
+
+        var atThirtyPercent = stockAlerts.alerts(List.of(store)).lowStock().getFirst();
+        assertThat(atThirtyPercent.availableQuantity()).isEqualTo(300);
+        assertThat(atThirtyPercent.referenceQuantity()).isEqualTo(1000);
+        assertThat(atThirtyPercent.thirtyPercentLow()).isTrue();
+
+        stockAlerts.setMinimum(medicine, store, java.math.BigDecimal.valueOf(500), actor);
+        receipts.confirm(request(supplier, store, "alert-small", List.of(
+                line(medicine, "PACK_100", 1, 1, 0, 100, "ALERT-2"))), actor);
+        var stillBelowMinimum = stockAlerts.alerts(List.of(store)).lowStock().getFirst();
+        assertThat(stillBelowMinimum.availableQuantity()).isEqualTo(400);
+        assertThat(stillBelowMinimum.thirtyPercentLow()).isFalse();
+        assertThat(stillBelowMinimum.belowMinimum()).isTrue();
+
+        receipts.confirm(request(supplier, store, "alert-recovered", List.of(
+                line(medicine, "PACK_100", 2, 2, 0, 100, "ALERT-3"))), actor);
+        assertThat(stockAlerts.alerts(List.of(store)).lowStock()).isEmpty();
+        assertThat(stockAlerts.minimum(medicine, store).minimumQuantity()).isEqualTo(500);
+    }
+
+    @Test
+    void expiryAlertsRespectNinetyDayWindowAndStoreScope() {
+        UUID actor = bootstrapAdminId();
+        UUID firstStore = store();
+        UUID secondStore = store();
+        UUID supplier = supplier();
+        UUID medicine = item("EXPIRY-ALERT", "Expiry alert tablets", "TABLET");
+        LocalDate today = LocalDate.now(FACILITY_ZONE);
+        receipts.confirm(request(supplier, firstStore, "expiry-near", List.of(
+                new StockReceiptRequest.Line(medicine, "TABLET", null, 10, 10, 0,
+                        "NEAR", today.plusDays(90), 100L, null, null))), actor);
+        receipts.confirm(request(supplier, firstStore, "expiry-far", List.of(
+                new StockReceiptRequest.Line(medicine, "TABLET", null, 10, 10, 0,
+                        "FAR", today.plusDays(91), 100L, null, null))), actor);
+        receipts.confirm(request(supplier, secondStore, "expiry-other-store", List.of(
+                new StockReceiptRequest.Line(medicine, "TABLET", null, 10, 10, 0,
+                        "OTHER", today.plusDays(30), 100L, null, null))), actor);
+
+        assertThat(stockAlerts.alerts(List.of(firstStore)).expiringBatches())
+                .extracting(StockAlertService.ExpiringAlert::batchNumber).containsExactly("NEAR");
+        assertThat(stockAlerts.alerts(List.of(secondStore)).expiringBatches())
+                .extracting(StockAlertService.ExpiringAlert::batchNumber).containsExactly("OTHER");
     }
 
     @Test

@@ -7,9 +7,12 @@ import { SearchField } from '../../shared/components/SearchField';
 import { DropdownSelect } from '../../shared/components/DropdownSelect';
 import { QueryState } from '../../shared/components/WorkspacePage';
 import { TableRegion } from '../../shared/components/TableRegion';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { fetchCurrentStock, fetchExpiringBatches, fetchLowStock, fetchStockValuation, type CurrentStockResponse } from '../../shared/api/stockReports';
+import { fetchCurrentStock, fetchStockValuation, type CurrentStockResponse } from '../../shared/api/stockReports';
+import { fetchStockAlerts, fetchStockMinimum, setStockMinimum } from '../../shared/api/stockAlerts';
+import { searchItems, type ItemSearchResultResponse } from '../../shared/api/items';
+import { Combobox } from '../../shared/components/Combobox';
 import { fetchStockReceipts } from '../../shared/api/stockReceipts';
 import { fetchStockMovements } from '../../shared/api/stockMovements';
 import { fetchAuthorizedStockStores } from '../../shared/api/stores';
@@ -54,7 +57,7 @@ export function StockPage() {
       <Tabs aria-label="Stock views" variant="underline" value={tab} onChange={(value) => selectTab(value as Tab)}
         items={TABS.map(({ key, label }) => ({ id: key, label, disabled: key === 'stockIn' && !canRestock, content: visited[key] ? {
           current: <CurrentStockView onStockIn={() => selectTab('stockIn')} canRestock={canRestock} />, stockIn: canRestock ? <StockInPage /> : <FeedbackState>Stock receiving is unavailable for this account.</FeedbackState>, movements: <MovementsView />,
-          low: <LowStockView />, expiring: <ExpiringView />, expired: <ExpiredView />, history: <ReceivingHistoryView />,
+          low: <LowStockView canRestock={canRestock} />, expiring: <ExpiringView />, expired: <ExpiredView />, history: <ReceivingHistoryView />,
           adjustments: <StockAdjustmentsPage />,
           valuation: <ValuationView />,
         }[key] : null }))} />
@@ -209,45 +212,103 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
   );
 }
 
-function LowStockView() {
+function LowStockView({ canRestock }: { canRestock: boolean }) {
   const { accessToken } = useAuth();
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['stock-reports', 'low-stock'],
-    queryFn: () => fetchLowStock(accessToken as string),
+    queryKey: ['stock-alerts'],
+    queryFn: () => fetchStockAlerts(accessToken as string),
     enabled: accessToken != null,
   });
-  const rows = data ?? [];
+  const rows = data?.lowStock ?? [];
 
   return (
-    <TableShell isLoading={isLoading} isError={isError} onRetry={() => void refetch()} isEmpty={rows.length === 0} emptyMessage="Nothing is below its reorder level.">
+    <>
+    {canRestock && <StockMinimumEditor />}
+    <TableShell isLoading={isLoading} isError={isError} onRetry={() => void refetch()} isEmpty={rows.length === 0} emptyMessage="No medicines are below their low-stock thresholds.">
       <thead>
         <tr>
           <th>Item</th>
           <th>On hand</th>
-          <th>Reorder level</th>
+          <th>Store</th>
+          <th>30% threshold</th>
+          <th>Minimum</th>
+          <th>Reason</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((r, i) => (
-          <tr key={i} className="row-warning">
+        {rows.map((r) => (
+          <tr key={`${r.itemId}-${r.storeId}`} className="row-warning">
             <td>{r.itemName} <span style={{ color: 'var(--text-muted)' }}>· {r.itemCode}</span></td>
-            <td className="tabular">{r.totalQuantity}</td>
-            <td className="tabular">{r.reorderLevel}</td>
+            <td className="tabular">{r.availableQuantity} {r.baseUnit}</td>
+            <td>{r.storeName}</td>
+            <td className="tabular">{r.referenceQuantity == null ? '—' : r.referenceQuantity * 0.3}</td>
+            <td className="tabular">{r.effectiveMinimum}</td>
+            <td>{[r.thirtyPercentLow && '30% of stock reference', r.belowMinimum && 'Below minimum'].filter(Boolean).join(' · ')}</td>
           </tr>
         ))}
       </tbody>
     </TableShell>
+    </>
   );
+}
+
+function StockMinimumEditor() {
+  const { accessToken } = useAuth();
+  const queryClient = useQueryClient();
+  const [item, setItem] = useState<ItemSearchResultResponse | null>(null);
+  const [storeId, setStoreId] = useState('');
+  const [minimum, setMinimum] = useState('');
+  const stores = useQuery({ queryKey: ['stores', 'authorized-stock'],
+    queryFn: () => fetchAuthorizedStockStores(accessToken as string), enabled: accessToken != null });
+  const pharmacyStores = (stores.data ?? []).filter((store) => store.type === 'MAIN_PHARMACY' && store.id);
+  const selectedStoreId = storeId || pharmacyStores[0]?.id || '';
+  const current = useQuery({ queryKey: ['stock-alert-minimum', item?.id, selectedStoreId],
+    queryFn: () => fetchStockMinimum(item?.id as string, selectedStoreId, accessToken as string),
+    enabled: !!item?.id && !!selectedStoreId && accessToken != null });
+  const parsed = Number(minimum);
+  const valid = /^\d+(?:\.\d{1,6})?$/.test(minimum) && Number.isFinite(parsed) && parsed < 1e14;
+  const save = useMutation({
+    mutationFn: () => setStockMinimum(item?.id as string, selectedStoreId, parsed, accessToken as string),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stock-alerts'] });
+      queryClient.invalidateQueries({ queryKey: ['stock-alert-minimum', item?.id, selectedStoreId] });
+    },
+  });
+
+  return <section className="stock-in-card" aria-label="Set low-stock minimum">
+    <h3>Set low-stock minimum</h3>
+    <div className="stock-in-grid">
+      <div><Combobox<ItemSearchResultResponse> label="Medicine" placeholder="Search medicine"
+        search={(query) => searchItems(query, accessToken as string)} getKey={(option) => option.id as string}
+        renderOption={(option) => option.name} isOptionDisabled={(option) => option.selectable === false}
+        onSelect={(selected) => { setItem(selected); setMinimum(''); }} />
+        {item && <p className="stock-in-selected">Selected: {item.name} · base unit {item.unit}</p>}
+      </div>
+      <label>Pharmacy store <select className="clinical-control" value={selectedStoreId}
+        onChange={(event) => { setStoreId(event.target.value); setMinimum(''); }}>
+        {pharmacyStores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+      </select></label>
+      <label>Minimum quantity (base units) <input className="clinical-control" inputMode="decimal"
+        value={minimum} onChange={(event) => setMinimum(event.target.value)} placeholder="e.g. 300" /></label>
+    </div>
+    {item && current.data && <p>Current minimum: {current.data.effectiveMinimum} {item.unit}
+      {current.data.minimumQuantity == null ? ' (catalogue default)' : ''}.</p>}
+    {current.isError && <p role="alert">Could not load the current minimum.</p>}
+    {save.isError && <p role="alert">Could not save the minimum.</p>}
+    {save.isSuccess && <p role="status">Minimum saved for this medicine and store.</p>}
+    <button type="button" className="btn btn-secondary" disabled={!item || !selectedStoreId || !valid || save.isPending}
+      onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save minimum'}</button>
+  </section>;
 }
 
 function ExpiringView() {
   const { accessToken } = useAuth();
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['stock-reports', 'expiring-batches'],
-    queryFn: () => fetchExpiringBatches(accessToken as string),
+    queryKey: ['stock-alerts'],
+    queryFn: () => fetchStockAlerts(accessToken as string),
     enabled: accessToken != null,
   });
-  const rows = data ?? [];
+  const rows = data?.expiringBatches ?? [];
 
   return (
     <TableShell isLoading={isLoading} isError={isError} onRetry={() => void refetch()} isEmpty={rows.length === 0} emptyMessage="Nothing expiring within 90 days.">
@@ -256,16 +317,18 @@ function ExpiringView() {
           <th>Item</th>
           <th>Batch</th>
           <th>Expiry</th>
+          <th>Store</th>
           <th>Quantity</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((r, i) => (
-          <tr key={i} className="row-warning">
+        {rows.map((r) => (
+          <tr key={`${r.batchId}-${r.storeId}`} className="row-warning">
             <td>{r.itemName} <span style={{ color: 'var(--text-muted)' }}>· {r.itemCode}</span></td>
             <td style={{ fontFamily: 'var(--font-mono)' }}>{r.batchNumber}</td>
             <td className="tabular">{formatDate(r.expiryDate)}</td>
-            <td className="tabular">{r.quantity}</td>
+            <td>{r.storeName}</td>
+            <td className="tabular">{r.availableQuantity} {r.baseUnit}</td>
           </tr>
         ))}
       </tbody>

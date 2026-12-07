@@ -19,10 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 // 12-pharmacist.md §7.2: "Supplier | Managed list, not free text" — the
-// restock form's picker. GET is gated on STOCK_RESTOCK, the action it's
-// actually in service of; POST on the same permission for the "Other"
-// branch of the restock form (a pharmacist adding a supplier the seed
-// list doesn't cover, mid-restock).
+// restock form's picker. GET and POST are gated on STOCK_RESTOCK so a
+// pharmacist can save a supplier for the current or a future delivery.
 @RestController
 @RequestMapping("/api/suppliers")
 public class SupplierController {
@@ -51,10 +49,12 @@ public class SupplierController {
         }
         String name = request.name().trim();
         // Idempotent on the trimmed, case-insensitive name: two pharmacists
-        // adding "Zenufa Labs" mid-restock resolve to the same supplier row
-        // rather than two rows with identical labels.
+        // adding "Zenufa Labs" resolves to the same supplier row rather
+        // than two rows with identical labels. Reactivate a hidden supplier
+        // so historical receipts keep their original supplier reference.
         return supplierRepository.findByNameIgnoreCase(name)
-                .map(SupplierResponse::from)
+                .map(supplier -> SupplierResponse.from(supplier.active()
+                        ? supplier : supplierRepository.activate(supplier.id())))
                 .orElseGet(() -> SupplierResponse.from(insertWithGeneratedCode(name)));
     }
 

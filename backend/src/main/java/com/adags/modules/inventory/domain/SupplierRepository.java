@@ -15,4 +15,6 @@ public interface SupplierRepository {
 
     /** Dedupes an ad-hoc create from the restock form's "Other" branch — case-insensitive match on the trimmed name. */
     Optional<Supplier> findByNameIgnoreCase(String name);
+
+    Supplier activate(UUID id);
 }

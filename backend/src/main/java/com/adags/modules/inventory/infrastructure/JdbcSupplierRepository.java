@@ -62,6 +62,13 @@ public class JdbcSupplierRepository implements SupplierRepository {
         return results.stream().findFirst();
     }
 
+    @Override
+    public Supplier activate(UUID id) {
+        return jdbcTemplate.queryForObject(
+                "UPDATE supplier SET active = TRUE WHERE id = :id RETURNING id, code, name, active, created_at",
+                new MapSqlParameterSource("id", id), this::mapRow);
+    }
+
     private Supplier mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new Supplier((UUID) rs.getObject("id"), rs.getString("code"), rs.getString("name"),
                 rs.getBoolean("active"), rs.getTimestamp("created_at").toInstant());

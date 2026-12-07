@@ -108,7 +108,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(id);
   }, [status, renewAccessToken]);
 
-  // The server caps access tokens at the one-hour session deadline.
+  // Renew access tokens before expiry while the user remains active; there
+  // is no fixed one-hour logout deadline.
   useEffect(() => {
     if (status !== 'authenticated' || !accessTokenExpiresAt) return;
     const delay = Math.max(0, new Date(accessTokenExpiresAt).getTime() - Date.now() + 100);

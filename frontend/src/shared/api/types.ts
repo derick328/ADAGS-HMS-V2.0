@@ -2564,6 +2564,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stockAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock-alerts/minimum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stockMinimum"];
+        put: operations["setStockMinimum"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-reports/low-stock": {
         parameters: {
             query?: never;
@@ -7268,6 +7300,54 @@ export interface components {
             totalQuantity?: number;
             /** Format: int32 */
             reorderLevel?: number;
+        };
+        SetStockMinimumRequest: {
+            /** Format: uuid */
+            itemId: string;
+            /** Format: uuid */
+            storeId: string;
+            minimumQuantity: number;
+        };
+        StockMinimum: {
+            reorderLevel?: number;
+            minimumQuantity?: number | null;
+            effectiveMinimum?: number;
+        };
+        StockAlerts: {
+            lowStock?: components["schemas"]["LowStockAlert"][];
+            expiringBatches?: components["schemas"]["ExpiringStockAlert"][];
+        };
+        LowStockAlert: {
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            baseUnit?: string;
+            /** Format: uuid */
+            storeId?: string;
+            storeName?: string;
+            availableQuantity?: number;
+            referenceQuantity?: number | null;
+            minimumQuantity?: number | null;
+            effectiveMinimum?: number;
+            thirtyPercentLow?: boolean;
+            belowMinimum?: boolean;
+        };
+        ExpiringStockAlert: {
+            /** Format: uuid */
+            batchId?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            baseUnit?: string;
+            /** Format: uuid */
+            storeId?: string;
+            storeName?: string;
+            batchNumber?: string;
+            /** Format: date */
+            expiryDate?: string;
+            availableQuantity?: number;
         };
         ExpiringBatchResponse: {
             /** Format: uuid */
@@ -13310,6 +13390,71 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["StockValuationResponse"][];
                 };
+            };
+        };
+    };
+    stockAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store-scoped low-stock and upcoming-expiry alerts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockAlerts"];
+                };
+            };
+        };
+    };
+    stockMinimum: {
+        parameters: {
+            query: {
+                itemId: string;
+                storeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective and pharmacist-set minimum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockMinimum"];
+                };
+            };
+        };
+    };
+    setStockMinimum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetStockMinimumRequest"];
+            };
+        };
+        responses: {
+            /** @description Minimum saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

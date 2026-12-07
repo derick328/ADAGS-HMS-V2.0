@@ -5,11 +5,19 @@ import { StockInPage } from './StockInPage';
 
 const selection = vi.hoisted(() => ({ current: { id: 'medicine-1', name: 'Medicine 1',
   strength: '500 mg', form: 'tablet', unit: 'TABLET' } }));
+const supplierFixture = vi.hoisted(() => ({ names: [] as { id: string; code: string; name: string }[] }));
 
 vi.mock('../../shared/auth/AuthProvider', () => ({ useAuth: () => ({ accessToken: 'test-token' }) }));
 vi.mock('../../shared/auth/useMe', () => ({ useMe: () => ({ data: { username: 'pharmacist' } }) }));
 vi.mock('../../shared/api/stores', () => ({ fetchMyPharmacyStore: async () => ({ id: 'store-1', name: 'Main pharmacy' }) }));
-vi.mock('../../shared/api/suppliers', () => ({ fetchSuppliers: async () => [], createSupplier: vi.fn() }));
+vi.mock('../../shared/api/suppliers', () => ({
+  fetchSuppliers: async () => [...supplierFixture.names],
+  createSupplier: vi.fn(async ({ name }: { name: string }) => {
+    const supplier = { id: 'supplier-1', code: 'SUP-ACME', name };
+    supplierFixture.names.push(supplier);
+    return supplier;
+  }),
+}));
 vi.mock('../../shared/api/medicinePurchaseCost', () => ({ fetchMedicinePurchaseCost: async () => null }));
 vi.mock('../../shared/api/medicinePackaging', () => ({ fetchMedicinePackaging: async (itemId: string) => itemId === 'medicine-syrup'
   ? [{ id: 'bottle-1', itemId, unit: 'BOTTLE_100', factor: 100, canSplit: true,
@@ -22,6 +30,25 @@ vi.mock('../../shared/components/Combobox', () => ({
 }));
 
 describe('pharmacy stock in pack counts', () => {
+  it('saves a typed supplier immediately and makes it available on a later visit', async () => {
+    supplierFixture.names = [];
+    const firstClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const firstVisit = render(<QueryClientProvider client={firstClient}><StockInPage /></QueryClientProvider>);
+
+    expect(screen.getByLabelText('Supplier')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('New supplier name'), { target: { value: 'Acme Medical' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add supplier to list' }));
+    await waitFor(() => expect(screen.getByLabelText('Supplier')).toHaveValue('supplier-1'));
+    expect(screen.getByRole('option', { name: 'Acme Medical' })).toBeInTheDocument();
+
+    firstVisit.unmount();
+    const laterClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={laterClient}><StockInPage /></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Acme Medical' })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Supplier'), { target: { value: 'supplier-1' } });
+    expect(screen.getByLabelText('Supplier')).toHaveValue('supplier-1');
+  });
+
   it('shows blister and pill fields for the selected medicine pack and calculates accepted units', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><StockInPage /></QueryClientProvider>);

@@ -9,7 +9,7 @@ export function fetchSuppliers(accessToken: string): Promise<SupplierResponse[]>
   return authFetch('/api/suppliers', accessToken);
 }
 
-/** Ad-hoc create for the restock form's "Other" branch — idempotent on case-insensitive name. */
+/** Save a supplier for the current or a future stock receipt. */
 export function createSupplier(body: CreateSupplierRequest, accessToken: string): Promise<SupplierResponse> {
   return authFetch('/api/suppliers', accessToken, { method: 'POST', body: JSON.stringify(body) });
 }

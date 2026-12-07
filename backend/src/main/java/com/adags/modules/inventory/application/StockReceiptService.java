@@ -52,12 +52,14 @@ public class StockReceiptService {
     private final AuditRecorder audit;
     private final DomainEventPublisher events;
     private final ObjectMapper mapper;
+    private final StockAlertService stockAlerts;
 
     public StockReceiptService(NamedParameterJdbcTemplate jdbc, MedicinePackagingService packaging,
                                ItemRepository items, StoreRepository stores, SupplierRepository suppliers,
                                StockBatchRepository batches, StockMovementRepository movements,
                                StockBalanceRepository balances, GaplessNumberAllocator numbers,
-                               AuditRecorder audit, DomainEventPublisher events, ObjectMapper mapper) {
+                               AuditRecorder audit, DomainEventPublisher events, ObjectMapper mapper,
+                               StockAlertService stockAlerts) {
         this.jdbc = jdbc;
         this.packaging = packaging;
         this.items = items;
@@ -70,6 +72,7 @@ public class StockReceiptService {
         this.audit = audit;
         this.events = events;
         this.mapper = mapper;
+        this.stockAlerts = stockAlerts;
     }
 
     public record Receipt(UUID id, String receiptNumber, UUID facilityId, UUID storeId, UUID supplierId,
@@ -238,6 +241,8 @@ public class StockReceiptService {
             receiveTranches(p, lineId, store, supplier, request.deliveryNoteNumber(), actorId,
                     p.rejectedBase(), rejectedCost, StockBatchStatus.QUARANTINED, multiple);
         }
+        prepared.stream().filter(p -> p.acceptedBase() > 0).map(p -> p.item().id()).distinct().sorted()
+                .forEach(itemId -> stockAlerts.captureReceipt(itemId, store.id()));
         audit.record(actorId, "STOCK_RECEIPT_CONFIRM", "STOCK_RECEIPT", receiptId, null);
         events.publish("StockReceiptConfirmed", java.util.Map.of("receiptId", receiptId.toString(),
                 "facilityId", store.facilityId().toString()));

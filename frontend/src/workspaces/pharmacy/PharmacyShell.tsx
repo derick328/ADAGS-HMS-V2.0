@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet } from 'react-router-dom';
 import { fetchPendingLabStockRequests } from '../../shared/api/labStockRequests';
 import { fetchPrescriptionQueue } from '../../shared/api/prescriptions';
-import { fetchExpiringBatches, fetchLowStock } from '../../shared/api/stockReports';
+import { fetchStockAlerts } from '../../shared/api/stockAlerts';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { useMe } from '../../shared/auth/useMe';
 import { usePermission } from '../../shared/auth/usePermission';
@@ -116,22 +116,16 @@ function StockLink() {
   const { accessToken } = useAuth();
   const canSee = usePermission('STOCK_READ');
 
-  const { data: lowStock } = useQuery({
-    queryKey: ['stock-reports', 'low-stock'],
-    queryFn: () => fetchLowStock(accessToken as string),
-    enabled: canSee && accessToken != null,
-    refetchInterval: 60_000,
-  });
-  const { data: expiring } = useQuery({
-    queryKey: ['stock-reports', 'expiring-batches'],
-    queryFn: () => fetchExpiringBatches(accessToken as string),
+  const { data: alerts } = useQuery({
+    queryKey: ['stock-alerts'],
+    queryFn: () => fetchStockAlerts(accessToken as string),
     enabled: canSee && accessToken != null,
     refetchInterval: 60_000,
   });
 
   if (!canSee) return null;
 
-  const alertCount = (lowStock ?? []).length + (expiring ?? []).length;
+  const alertCount = (alerts?.lowStock.length ?? 0) + (alerts?.expiringBatches.length ?? 0);
 
   return (
     <NavLink to="/pharmacy/stock" className={({ isActive }) => (isActive ? 'nav-item nav-item-active' : 'nav-item')}>
