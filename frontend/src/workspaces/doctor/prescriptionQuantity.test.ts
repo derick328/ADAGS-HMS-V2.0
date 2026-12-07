@@ -38,8 +38,8 @@ describe('prescription supply policy', () => {
 });
 
 it('recognizes every listed form and its display name without stripping meaningful endings', () => {
-  expect(dosageForms).toHaveLength(167);
-  expect(new Set(dosageForms).size).toBe(167);
+  expect(dosageForms).toHaveLength(169);
+  expect(new Set(dosageForms).size).toBe(169);
   for (const form of dosageForms) {
     expect(dosageForm(form)).toBe(form);
     expect(dosageForm(dosageFormLabels[form])).toBe(form);
@@ -47,4 +47,7 @@ it('recognizes every listed form and its display name without stripping meaningf
   expect(dosageForms).not.toContain('TABLETS');
   expect(dosageForm('Inhalation Gas')).toBe('INHALATION_GAS');
   expect(dosageForm('Oral Granules')).toBe('ORAL_GRANULES');
+  expect(dosageForm('Effervescent Powder')).toBe('EFFERVESCENT_POWDER');
+  expect(dosageForm('Powder')).toBe('POWDER');
+  expect(dosageForm('Powder for Oral Solution')).toBe('POWDER_FOR_ORAL_SOLUTION');
 });

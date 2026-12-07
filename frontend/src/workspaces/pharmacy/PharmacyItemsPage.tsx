@@ -22,6 +22,16 @@ import './StockInPage.css';
 
 type Tab = 'overview' | 'unapproved' | 'newItem' | 'priceChange' | 'packaging';
 type PackagingEdit = { item: MedicinePackagingCatalogueItem; pack: MedicinePackaging };
+type PackageType = 'BLISTER_PACK' | 'BOTTLE' | 'VIAL' | 'AMPOULE' | 'TUBE' | 'SACHET' | 'OTHER';
+const namedPackageTypes = ['BOTTLE', 'VIAL', 'AMPOULE', 'TUBE', 'SACHET'] as const;
+
+function packageTypeFor(unit: string): PackageType {
+  return namedPackageTypes.find((type) => unit.toUpperCase() === type || unit.toUpperCase().startsWith(`${type}_`)) ?? 'OTHER';
+}
+
+function suggestedPackageName(type: PackageType, quantity: string): string {
+  return quantity ? `${type}_${quantity}` : type;
+}
 
 function cannotConfigurePackaging(option: ItemSearchResultResponse) {
   return !option.id || !option.unit || option.regulatorySchedule === 'CONTROLLED' ||
@@ -177,8 +187,8 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
   const [correctedBaseUnit, setCorrectedBaseUnit] = useState(edit?.item.baseUnit ?? '');
   const [unit, setUnit] = useState(edit?.pack.unit ?? '');
   const [factor, setFactor] = useState(edit ? String(edit.pack.factor) : '');
-  const [presentation, setPresentation] = useState<'BLISTER_PACK' | 'OTHER'>(
-    edit ? (edit.pack.blistersPerPack != null ? 'BLISTER_PACK' : 'OTHER') : 'BLISTER_PACK');
+  const [presentation, setPresentation] = useState<PackageType>(
+    edit ? (edit.pack.blistersPerPack != null ? 'BLISTER_PACK' : packageTypeFor(edit.pack.unit)) : 'BLISTER_PACK');
   const [blistersPerPack, setBlistersPerPack] = useState(edit?.pack.blistersPerPack != null ? String(edit.pack.blistersPerPack) : '');
   const [unitsPerBlister, setUnitsPerBlister] = useState(edit?.pack.unitsPerBlister != null ? String(edit.pack.unitsPerBlister) : '');
   const [canSplit, setCanSplit] = useState(edit?.pack.canSplit ?? true);
@@ -201,7 +211,7 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
           replacesPackagingId: edit?.pack.id ?? undefined,
           proposedForm: presentationNeedsApproval ? selectedForm : undefined,
           proposedBaseUnit: presentationNeedsApproval ? correctedBaseUnit.trim().toUpperCase() : undefined }, accessToken as string),
-    onSuccess: () => { if (!edit) { setUnit(''); setFactor(''); setBlistersPerPack(''); setUnitsPerBlister(''); }
+    onSuccess: () => { if (!edit) { setUnit(presentation !== 'BLISTER_PACK' && presentation !== 'OTHER' ? presentation : ''); setFactor(''); setBlistersPerPack(''); setUnitsPerBlister(''); }
       queryClient.invalidateQueries({ queryKey: ['medicine-packaging', item?.id] });
       queryClient.invalidateQueries({ queryKey: ['medicine-packaging', 'catalogue'] });
       queryClient.invalidateQueries({ queryKey: ['medicine-packaging', 'pending'] });
@@ -220,6 +230,7 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
         setSelectedForm(dosageForm(selected.form) ?? '');
         setCorrectedBaseUnit(['UNIT', '—', '-'].includes(selected.unit?.trim().toUpperCase() ?? '') ? '' : selected.unit ?? '');
         setPresentation(isAutomaticForm(selected.form) ? 'BLISTER_PACK' : 'OTHER');
+        setUnit(''); setFactor(''); setBlistersPerPack(''); setUnitsPerBlister('');
         setCanSplit(isAutomaticForm(selected.form));
         setError('');
       }} />}
@@ -246,17 +257,28 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
         onChange={event => setCorrectedBaseUnit(event.target.value)} disabled={!item}
         placeholder="e.g. TABLET, ML, VIAL, G" /></label>
       {item && <small>Base unit changes require a new product once approved packaging, stock, or prescriptions exist. Rejected proposals can be corrected and resubmitted.</small>}
-      <label>Package type <select className="clinical-control" value={presentation} onChange={(e) => setPresentation(e.target.value as 'BLISTER_PACK' | 'OTHER')}>
-        <option value="BLISTER_PACK">Pack containing blisters</option><option value="OTHER">Bottle, vial, ampoule, tube, or other</option>
+      <label>Package type <select className="clinical-control" value={presentation} onChange={(e) => {
+        const nextType = e.target.value as PackageType;
+        setPresentation(nextType);
+        if (nextType !== 'BLISTER_PACK' && nextType !== 'OTHER') setUnit(suggestedPackageName(nextType, factor));
+      }}>
+        <option value="BLISTER_PACK">Pack containing blisters</option>
+        {namedPackageTypes.map((type) => <option key={type} value={type}>{type.charAt(0) + type.slice(1).toLowerCase()}</option>)}
+        <option value="OTHER">Other package</option>
       </select></label>
       {presentation === 'BLISTER_PACK' ? <>
         <label>Blisters per pack <input className="clinical-control" type="number" min="1" step="1" value={blistersPerPack} onChange={(e) => setBlistersPerPack(e.target.value)} /></label>
         <label>{item ? displayBaseUnit : 'Tablets/capsules'} per blister <input className="clinical-control" type="number" min="1" step="1" value={unitsPerBlister} onChange={(e) => setUnitsPerBlister(e.target.value)} /></label>
       </> : <>
         <label>Package name <input className="clinical-control" value={unit} onChange={(e) => setUnit(e.target.value)}
-          placeholder={isLiquidOralForm(selectedForm) ? 'BOTTLE_100' : selectedForm === 'INJECTION' ? 'VIAL_10' :
+          placeholder={presentation !== 'OTHER' ? `${presentation}_100` : isLiquidOralForm(selectedForm) ? 'BOTTLE_100' : selectedForm === 'INJECTION' ? 'VIAL_10' :
             ['CREAM', 'GEL', 'LOTION', 'PASTE'].includes(selectedForm) ? 'TUBE_30' : 'PACK_50'} /></label>
-        <label>{item ? displayBaseUnit : 'Base units'} per package <input className="clinical-control" type="number" min={measuredUnit(displayBaseUnit) ? 0.000001 : 1} step={measuredUnit(displayBaseUnit) ? 'any' : 1} value={factor} onChange={(e) => setFactor(e.target.value)} /></label>
+        <label>{item ? displayBaseUnit : 'Base units'} per package <input className="clinical-control" type="number" min={measuredUnit(displayBaseUnit) ? 0.000001 : 1} step={measuredUnit(displayBaseUnit) ? 'any' : 1} value={factor} onChange={(e) => {
+          if (presentation !== 'OTHER' && unit === suggestedPackageName(presentation, factor)) {
+            setUnit(suggestedPackageName(presentation, e.target.value));
+          }
+          setFactor(e.target.value);
+        }} /></label>
       </>}
       <label><input type="checkbox" checked={canSplit} onChange={(e) => setCanSplit(e.target.checked)} /> May dispense individual base units from this package</label>
     </div>
@@ -277,8 +299,10 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
         (!Number.isSafeInteger(Number(blistersPerPack)) || Number(blistersPerPack) < 1 ||
          !Number.isSafeInteger(Number(unitsPerBlister)) || Number(unitsPerBlister) < 1 ||
          !Number.isSafeInteger(blisterTotal) || blisterTotal < 1);
-      const invalidOther = presentation === 'OTHER' &&
-        (!unit.trim() || (!measuredUnit(displayBaseUnit) && !Number.isSafeInteger(Number(factor))) || !Number.isFinite(Number(factor)) || Number(factor) <= 0 || !/^\d+(?:\.\d{1,6})?$/.test(factor));
+      const invalidOther = presentation !== 'BLISTER_PACK' &&
+        (!unit.trim() || (presentation !== 'OTHER' && packageTypeFor(unit) !== presentation) ||
+         (!measuredUnit(displayBaseUnit) && !Number.isSafeInteger(Number(factor))) ||
+         !Number.isFinite(Number(factor)) || Number(factor) <= 0 || !/^\d+(?:\.\d{1,6})?$/.test(factor));
       if (!item?.id || !item.unit) { setError('Select a medicine from the search results.'); return; }
       if (!selectedForm) { setError('Select a dosage form for this medicine.'); return; }
       const baseUnit = correctedBaseUnit.trim().toUpperCase();
@@ -288,6 +312,9 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
         setError('The base unit does not match the dosage form.'); return;
       }
       if (invalidBlister) { setError('Enter positive whole numbers for blisters per pack and units per blister.'); return; }
+      if (presentation !== 'BLISTER_PACK' && presentation !== 'OTHER' && packageTypeFor(unit) !== presentation) {
+        setError(`Package name must start with ${presentation}.`); return;
+      }
       if (invalidOther) { setError('Enter a package name and a positive quantity with up to six decimal places per package.'); return; }
       setError(''); submit.mutate();
     }}>{edit ? 'Submit edited packaging' : 'Propose packaging'}</button>

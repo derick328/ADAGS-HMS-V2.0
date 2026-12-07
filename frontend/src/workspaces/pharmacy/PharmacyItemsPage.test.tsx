@@ -21,6 +21,29 @@ vi.mock('../../shared/api/pharmacyItemProposals', () => ({
 }));
 
 describe('pharmacy medicine packaging', () => {
+  it.each(['BOTTLE', 'VIAL', 'AMPOULE', 'TUBE', 'SACHET'] as const)(
+    'offers %s as a package type and proposes a named package', async packageType => {
+      vi.mocked(proposeMedicinePackaging).mockClear();
+      vi.mocked(searchItems).mockResolvedValue([{ id: 'powder-1', name: 'Example powder', form: 'POWDER', unit: 'G',
+        regulatorySchedule: 'PRESCRIPTION_ONLY', selectable: true }]);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(<QueryClientProvider client={client}><PharmacyItemsPage /></QueryClientProvider>);
+      fireEvent.click(screen.getByRole('tab', { name: 'Packaging' }));
+      const panel = screen.getByRole('tabpanel');
+      fireEvent.change(within(panel).getByRole('combobox', { name: 'Medicine' }), { target: { value: 'Example' } });
+      fireEvent.mouseDown(await within(panel).findByRole('option', { name: /Example powder/ }));
+      for (const form of ['Effervescent Powder', 'Powder', 'Powder for Oral Solution']) {
+        expect(within(panel).getByRole('option', { name: form })).toBeInTheDocument();
+      }
+      fireEvent.change(within(panel).getByLabelText('Package type'), { target: { value: packageType } });
+      fireEvent.change(within(panel).getByLabelText('G per package'), { target: { value: '10' } });
+      expect(within(panel).getByLabelText('Package name')).toHaveValue(`${packageType}_10`);
+      fireEvent.click(within(panel).getByRole('button', { name: 'Propose packaging' }));
+      await waitFor(() => expect(proposeMedicinePackaging).toHaveBeenCalledWith('powder-1',
+        expect.objectContaining({ unit: `${packageType}_10`, quantityInBaseUnits: 10 }), 'test-token'));
+    },
+  );
+
   it.each(['12.5', '0.5'])('accepts %s grams per Calamine package', async amount => {
     vi.mocked(searchItems).mockResolvedValue([{ id: 'calamine', name: 'Calamine lotion', form: 'LOTION', unit: 'G',
       regulatorySchedule: 'PRESCRIPTION_ONLY', selectable: true }]);
