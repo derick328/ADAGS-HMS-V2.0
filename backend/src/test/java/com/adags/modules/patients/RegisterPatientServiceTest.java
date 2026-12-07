@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.time.LocalDate;
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -31,6 +32,9 @@ class RegisterPatientServiceTest extends IntegrationTestSupport {
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private Clock clock;
 
     // IntegrationTestSupport's Postgres container is a suite-wide singleton
     // (see its class comment) — nothing rolls back between tests, so a
@@ -90,7 +94,7 @@ class RegisterPatientServiceTest extends IntegrationTestSupport {
         RegisterPatientCommand base = commandFor("Young", "Patient", bootstrapAdminId());
         NextOfKin kin = new NextOfKin(null, null, "Parent Patient", "PARENT", null, base.phone(), true);
         RegisterPatientCommand minor = new RegisterPatientCommand(
-                base.givenName(), base.middleName(), base.familyName(), LocalDate.now().minusYears(17), null, null,
+                base.givenName(), base.middleName(), base.familyName(), LocalDate.now(clock).minusYears(17), null, null,
                 base.gender(), null, null, base.phone(), base.email(), base.occupation(), kin,
                 base.addresses(), base.insurancePolicy(), base.facilityId(), base.actorUserId(), null);
 
@@ -105,7 +109,7 @@ class RegisterPatientServiceTest extends IntegrationTestSupport {
         RegisterPatientCommand base = commandFor("Adult", "Patient", bootstrapAdminId());
         NextOfKin kin = new NextOfKin(null, null, "Parent Patient", "PARENT", null, base.phone(), true);
         RegisterPatientCommand adult = new RegisterPatientCommand(
-                base.givenName(), base.middleName(), base.familyName(), LocalDate.now().minusYears(18), null, null,
+                base.givenName(), base.middleName(), base.familyName(), LocalDate.now(clock).minusYears(18), null, null,
                 base.gender(), null, null, base.phone(), base.email(), base.occupation(), kin,
                 base.addresses(), base.insurancePolicy(), base.facilityId(), base.actorUserId(), null);
 

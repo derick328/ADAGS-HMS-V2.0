@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 // 02-billing-architecture.md §6.2: "Rules are versioned... a claim
@@ -43,8 +44,10 @@ public record SchemeCoverageRule(
             throw new IllegalArgumentException("serviceCategory is required for a category rule.");
         }
         requireValueForType(coverageType, coverageValue);
+        // ChargePostingService resolves service dates with the application's UTC Clock.
+        // A rule created after local midnight must cover that same service date.
         return new SchemeCoverageRule(null, schemeId, serviceCategory, null, coverageType, coverageValue,
-                requiresPreauth, LocalDate.now(), null, createdBy, null);
+                requiresPreauth, LocalDate.now(ZoneOffset.UTC), null, createdBy, null);
     }
 
     public static SchemeCoverageRule forServiceItem(UUID schemeId, UUID serviceItemId, CoverageType coverageType,
@@ -54,7 +57,7 @@ public record SchemeCoverageRule(
         }
         requireValueForType(coverageType, coverageValue);
         return new SchemeCoverageRule(null, schemeId, null, serviceItemId, coverageType, coverageValue,
-                requiresPreauth, LocalDate.now(), null, createdBy, null);
+                requiresPreauth, LocalDate.now(ZoneOffset.UTC), null, createdBy, null);
     }
 
     private static void requireValueForType(CoverageType coverageType, BigDecimal coverageValue) {
