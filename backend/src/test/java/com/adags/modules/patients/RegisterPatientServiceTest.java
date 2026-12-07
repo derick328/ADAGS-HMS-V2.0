@@ -86,6 +86,35 @@ class RegisterPatientServiceTest extends IntegrationTestSupport {
     }
 
     @Test
+    void registersMinorWithoutNationalIdUsingSharedNextOfKinPhone() {
+        RegisterPatientCommand base = commandFor("Young", "Patient", bootstrapAdminId());
+        NextOfKin kin = new NextOfKin(null, null, "Parent Patient", "PARENT", null, base.phone(), true);
+        RegisterPatientCommand minor = new RegisterPatientCommand(
+                base.givenName(), base.middleName(), base.familyName(), LocalDate.now().minusYears(17), null, null,
+                base.gender(), null, null, base.phone(), base.email(), base.occupation(), kin,
+                base.addresses(), base.insurancePolicy(), base.facilityId(), base.actorUserId(), null);
+
+        Patient saved = registerPatientService.register(minor);
+
+        assertThat(saved.nationalId()).isNull();
+        assertThat(saved.phone()).isEqualTo(base.phone());
+    }
+
+    @Test
+    void rejectsSharedNextOfKinPhoneAtEighteen() {
+        RegisterPatientCommand base = commandFor("Adult", "Patient", bootstrapAdminId());
+        NextOfKin kin = new NextOfKin(null, null, "Parent Patient", "PARENT", null, base.phone(), true);
+        RegisterPatientCommand adult = new RegisterPatientCommand(
+                base.givenName(), base.middleName(), base.familyName(), LocalDate.now().minusYears(18), null, null,
+                base.gender(), null, null, base.phone(), base.email(), base.occupation(), kin,
+                base.addresses(), base.insurancePolicy(), base.facilityId(), base.actorUserId(), null);
+
+        assertThatThrownBy(() -> registerPatientService.register(adult))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Next of kin phone");
+    }
+
+    @Test
     void exactNationalIdDuplicateBlocksRegistrationEvenWithOverrideReason() {
         UUID actor = bootstrapAdminId();
         String nationalId = "NID-" + UUID.randomUUID();

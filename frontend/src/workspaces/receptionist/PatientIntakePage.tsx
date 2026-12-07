@@ -349,7 +349,24 @@ function StartEncounterModal({ patient, onClose }: { patient: PatientSearchResul
 const relationshipOptions = ['SPOUSE', 'PARENT', 'CHILD', 'SIBLING', 'GUARDIAN', 'FRIEND', 'RELATIVE', 'OTHER'] as const;
 const genderOptions = ['MALE', 'FEMALE'] as const;
 const maritalStatusOptions = ['SINGLE', 'MARRIED', 'DIVORCED', 'WIDOWED', 'WIDOWER'] as const;
-const MINOR_MAX_AGE = 15;
+const MINOR_MAX_AGE = 17;
+const registrationFieldLabels: Record<string, string> = {
+  givenName: 'Given name', familyName: 'Family name', dateOfBirth: 'Date of birth',
+  ageYears: 'Age (years)', ageMonths: 'Age (months)', gender: 'Gender',
+  maritalStatus: 'Marital status', nationalId: 'National ID', phone: 'Patient phone',
+  nokFullName: 'Next of kin name', nokRelationship: 'Next of kin relationship',
+  nokRelationshipOther: 'Next of kin relationship details', nokPhone: 'Next of kin phone',
+  currentRegion: 'Current address: region', currentDistrict: 'Current address: district',
+  currentWard: 'Current address: ward', currentStreetOrVillage: 'Current address: street or village',
+  permanentRegion: 'Permanent address: region', permanentDistrict: 'Permanent address: district',
+  permanentWard: 'Permanent address: ward', permanentStreetOrVillage: 'Permanent address: street or village',
+  schemeId: 'Insurance scheme', policyNumber: 'Insurance policy number', principalName: 'Principal member name',
+};
+
+function isMinorRegistration(v: { dobKnown: 'exact' | 'estimated'; dateOfBirth?: string; ageYears?: number }): boolean {
+  const age = v.dobKnown === 'exact' ? ageFromDobString(v.dateOfBirth) : v.ageYears;
+  return age != null && age <= MINOR_MAX_AGE;
+}
 
 const registrationSchema = z
   .object({
@@ -361,8 +378,8 @@ const registrationSchema = z
     ageYears: z.coerce.number().int().min(0).optional(),
     ageMonths: z.coerce.number().int().min(0).max(11).optional(),
     gender: z.enum(genderOptions),
-    maritalStatus: z.enum(maritalStatusOptions).optional(),
-    nationalId: z.string().trim().min(1, 'Enter a national ID'),
+    maritalStatus: z.preprocess((value) => value === '' ? undefined : value, z.enum(maritalStatusOptions).optional()),
+    nationalId: z.string().trim().optional(),
     phone: z.string().min(1, 'Enter a phone number'),
     email: z.string().optional(),
     occupation: z.string().optional(),
@@ -394,7 +411,10 @@ const registrationSchema = z
   .refine((v) => v.dobKnown === 'estimated' || (v.dateOfBirth ?? '') !== '', {
     message: 'Enter a date of birth', path: ['dateOfBirth'],
   })
-  .refine((v) => v.isPrincipal || (v.principalName ?? '').trim() !== '', {
+  .refine((v) => isMinorRegistration(v) || (v.nationalId ?? '') !== '', {
+    message: 'Enter a national ID', path: ['nationalId'],
+  })
+  .refine((v) => !v.hasInsurance || v.isPrincipal || (v.principalName ?? '').trim() !== '', {
     message: 'Enter the principal member’s name', path: ['principalName'],
   })
   .refine((v) => v.nokRelationship !== 'OTHER' || (v.nokRelationshipOther ?? '').trim() !== '', {
@@ -412,7 +432,7 @@ const registrationSchema = z
   .refine((v) => v.permanentSameAsCurrent || (v.permanentStreetOrVillage ?? '').trim() !== '', {
     message: 'Enter a street or village', path: ['permanentStreetOrVillage'],
   })
-  .refine((v) => normalizePhone(v.nokPhone) !== normalizePhone(v.phone), {
+  .refine((v) => isMinorRegistration(v) || normalizePhone(v.nokPhone) !== normalizePhone(v.phone), {
     message: 'Enter a different phone from the patient’s', path: ['nokPhone'],
   })
   .refine(
@@ -440,6 +460,7 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
   const { accessToken } = useAuth();
   const [duplicateCandidates, setDuplicateCandidates] = useState<DuplicateCandidate[] | null>(null);
   const [registered, setRegistered] = useState<PatientResponse | null>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const { data: schemes } = useQuery({
     queryKey: ['insurance-schemes'],
@@ -482,6 +503,7 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
   });
 
   function toRequest(values: RegistrationValues): RegisterPatientRequest {
+    const patientIsMinor = isMinorRegistration(values);
     const current = {
       addressType: 'CURRENT',
       region: values.currentRegion,
@@ -510,8 +532,8 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
       ageYears: values.dobKnown === 'estimated' ? values.ageYears : undefined,
       ageMonths: values.dobKnown === 'estimated' ? values.ageMonths : undefined,
       gender: values.gender,
-      maritalStatus: isMinor ? undefined : values.maritalStatus,
-      nationalId: values.nationalId,
+      maritalStatus: patientIsMinor ? undefined : values.maritalStatus,
+      nationalId: patientIsMinor ? undefined : values.nationalId?.trim(),
       phone: values.phone,
       email: values.email || undefined,
       occupation: values.occupation || undefined,
@@ -536,7 +558,10 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
     };
   }
 
-  const onSubmit = handleSubmit((values) => submit.mutate(toRequest(values)));
+  const onSubmit = handleSubmit(
+    (values) => { setSubmitAttempted(false); submit.mutate(toRequest(values)); },
+    () => setSubmitAttempted(true),
+  );
 
   if (registered) {
     return (
@@ -638,9 +663,9 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
             </select>
           </FormRow>
         )}
-        <FormRow label="National ID" error={errors.nationalId?.message}>
-          <input className="clinical-control" {...register('nationalId')} style={fieldStyle} required />
-        </FormRow>
+        {!isMinor && <FormRow label="National ID" error={errors.nationalId?.message}>
+          <input className="clinical-control" {...register('nationalId')} style={fieldStyle} />
+        </FormRow>}
       </FormSection>
 
       <FormSection title="Contact" columns={1}>
@@ -738,7 +763,18 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
       </FormSection>
 
       {submit.error && !(submit.error instanceof DuplicatePatientError) && (
-        <div className="form-error">Something went wrong. Check the values and try again.</div>
+        <div className="form-error" role="alert">{submit.error instanceof ApiError ? submit.error.message : 'Could not register this patient. Please try again.'}</div>
+      )}
+
+      {submitAttempted && Object.keys(errors).length > 0 && (
+        <div className="form-error" role="alert">
+          <strong>Check these registration fields:</strong>
+          <ul>
+            {Object.entries(errors).map(([field, error]) => (
+              <li key={field}>{registrationFieldLabels[field] ?? field}: {error?.message ?? 'Check this value'}</li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <button type="submit" className="btn btn-primary" disabled={submit.isPending} style={{ alignSelf: 'flex-start' }}>
@@ -758,9 +794,12 @@ function ageFromDob(dob: string | undefined): string {
 
 function ageFromDobString(dob: string | undefined): number | undefined {
   if (!dob) return undefined;
-  const parsed = new Date(dob);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return Math.floor((Date.now() - parsed.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+  const [year, month, day] = dob.split('-').map(Number);
+  if (!year || !month || !day) return undefined;
+  const today = new Date();
+  let years = today.getFullYear() - year;
+  if (today.getMonth() + 1 < month || (today.getMonth() + 1 === month && today.getDate() < day)) years--;
+  return years;
 }
 
 function EmptyState({ message }: { message: string }) {

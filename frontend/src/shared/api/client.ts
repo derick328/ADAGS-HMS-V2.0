@@ -102,11 +102,11 @@ export function refresh(): Promise<TokenResponse> {
   return inFlightRefresh;
 }
 
-export async function logout(accessToken: string): Promise<void> {
+export async function logout(accessToken: string | null): Promise<void> {
   await fetch('/auth/logout', {
     method: 'POST',
     credentials: 'include',
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
   });
 }
 

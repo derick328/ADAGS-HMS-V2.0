@@ -9188,7 +9188,6 @@ components:
       - familyName
       - gender
       - givenName
-      - nationalId
       - nextOfKin
       - phone
       type: object

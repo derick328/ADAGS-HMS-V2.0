@@ -62,7 +62,7 @@ public class RegisterPatientService {
         LocalDate dateOfBirth = resolveDateOfBirth(command);
         boolean dobIsEstimated = command.dateOfBirth() == null;
 
-        rejectNextOfKinIsSameAsPatient(command);
+        rejectNextOfKinIsSameAsPatient(command, dateOfBirth);
         checkForDuplicates(command);
 
         String hospitalNo = numberAllocator.allocate(
@@ -101,12 +101,13 @@ public class RegisterPatientService {
         }
     }
 
-    private void rejectNextOfKinIsSameAsPatient(RegisterPatientCommand command) {
+    private void rejectNextOfKinIsSameAsPatient(RegisterPatientCommand command, LocalDate dateOfBirth) {
         NextOfKin nok = command.nextOfKin();
         if (nok == null) {
             return;
         }
-        if (normalizedPhone(nok.phone()).equals(normalizedPhone(command.phone()))) {
+        if (!dateOfBirth.isAfter(LocalDate.now(clock).minusYears(18))
+                && normalizedPhone(nok.phone()).equals(normalizedPhone(command.phone()))) {
             throw new IllegalArgumentException("Next of kin phone must not be the patient's own phone.");
         }
         String nokName = normalizedName(nok.fullName());
