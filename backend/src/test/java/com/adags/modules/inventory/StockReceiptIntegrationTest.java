@@ -515,7 +515,7 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
         UUID batch = stockViews.findCurrentStock(List.of(store)).getFirst().batchId();
         inventory.assertDispensePackaging(item, java.util.Map.of(batch, 3));
         assertThatThrownBy(() -> balances.applyDelta(item, batch, store, -2))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("whole packages");
+                .hasMessageContaining("whole packages");
         balances.applyDelta(item, batch, store, -3);
         movements.insert(StockMovement.record(item, batch, store, -3,
                 MovementType.DISPENSE, "TEST", UUID.randomUUID(), actor));

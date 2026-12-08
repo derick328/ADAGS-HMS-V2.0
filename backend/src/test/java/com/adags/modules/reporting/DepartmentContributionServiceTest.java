@@ -127,16 +127,18 @@ class DepartmentContributionServiceTest extends IntegrationTestSupport {
                 UUID.class);
         jdbcTemplate.update("""
                         INSERT INTO dispense_line (dispense_id, item_id, batch_id, quantity, unit_cost_amount_minor,
+                                                   total_cost_amount_minor,
                                                    requested_quantity, requested_unit, conversion_factor)
                         VALUES (:dispenseId, :itemId, :batchId, :quantity, :unitCostMinor,
-                                :quantity, 'UNIT', 1)
+                                :totalCostMinor, :quantity, 'UNIT', 1)
                         """,
                 new MapSqlParameterSource()
                         .addValue("dispenseId", dispenseId)
                         .addValue("itemId", UUID.randomUUID())
                         .addValue("batchId", UUID.randomUUID())
                         .addValue("quantity", quantity)
-                        .addValue("unitCostMinor", unitCostMinor));
+                        .addValue("unitCostMinor", unitCostMinor)
+                        .addValue("totalCostMinor", (long) quantity * unitCostMinor));
     }
 
     private UUID insertFixturePatient() {

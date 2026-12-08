@@ -47,6 +47,63 @@ paths:
       responses:
         "200":
           description: OK
+  /api/stock-receipts/drafts/{id}:
+    get:
+      tags:
+      - stock-receipt-draft-controller
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Draft"
+    put:
+      tags:
+      - stock-receipt-draft-controller
+      operationId: save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveDraft"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Draft"
+    delete:
+      tags:
+      - stock-receipt-draft-controller
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/stock-alerts/minimum:
     get:
       tags:
@@ -132,7 +189,7 @@ paths:
     get:
       tags:
       - lab-result-draft-controller
-      operationId: get_3
+      operationId: get_4
       parameters:
       - name: labOrderId
         in: path
@@ -150,7 +207,7 @@ paths:
     put:
       tags:
       - lab-result-draft-controller
-      operationId: save
+      operationId: save_1
       parameters:
       - name: labOrderId
         in: path
@@ -1058,89 +1115,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Receipt"
-  /api/stock-receipts/drafts:
-    get:
-      tags:
-      - stock-receipt-draft-controller
-      operationId: listStockReceiptDrafts
-      parameters:
-      - name: storeId
-        in: query
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/StockReceiptDraft"
-  /api/stock-receipts/drafts/{id}:
-    get:
-      tags:
-      - stock-receipt-draft-controller
-      operationId: getStockReceiptDraft
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/StockReceiptDraft"
-    put:
-      tags:
-      - stock-receipt-draft-controller
-      operationId: saveStockReceiptDraft
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SaveStockReceiptDraft"
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/StockReceiptDraft"
-    delete:
-      tags:
-      - stock-receipt-draft-controller
-      operationId: deleteStockReceiptDraft
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "204":
-          description: No Content
   /api/stock-batches:
     get:
       tags:
       - stock-batch-controller
-      operationId: list_3
+      operationId: list_4
       parameters:
       - name: from
         in: query
@@ -1184,7 +1163,7 @@ paths:
     get:
       tags:
       - stock-adjustment-controller
-      operationId: list_5
+      operationId: list_6
       parameters:
       - name: storeId
         in: query
@@ -1832,7 +1811,7 @@ paths:
     get:
       tags:
       - watchlist-controller
-      operationId: list_10
+      operationId: list_11
       responses:
         "200":
           description: OK
@@ -1861,7 +1840,7 @@ paths:
     get:
       tags:
       - medicine-suggestion-controller
-      operationId: list_11
+      operationId: list_12
       parameters:
       - name: page
         in: query
@@ -3019,7 +2998,7 @@ paths:
     get:
       tags:
       - pregnancy-assessment-controller
-      operationId: get_6
+      operationId: get_7
       parameters:
       - name: encounterId
         in: path
@@ -3805,7 +3784,7 @@ paths:
     get:
       tags:
       - wound-care-controller
-      operationId: list_16
+      operationId: list_17
       parameters:
       - name: admissionId
         in: path
@@ -3876,7 +3855,7 @@ paths:
     get:
       tags:
       - shift-handover-controller
-      operationId: list_17
+      operationId: list_18
       parameters:
       - name: admissionId
         in: path
@@ -4423,6 +4402,27 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Receipt"
+  /api/stock-receipts/drafts:
+    get:
+      tags:
+      - stock-receipt-draft-controller
+      operationId: list_3
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Draft"
   /api/stock-movements:
     get:
       tags:
@@ -4448,7 +4448,7 @@ paths:
     get:
       tags:
       - stock-alert-controller
-      operationId: list_4
+      operationId: list_5
       responses:
         "200":
           description: OK
@@ -4481,7 +4481,7 @@ paths:
     get:
       tags:
       - role-controller
-      operationId: list_6
+      operationId: list_7
       responses:
         "200":
           description: OK
@@ -5021,7 +5021,7 @@ paths:
     get:
       tags:
       - legacy-registration-controller
-      operationId: list_7
+      operationId: list_8
       parameters:
       - name: patientId
         in: path
@@ -5042,7 +5042,7 @@ paths:
     get:
       tags:
       - legacy-clinical-history-controller
-      operationId: list_8
+      operationId: list_9
       parameters:
       - name: patientId
         in: path
@@ -5207,7 +5207,7 @@ paths:
     get:
       tags:
       - patient-presence-controller
-      operationId: list_9
+      operationId: list_10
       parameters:
       - name: facilityId
         in: query
@@ -5399,7 +5399,7 @@ paths:
     get:
       tags:
       - lab-test-controller
-      operationId: list_12
+      operationId: list_13
       responses:
         "200":
           description: OK
@@ -5413,7 +5413,7 @@ paths:
     get:
       tags:
       - lab-test-controller
-      operationId: get
+      operationId: get_1
       parameters:
       - name: id
         in: path
@@ -5453,7 +5453,7 @@ paths:
     get:
       tags:
       - lab-stock-request-controller
-      operationId: get_1
+      operationId: get_2
       parameters:
       - name: id
         in: path
@@ -5500,7 +5500,7 @@ paths:
     get:
       tags:
       - lab-result-controller
-      operationId: get_2
+      operationId: get_3
       parameters:
       - name: id
         in: path
@@ -5742,7 +5742,7 @@ paths:
     get:
       tags:
       - item-controller
-      operationId: get_4
+      operationId: get_5
       parameters:
       - name: id
         in: path
@@ -5781,7 +5781,7 @@ paths:
     get:
       tags:
       - misclassification-report-controller
-      operationId: get_5
+      operationId: get_6
       responses:
         "200":
           description: OK
@@ -5866,7 +5866,7 @@ paths:
     get:
       tags:
       - insurance-scheme-controller
-      operationId: list_13
+      operationId: list_14
       responses:
         "200":
           description: OK
@@ -6192,7 +6192,7 @@ paths:
     get:
       tags:
       - department-controller
-      operationId: list_14
+      operationId: list_15
       responses:
         "200":
           description: OK
@@ -6438,7 +6438,7 @@ paths:
     get:
       tags:
       - receivables-controller
-      operationId: list_15
+      operationId: list_16
       parameters:
       - name: payerCategory
         in: query
@@ -6691,7 +6691,7 @@ paths:
     get:
       tags:
       - medication-administration-controller
-      operationId: list_18
+      operationId: list_19
       parameters:
       - name: admissionId
         in: path
@@ -6733,7 +6733,7 @@ paths:
     get:
       tags:
       - ward-alert-notification-controller
-      operationId: list_19
+      operationId: list_20
       parameters:
       - name: admissionId
         in: path
@@ -7180,7 +7180,7 @@ paths:
     get:
       tags:
       - catalog-import-controller
-      operationId: list_20
+      operationId: list_21
       responses:
         "200":
           description: OK
@@ -7194,7 +7194,7 @@ paths:
     get:
       tags:
       - catalog-import-controller
-      operationId: get_7
+      operationId: get_8
       parameters:
       - name: batchId
         in: path
@@ -7251,6 +7251,36 @@ components:
           items:
             type: string
             format: uuid
+    JsonNode:
+      type: object
+    SaveDraft:
+      type: object
+      properties:
+        storeId:
+          type: string
+          format: uuid
+        expectedRevision:
+          type: integer
+          format: int64
+        formState:
+          $ref: "#/components/schemas/JsonNode"
+    Draft:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        storeId:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+        formState:
+          $ref: "#/components/schemas/JsonNode"
     SetMinimumRequest:
       required:
       - itemId
@@ -7293,8 +7323,6 @@ components:
         updatedAt:
           type: string
           format: date-time
-    JsonNode:
-      type: object
     SaveDraftRequest:
       type: object
       properties:
@@ -8372,36 +8400,6 @@ components:
         unitsPerBlister:
           type: integer
           format: int32
-    StockReceiptDraft:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        storeId:
-          type: string
-          format: uuid
-        revision:
-          type: integer
-          format: int64
-        updatedAt:
-          type: string
-          format: date-time
-        formState:
-          type: object
-          additionalProperties: true
-    SaveStockReceiptDraft:
-      type: object
-      properties:
-        storeId:
-          type: string
-          format: uuid
-        expectedRevision:
-          type: integer
-          format: int64
-        formState:
-          type: object
-          additionalProperties: true
     StockReceiptRequest:
       required:
       - deliveryDate
