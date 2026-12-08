@@ -604,6 +604,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-receipts/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStockReceiptDrafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock-receipts/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStockReceiptDraft"];
+        put: operations["saveStockReceiptDraft"];
+        post?: never;
+        delete: operations["deleteStockReceiptDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-batches": {
         parameters: {
             query?: never;
@@ -5270,6 +5302,28 @@ export interface components {
             /** Format: int32 */
             unitsPerBlister?: number;
         };
+        StockReceiptDraft: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            storeId?: string;
+            /** Format: int64 */
+            revision?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            formState?: {
+                [key: string]: unknown;
+            };
+        };
+        SaveStockReceiptDraft: {
+            /** Format: uuid */
+            storeId?: string;
+            /** Format: int64 */
+            expectedRevision?: number;
+            formState?: {
+                [key: string]: unknown;
+            };
+        };
         StockReceiptRequest: {
             /** Format: uuid */
             supplierId: string;
@@ -6551,6 +6605,8 @@ export interface components {
             requestedUnit?: string;
             /** Format: double */
             conversionFactor?: number;
+            /** Format: int64 */
+            totalCostAmountMinor?: number;
         };
         DispenseResponse: {
             /** Format: uuid */
@@ -7370,6 +7426,9 @@ export interface components {
             receivedQuantity?: number;
             /** Format: int64 */
             unitCostAmountMinor?: number;
+            /** Format: int64 */
+            sealedPackageCostMinor?: number;
+            purchaseUnit?: string;
             /** Format: int64 */
             totalCostMinor?: number;
             currencyCode?: string;
@@ -9949,6 +10008,96 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["Receipt"];
                 };
+            };
+        };
+    };
+    listStockReceiptDrafts: {
+        parameters: {
+            query: {
+                storeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockReceiptDraft"][];
+                };
+            };
+        };
+    };
+    getStockReceiptDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockReceiptDraft"];
+                };
+            };
+        };
+    };
+    saveStockReceiptDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveStockReceiptDraft"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockReceiptDraft"];
+                };
+            };
+        };
+    };
+    deleteStockReceiptDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

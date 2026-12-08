@@ -19,6 +19,8 @@ export interface RestockLedgerEntry {
   batchNumber: string;
   receivedQuantity: number;
   unitCostAmountMinor: number | null;
+  sealedPackageCostMinor: number | null;
+  purchaseUnit: string | null;
   totalCostMinor: number | null;
   currencyCode: string;
   supplierId: string;

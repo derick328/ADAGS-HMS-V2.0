@@ -106,6 +106,7 @@ public class StockReceiptService {
         Receipt existing = findByIdempotencyKey(request.idempotencyKey());
         if (existing != null) {
             requireSameRequest(existing.id(), fingerprint);
+            clearConfirmedDraft(actorId, request.idempotencyKey());
             return existing;
         }
         Store store = stores.findById(request.storeId())
@@ -122,56 +123,64 @@ public class StockReceiptService {
         List<Prepared> prepared = new ArrayList<>();
         Long totalReceived = 0L;
         Long totalAccepted = 0L;
+        int validationLine = 0;
         for (StockReceiptRequest.Line line : request.lines()) {
-            if (line.receivedQuantity() < 0 || line.acceptedQuantity() < 0 || line.rejectedQuantity() < 0
-                    || line.acceptedQuantity() > line.receivedQuantity()
-                    || line.rejectedQuantity() > line.receivedQuantity()
-                    || line.unitPurchaseCostMinor() != null && line.unitPurchaseCostMinor() < 0) {
-                throw new IllegalArgumentException("Receipt quantities and cost must be nonnegative and accepted/rejected cannot exceed received");
-            }
-            if (line.receivedQuantity() == 0 && (line.orderedQuantity() == null || line.orderedQuantity() == 0)) {
-                throw new IllegalArgumentException("A receipt line needs an ordered or received quantity");
-            }
-            Item item = items.findById(line.itemId())
-                    .orElseThrow(() -> new NoSuchElementException("Medicine not found"));
-            item.assertDispensable();
-            if (!item.active()) {
-                throw new IllegalArgumentException("Medicine is inactive");
-            }
-            MedicinePackagingService.Packaging selected = packaging.approved(item.id(), line.purchaseUnit());
-            if ((line.blistersPerPack() == null) != (line.unitsPerBlister() == null)) {
-                throw new IllegalArgumentException("Enter both blisters per pack and units per blister");
-            }
-            if (line.blistersPerPack() != null) {
-                if (line.blistersPerPack() <= 0 || line.unitsPerBlister() <= 0
-                        || com.adags.shared.kernel.DecimalQuantity.multiply(line.blistersPerPack(), line.unitsPerBlister()) != selected.factor()
-                        || selected.blistersPerPack() != null && !selected.blistersPerPack().equals(line.blistersPerPack())
-                        || selected.unitsPerBlister() != null && !selected.unitsPerBlister().equals(line.unitsPerBlister())) {
-                    throw new IllegalArgumentException("Blister counts must match the approved pack conversion");
+            validationLine++;
+            try {
+                if (line.receivedQuantity() < 0 || line.acceptedQuantity() < 0 || line.rejectedQuantity() < 0
+                        || line.acceptedQuantity() > line.receivedQuantity()
+                        || line.rejectedQuantity() > line.receivedQuantity()
+                        || line.unitPurchaseCostMinor() != null && line.unitPurchaseCostMinor() < 0) {
+                    throw new IllegalArgumentException("Receipt quantities and cost must be nonnegative and accepted/rejected cannot exceed received");
                 }
+                if (line.receivedQuantity() == 0 && (line.orderedQuantity() == null || line.orderedQuantity() == 0)) {
+                    throw new IllegalArgumentException("A receipt line needs an ordered or received quantity");
+                }
+                Item item = items.findById(line.itemId())
+                        .orElseThrow(() -> new NoSuchElementException("Medicine not found"));
+                item.assertDispensable();
+                if (!item.active()) {
+                    throw new IllegalArgumentException("Medicine is inactive");
+                }
+                MedicinePackagingService.Packaging selected = packaging.approved(item.id(), line.purchaseUnit());
+                if ((line.blistersPerPack() == null) != (line.unitsPerBlister() == null)) {
+                    throw new IllegalArgumentException("Enter both blisters per pack and units per blister");
+                }
+                if (line.blistersPerPack() != null) {
+                    if (line.blistersPerPack() <= 0 || line.unitsPerBlister() <= 0
+                            || com.adags.shared.kernel.DecimalQuantity.multiply(line.blistersPerPack(), line.unitsPerBlister()) != selected.factor()
+                            || selected.blistersPerPack() != null && !selected.blistersPerPack().equals(line.blistersPerPack())
+                            || selected.unitsPerBlister() != null && !selected.unitsPerBlister().equals(line.unitsPerBlister())) {
+                        throw new IllegalArgumentException("Blister counts must match the approved pack conversion");
+                    }
+                }
+                if (!line.expiryDate().isAfter(today)) {
+                    throw new IllegalArgumentException("Expiry date must be after the facility-local date");
+                }
+                if (line.receivedQuantity() != com.adags.shared.kernel.DecimalQuantity.add(line.acceptedQuantity(), line.rejectedQuantity())) {
+                    throw new IllegalArgumentException("Received quantity must equal accepted plus rejected");
+                }
+                int missing = line.orderedQuantity() == null ? 0
+                        : Math.max(0, line.orderedQuantity() - line.receivedQuantity());
+                double acceptedBase = com.adags.shared.kernel.DecimalQuantity.multiply(line.acceptedQuantity(), selected.factor());
+                double rejectedBase = com.adags.shared.kernel.DecimalQuantity.multiply(line.rejectedQuantity(), selected.factor());
+                Long receivedCost = line.unitPurchaseCostMinor() == null ? null
+                        : com.adags.shared.kernel.DecimalQuantity.multiply((long) line.receivedQuantity(), line.unitPurchaseCostMinor());
+                Long acceptedCost = line.unitPurchaseCostMinor() == null ? null
+                        : com.adags.shared.kernel.DecimalQuantity.multiply((long) line.acceptedQuantity(), line.unitPurchaseCostMinor());
+                totalReceived = totalReceived == null || receivedCost == null ? null : com.adags.shared.kernel.DecimalQuantity.add(totalReceived, receivedCost);
+                totalAccepted = totalAccepted == null || acceptedCost == null ? null : com.adags.shared.kernel.DecimalQuantity.add(totalAccepted, acceptedCost);
+                prepared.add(new Prepared(line, item, selected, missing, acceptedBase, rejectedBase,
+                        receivedCost, acceptedCost));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Medicine line " + validationLine + ": " + ex.getMessage(), ex);
+            } catch (NoSuchElementException ex) {
+                throw new IllegalArgumentException("Medicine line " + validationLine
+                        + ": medicine or approved purchase unit is no longer available", ex);
+            } catch (ArithmeticException ex) {
+                throw new IllegalArgumentException("Medicine line " + validationLine
+                        + ": quantity or cost exceeds the supported range", ex);
             }
-            if (!selected.canSplit() && line.unitPurchaseCostMinor() != null
-                    && !com.adags.shared.kernel.DecimalQuantity.multiple(line.unitPurchaseCostMinor(), selected.factor())) {
-                throw new IllegalArgumentException("Cost of a sealed package must divide exactly across its inventory units");
-            }
-            if (!line.expiryDate().isAfter(today)) {
-                throw new IllegalArgumentException("Expiry date must be after the facility-local date");
-            }
-            if (line.receivedQuantity() != com.adags.shared.kernel.DecimalQuantity.add(line.acceptedQuantity(), line.rejectedQuantity())) {
-                throw new IllegalArgumentException("Received quantity must equal accepted plus rejected");
-            }
-            int missing = line.orderedQuantity() == null ? 0
-                    : Math.max(0, line.orderedQuantity() - line.receivedQuantity());
-            double acceptedBase = com.adags.shared.kernel.DecimalQuantity.multiply(line.acceptedQuantity(), selected.factor());
-            double rejectedBase = com.adags.shared.kernel.DecimalQuantity.multiply(line.rejectedQuantity(), selected.factor());
-            Long receivedCost = line.unitPurchaseCostMinor() == null ? null
-                    : com.adags.shared.kernel.DecimalQuantity.multiply((long) line.receivedQuantity(), line.unitPurchaseCostMinor());
-            Long acceptedCost = line.unitPurchaseCostMinor() == null ? null
-                    : com.adags.shared.kernel.DecimalQuantity.multiply((long) line.acceptedQuantity(), line.unitPurchaseCostMinor());
-            totalReceived = totalReceived == null || receivedCost == null ? null : com.adags.shared.kernel.DecimalQuantity.add(totalReceived, receivedCost);
-            totalAccepted = totalAccepted == null || acceptedCost == null ? null : com.adags.shared.kernel.DecimalQuantity.add(totalAccepted, acceptedCost);
-            prepared.add(new Prepared(line, item, selected, missing, acceptedBase, rejectedBase,
-                    receivedCost, acceptedCost));
         }
 
         UUID receiptId = UUID.randomUUID();
@@ -198,6 +207,7 @@ public class StockReceiptService {
         if (inserted.isEmpty()) {
             Receipt raced = findByIdempotencyKey(request.idempotencyKey());
             requireSameRequest(raced.id(), fingerprint);
+            clearConfirmedDraft(actorId, request.idempotencyKey());
             return raced;
         }
         String receiptNumber = numbers.allocate("STOCK_RECEIPT", store.facilityId(), today.getYear(), 6);
@@ -244,15 +254,36 @@ public class StockReceiptService {
         prepared.stream().filter(p -> p.acceptedBase() > 0).map(p -> p.item().id()).distinct().sorted()
                 .forEach(itemId -> stockAlerts.captureReceipt(itemId, store.id()));
         audit.record(actorId, "STOCK_RECEIPT_CONFIRM", "STOCK_RECEIPT", receiptId, null);
+        clearConfirmedDraft(actorId, request.idempotencyKey());
         events.publish("StockReceiptConfirmed", java.util.Map.of("receiptId", receiptId.toString(),
                 "facilityId", store.facilityId().toString()));
         return findById(receiptId);
+    }
+
+    private void clearConfirmedDraft(UUID actorId, String idempotencyKey) {
+        jdbc.update("DELETE FROM stock_receipt_draft WHERE owner_id = :owner "
+                        + "AND form_state->>'idempotencyKey' = :key",
+                new MapSqlParameterSource().addValue("owner", actorId)
+                        .addValue("key", idempotencyKey));
     }
 
     private void receiveTranches(Prepared p, UUID lineId, Store store, Supplier supplier,
                                  String deliveryNote, UUID actorId, double baseQuantity, Long value,
                                  StockBatchStatus status, double multiple) {
         if (baseQuantity == 0) return;
+        if (!p.packageDefinition().canSplit()) {
+            long packageCost = p.input().unitPurchaseCostMinor() == null ? 0 : p.input().unitPurchaseCostMinor();
+            long unitCost = p.input().unitPurchaseCostMinor() != null
+                    && com.adags.shared.kernel.DecimalQuantity.multiple(packageCost, multiple)
+                    ? (long) (packageCost / multiple) : 0;
+            receiveTranche(p, lineId, store, supplier, deliveryNote, actorId,
+                    baseQuantity, unitCost, status, multiple);
+            jdbc.update("UPDATE stock_batch SET sealed_package_cost_minor = :cost "
+                    + "WHERE receipt_line_id = :lineId AND status = :status",
+                    new MapSqlParameterSource().addValue("cost", p.input().unitPurchaseCostMinor())
+                            .addValue("lineId", lineId).addValue("status", status.name()));
+            return;
+        }
         if (value == null) {
             receiveTranche(p, lineId, store, supplier, deliveryNote, actorId,
                     baseQuantity, 0, status, multiple);

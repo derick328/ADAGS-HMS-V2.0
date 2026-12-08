@@ -501,16 +501,26 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void sealedPackageWithIndivisibleCostIsRejectedBeforeItCreatesUnusableCostTranches() {
+    void sealedPackageKeepsExactOddPriceAcrossReceiptAndValuation() {
         UUID actor = bootstrapAdminId();
         UUID store = store();
         UUID supplier = supplier();
         UUID item = item("SEALED-ODD", "Sealed odd cost", "TABLET");
         packageRule(item, "PACK", 3, false);
-        assertThatThrownBy(() -> receipts.confirm(request(supplier, store, "sealed-odd", List.of(
-                line(item, "PACK", 1, 1, 0, 100, "S-ODD"))), actor))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThat(count("stock_batch")).isZero();
+        var receipt = receipts.confirm(request(supplier, store, "sealed-odd", List.of(
+                line(item, "PACK", 2, 2, 0, 100, "S-ODD"))), actor);
+        assertThat(receipt.totalAcceptedCostMinor()).isEqualTo(200);
+        assertThat(stockViews.findStockValuation(List.of(store)).getFirst().totalValue().amountMinor())
+                .isEqualTo(200);
+        UUID batch = stockViews.findCurrentStock(List.of(store)).getFirst().batchId();
+        inventory.assertDispensePackaging(item, java.util.Map.of(batch, 3));
+        assertThatThrownBy(() -> balances.applyDelta(item, batch, store, -2))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("whole packages");
+        balances.applyDelta(item, batch, store, -3);
+        movements.insert(StockMovement.record(item, batch, store, -3,
+                MovementType.DISPENSE, "TEST", UUID.randomUUID(), actor));
+        assertThat(stockViews.findStockValuation(List.of(store)).getFirst().totalValue().amountMinor())
+                .isEqualTo(100);
     }
 
     @Test

@@ -10,8 +10,8 @@ import java.util.UUID;
 // + item + supplier + app_user — never a materialised table, so a corrected
 // pharmacy receipt never leaves a stale expense figure behind.
 //
-// totalCostMinor is unitCostAmountMinor * receivedQuantity — the money that
-// actually left the facility for this restock, not the per-unit sticker.
+// totalCostMinor is the exact receipt value. For sealed packages the purchase
+// price is stored per package, even when no whole-minor-unit base cost exists.
 public record RestockLedgerEntry(
         UUID batchId,
         UUID itemId,
@@ -19,6 +19,8 @@ public record RestockLedgerEntry(
         String batchNumber,
         double receivedQuantity,
         Long unitCostAmountMinor,
+        Long sealedPackageCostMinor,
+        String purchaseUnit,
         Long totalCostMinor,
         String currencyCode,
         UUID supplierId,

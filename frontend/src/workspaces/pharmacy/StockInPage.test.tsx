@@ -6,6 +6,8 @@ import { StockInPage } from './StockInPage';
 const selection = vi.hoisted(() => ({ current: { id: 'medicine-1', name: 'Medicine 1',
   strength: '500 mg', form: 'tablet', unit: 'TABLET' } }));
 const supplierFixture = vi.hoisted(() => ({ names: [] as { id: string; code: string; name: string }[] }));
+const draftFixture = vi.hoisted(() => ({ rows: [] as Array<{ id: string; storeId: string; revision: number;
+  updatedAt: string; formState: Record<string, unknown> }> }));
 
 vi.mock('../../shared/auth/AuthProvider', () => ({ useAuth: () => ({ accessToken: 'test-token' }) }));
 vi.mock('../../shared/auth/useMe', () => ({ useMe: () => ({ data: { username: 'pharmacist' } }) }));
@@ -19,6 +21,19 @@ vi.mock('../../shared/api/suppliers', () => ({
   }),
 }));
 vi.mock('../../shared/api/medicinePurchaseCost', () => ({ fetchMedicinePurchaseCost: async () => null }));
+vi.mock('../../shared/api/stockReceipts', () => ({
+  fetchStockReceiptDrafts: async () => [...draftFixture.rows],
+  fetchStockReceiptDraft: async (id: string) => draftFixture.rows.find((draft) => draft.id === id),
+  saveStockReceiptDraft: async (id: string, storeId: string, expectedRevision: number | null,
+    formState: Record<string, unknown>) => {
+    const row = { id, storeId, revision: (expectedRevision ?? 0) + 1,
+      updatedAt: new Date().toISOString(), formState };
+    draftFixture.rows = [...draftFixture.rows.filter((draft) => draft.id !== id), row];
+    return row;
+  },
+  deleteStockReceiptDraft: async (id: string) => { draftFixture.rows = draftFixture.rows.filter((draft) => draft.id !== id); },
+  confirmStockReceipt: vi.fn(),
+}));
 vi.mock('../../shared/api/medicinePackaging', () => ({ fetchMedicinePackaging: async (itemId: string) => itemId === 'medicine-syrup'
   ? [{ id: 'bottle-1', itemId, unit: 'BOTTLE_100', factor: 100, canSplit: true,
     version: 1, status: 'APPROVED' }]
@@ -30,6 +45,36 @@ vi.mock('../../shared/components/Combobox', () => ({
 }));
 
 describe('pharmacy stock in pack counts', () => {
+  it('saves an incomplete delivery and resumes it after starting another', async () => {
+    draftFixture.rows = [];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><StockInPage /></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save and start new' })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Invoice number'), { target: { value: 'INV-DRAFT' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and start new' }));
+    await waitFor(() => expect(screen.getByLabelText('Invoice number')).toHaveValue(''));
+    await waitFor(() => expect(screen.getByText(/INV-DRAFT/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    await waitFor(() => expect(screen.getByLabelText('Invoice number')).toHaveValue('INV-DRAFT'));
+  });
+  it('names the exact quantity error and medicine line', async () => {
+    supplierFixture.names = [{ id: 'supplier-1', code: 'SUP-1', name: 'Acme Medical' }];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><StockInPage /></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Acme Medical' })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Supplier'), { target: { value: 'supplier-1' } });
+    fireEvent.change(screen.getByLabelText('Invoice number'), { target: { value: 'INV-1' } });
+    fireEvent.change(screen.getByLabelText('Delivery note number'), { target: { value: 'DN-1' } });
+    const medicine = screen.getByRole('heading', { name: 'Medicine 1' }).closest('.stock-in-line') as HTMLElement;
+    fireEvent.click(within(medicine).getByRole('button', { name: 'Medicine' }));
+    await waitFor(() => expect(within(medicine).getByLabelText('Purchase unit')).toHaveTextContent('PACK_50'));
+    fireEvent.change(within(medicine).getByLabelText('Purchase unit'), { target: { value: 'PACK_50' } });
+    fireEvent.change(within(medicine).getByLabelText('Physically received'), { target: { value: '4' } });
+    fireEvent.change(within(medicine).getByLabelText('Accepted'), { target: { value: '3' } });
+    fireEvent.change(within(medicine).getByLabelText('Rejected or damaged'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review delivery' }));
+    expect(screen.getByText(/Medicine 1 \(Medicine 1\): Accepted \(3\) plus rejected \(0\) must equal physically received \(4\)/)).toBeInTheDocument();
+  });
   it('saves a typed supplier immediately and makes it available on a later visit', async () => {
     supplierFixture.names = [];
     const firstClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

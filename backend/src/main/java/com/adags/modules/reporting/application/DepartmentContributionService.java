@@ -54,7 +54,8 @@ public class DepartmentContributionService {
 
         Map<UUID, Long> pharmacyCostByDepartment = nullableAmountByDepartment(jdbcTemplate.queryForList("""
                 SELECT e.department_id AS department_id,
-                       CASE WHEN BOOL_AND(dl.cost_known) THEN SUM(dl.quantity * dl.unit_cost_amount_minor) END AS total_minor
+                       CASE WHEN BOOL_AND(dl.cost_known AND dl.total_cost_amount_minor IS NOT NULL)
+                            THEN SUM(dl.total_cost_amount_minor) END AS total_minor
                 FROM dispense_line dl
                 JOIN dispense d ON d.id = dl.dispense_id
                 JOIN prescription_line pl ON pl.id = d.prescription_line_id

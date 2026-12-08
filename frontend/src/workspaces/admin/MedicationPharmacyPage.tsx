@@ -105,7 +105,7 @@ function RestockTable({
             <th>Supplier</th>
             <th>Recorded by</th>
             <th style={{ textAlign: 'right' }}>Qty</th>
-            <th style={{ textAlign: 'right' }}>Unit cost</th>
+            <th style={{ textAlign: 'right' }}>Unit / pack cost</th>
             <th style={{ textAlign: 'right' }}>Total</th>
           </tr>
         </thead>
@@ -119,7 +119,9 @@ function RestockTable({
               <td>{r.receivedByName ?? '—'}</td>
               <td style={{ textAlign: 'right' }}>{r.receivedQuantity}</td>
               <td className="money" style={{ textAlign: 'right' }}>
-                {r.unitCostAmountMinor == null ? 'Unknown' : formatMoney(r.unitCostAmountMinor, r.currencyCode)}
+                {r.sealedPackageCostMinor != null
+                  ? `${formatMoney(r.sealedPackageCostMinor, r.currencyCode)} per ${r.purchaseUnit ?? 'sealed pack'}`
+                  : r.unitCostAmountMinor == null ? 'Unknown' : formatMoney(r.unitCostAmountMinor, r.currencyCode)}
               </td>
               <td className="money" style={{ textAlign: 'right' }}>
                 {r.totalCostMinor == null ? 'Unknown' : formatMoney(r.totalCostMinor, r.currencyCode)}

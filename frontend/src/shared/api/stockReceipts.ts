@@ -1,4 +1,31 @@
-import { authFetch } from './client';
+import { authFetch, authFetchVoid } from './client';
+
+export interface StockReceiptDraft {
+  id: string;
+  storeId: string;
+  revision: number;
+  updatedAt: string;
+  formState: Record<string, unknown>;
+}
+
+export function fetchStockReceiptDrafts(storeId: string, token: string): Promise<StockReceiptDraft[]> {
+  return authFetch(`/api/stock-receipts/drafts?storeId=${encodeURIComponent(storeId)}`, token);
+}
+
+export function fetchStockReceiptDraft(id: string, token: string): Promise<StockReceiptDraft> {
+  return authFetch(`/api/stock-receipts/drafts/${id}`, token);
+}
+
+export function saveStockReceiptDraft(id: string, storeId: string, expectedRevision: number | null,
+  formState: Record<string, unknown>, token: string): Promise<StockReceiptDraft> {
+  return authFetch(`/api/stock-receipts/drafts/${id}`, token, {
+    method: 'PUT', body: JSON.stringify({ storeId, expectedRevision, formState }),
+  });
+}
+
+export function deleteStockReceiptDraft(id: string, token: string): Promise<void> {
+  return authFetchVoid(`/api/stock-receipts/drafts/${id}`, token, { method: 'DELETE' });
+}
 
 export interface StockReceiptLineRequest {
   itemId: string;

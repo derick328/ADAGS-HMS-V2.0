@@ -1058,6 +1058,84 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Receipt"
+  /api/stock-receipts/drafts:
+    get:
+      tags:
+      - stock-receipt-draft-controller
+      operationId: listStockReceiptDrafts
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StockReceiptDraft"
+  /api/stock-receipts/drafts/{id}:
+    get:
+      tags:
+      - stock-receipt-draft-controller
+      operationId: getStockReceiptDraft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/StockReceiptDraft"
+    put:
+      tags:
+      - stock-receipt-draft-controller
+      operationId: saveStockReceiptDraft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveStockReceiptDraft"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/StockReceiptDraft"
+    delete:
+      tags:
+      - stock-receipt-draft-controller
+      operationId: deleteStockReceiptDraft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/stock-batches:
     get:
       tags:
@@ -8294,6 +8372,36 @@ components:
         unitsPerBlister:
           type: integer
           format: int32
+    StockReceiptDraft:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        storeId:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+        formState:
+          type: object
+          additionalProperties: true
+    SaveStockReceiptDraft:
+      type: object
+      properties:
+        storeId:
+          type: string
+          format: uuid
+        expectedRevision:
+          type: integer
+          format: int64
+        formState:
+          type: object
+          additionalProperties: true
     StockReceiptRequest:
       required:
       - deliveryDate
@@ -10907,6 +11015,9 @@ components:
         conversionFactor:
           type: number
           format: double
+        totalCostAmountMinor:
+          type: integer
+          format: int64
     DispenseResponse:
       type: object
       properties:
@@ -12453,6 +12564,11 @@ components:
         unitCostAmountMinor:
           type: integer
           format: int64
+        sealedPackageCostMinor:
+          type: integer
+          format: int64
+        purchaseUnit:
+          type: string
         totalCostMinor:
           type: integer
           format: int64

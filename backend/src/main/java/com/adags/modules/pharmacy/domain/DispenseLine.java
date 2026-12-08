@@ -24,8 +24,17 @@ public record DispenseLine(
         double requestedQuantity,
         String requestedUnit,
         double conversionFactor,
-        boolean costKnown
+        boolean costKnown,
+        Long totalCostAmountMinor
 ) {
+
+    public DispenseLine(UUID id, UUID dispenseId, UUID itemId, UUID batchId, double quantity,
+                        Money unitCost, String fefoOverrideReason, Instant createdAt,
+                        double requestedQuantity, String requestedUnit, double conversionFactor,
+                        boolean costKnown) {
+        this(id, dispenseId, itemId, batchId, quantity, unitCost, fefoOverrideReason, createdAt,
+                requestedQuantity, requestedUnit, conversionFactor, costKnown, null);
+    }
 
     public static DispenseLine create(UUID dispenseId, UUID itemId, UUID batchId, double quantity, Money unitCost,
                                        String fefoOverrideReason) {
@@ -34,17 +43,17 @@ public record DispenseLine(
             throw new IllegalArgumentException("quantity must be > 0.");
         }
         return new DispenseLine(null, dispenseId, itemId, batchId, quantity, unitCost, fefoOverrideReason, null,
-                quantity, null, 1, true);
+                quantity, null, 1, true, null);
     }
 
     public DispenseLine withUnitSnapshot(double requestedQuantity, String requestedUnit, double conversionFactor) {
         return new DispenseLine(id, dispenseId, itemId, batchId, quantity, unitCost, fefoOverrideReason, createdAt,
-                requestedQuantity, requestedUnit, conversionFactor, costKnown);
+                requestedQuantity, requestedUnit, conversionFactor, costKnown, totalCostAmountMinor);
     }
 
     /** Pre-generated id — passed to InventoryFacade.decrementForDispense as the StockMovement's referenceId before this row exists. */
     public DispenseLine withId(UUID id) {
         return new DispenseLine(id, dispenseId, itemId, batchId, quantity, unitCost, fefoOverrideReason, createdAt,
-                requestedQuantity, requestedUnit, conversionFactor, costKnown);
+                requestedQuantity, requestedUnit, conversionFactor, costKnown, totalCostAmountMinor);
     }
 }

@@ -52,6 +52,14 @@ public class JdbcStockBalanceRepository implements StockBalanceRepository {
     @Override
     public double applyDelta(UUID itemId, UUID batchId, UUID storeId, double delta) {
         com.adags.shared.kernel.DecimalQuantity.require(delta);
+        List<Double> sealedFactors = jdbcTemplate.query(
+                "SELECT dispense_multiple_base FROM stock_batch "
+                        + "WHERE id = :id AND sealed_package_cost_minor IS NOT NULL",
+                new MapSqlParameterSource("id", batchId),
+                (rs, row) -> rs.getDouble("dispense_multiple_base"));
+        if (!sealedFactors.isEmpty() && !com.adags.shared.kernel.DecimalQuantity.multiple(delta, sealedFactors.getFirst())) {
+            throw new IllegalArgumentException("Stock from this sealed package must move in whole packages");
+        }
         String baseUnit = jdbcTemplate.queryForObject("SELECT unit FROM item WHERE id = :id",
                 new MapSqlParameterSource("id", itemId), String.class);
         com.adags.shared.kernel.DecimalQuantity.requireForUnit(delta, baseUnit);

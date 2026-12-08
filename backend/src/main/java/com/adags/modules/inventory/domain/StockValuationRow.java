@@ -8,6 +8,6 @@ import java.util.UUID;
 // store) — the accountant needs valuation and it is otherwise
 // uncomputable." unit_cost lives on the batch, never the item, so this can
 // only be computed by joining stock_balance to stock_batch — there is no
-// shortcut through a single price field.
+// shortcut through a single price field. Sealed packs use their package cost.
 public record StockValuationRow(UUID storeId, String storeName, Money totalValue) {
 }

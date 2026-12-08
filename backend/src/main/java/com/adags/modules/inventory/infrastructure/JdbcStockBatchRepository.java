@@ -119,7 +119,10 @@ public class JdbcStockBatchRepository implements StockBatchRepository {
                        i.name          AS item_name,
                        sb.batch_number AS batch_number,
                        COALESCE(mv.qty_delta, 0) AS received_qty,
-                       CASE WHEN sb.cost_known THEN sb.unit_cost_amount_minor END AS unit_cost_amount_minor,
+                       CASE WHEN sb.cost_known AND sb.sealed_package_cost_minor IS NULL
+                            THEN sb.unit_cost_amount_minor END AS unit_cost_amount_minor,
+                       sb.sealed_package_cost_minor, sb.dispense_multiple_base, sb.cost_known,
+                       rl.purchase_unit,
                        sb.unit_cost_currency_code AS currency_code,
                        sb.supplier_id  AS supplier_id,
                        sup.name        AS supplier_name,
@@ -128,6 +131,7 @@ public class JdbcStockBatchRepository implements StockBatchRepository {
                        sb.received_by  AS received_by_id,
                        u.username      AS received_by_name
                   FROM stock_batch sb
+                  LEFT JOIN stock_receipt_line rl ON rl.id = sb.receipt_line_id
                   JOIN item i ON i.id = sb.item_id
                   JOIN supplier sup ON sup.id = sb.supplier_id
                   LEFT JOIN app_user u ON u.id = sb.received_by
@@ -156,7 +160,14 @@ public class JdbcStockBatchRepository implements StockBatchRepository {
                     rs.getString("batch_number"),
                     receivedQty,
                     unitCost,
-                    unitCost == null ? null : new com.adags.shared.kernel.Money(unitCost, currency).times(receivedQty).amountMinor(),
+                    rs.getObject("sealed_package_cost_minor", Long.class),
+                    rs.getString("purchase_unit"),
+                    !rs.getBoolean("cost_known") ? null : rs.getObject("sealed_package_cost_minor") != null
+                            ? rs.getBigDecimal("received_qty")
+                                    .divide(rs.getBigDecimal("dispense_multiple_base"))
+                                    .multiply(java.math.BigDecimal.valueOf(rs.getLong("sealed_package_cost_minor")))
+                                    .longValueExact()
+                            : new com.adags.shared.kernel.Money(unitCost, currency).times(receivedQty).amountMinor(),
                     currency,
                     (UUID) rs.getObject("supplier_id"),
                     rs.getString("supplier_name"),

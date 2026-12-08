@@ -127,7 +127,9 @@ public class JdbcStockViewRepository implements StockViewRepository {
         String sql = """
                 SELECT s.id AS store_id, s.name AS store_name,
                        CASE WHEN BOOL_AND(b.cost_known OR sb.quantity = 0)
-                            THEN SUM(sb.quantity * b.unit_cost_amount_minor) END AS total_value_minor,
+                            THEN SUM(CASE WHEN b.sealed_package_cost_minor IS NOT NULL
+                                THEN sb.quantity / b.dispense_multiple_base * b.sealed_package_cost_minor
+                                ELSE sb.quantity * b.unit_cost_amount_minor END) END AS total_value_minor,
                        MIN(b.unit_cost_currency_code) AS currency_code
                 FROM stock_balance sb
                 JOIN stock_batch b ON b.id = sb.batch_id
