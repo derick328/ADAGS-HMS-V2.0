@@ -4081,6 +4081,24 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/DeactivateAllCatalogItemsResponse"
+  /api/admin/catalog/items/deactivate-selected:
+    post:
+      tags:
+      - catalog-import-controller
+      operationId: deactivateSelected
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeactivateSelectedItemsRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DeactivateAllCatalogItemsResponse"
   /api/admin/catalog/import/{batchId}/cancel:
     post:
       tags:
@@ -4383,6 +4401,20 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CurrentStockResponse"
+  /api/stock-reports/unpriced-stock:
+    get:
+      tags:
+      - stock-report-controller
+      operationId: unpricedStock
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UnpricedStockResponse"
   /api/stock-receipts/{id}:
     get:
       tags:
@@ -12108,6 +12140,14 @@ components:
         deactivatedCount:
           type: integer
           format: int32
+    DeactivateSelectedItemsRequest:
+      type: object
+      properties:
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
     CatalogImportBatchResponse:
       type: object
       properties:
@@ -12517,6 +12557,25 @@ components:
           type: number
           format: double
         stockStatus:
+          type: string
+        availableQuantity:
+          type: number
+          format: double
+    UnpricedStockResponse:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        strength:
+          type: string
+        form:
+          type: string
+        baseUnit:
           type: string
         availableQuantity:
           type: number

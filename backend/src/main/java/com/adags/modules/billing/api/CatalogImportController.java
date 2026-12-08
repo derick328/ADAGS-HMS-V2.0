@@ -216,6 +216,16 @@ public class CatalogImportController {
         return new DeactivateAllCatalogItemsResponse(deactivated);
     }
 
+    public record DeactivateSelectedItemsRequest(List<UUID> itemIds) {}
+
+    @PostMapping("/items/deactivate-selected")
+    public DeactivateAllCatalogItemsResponse deactivateSelected(
+            @RequestBody DeactivateSelectedItemsRequest request, @AuthenticationPrincipal Actor actor) {
+        requirePermission(actor);
+        return new DeactivateAllCatalogItemsResponse(
+                deactivateAllService.deactivateSelected(request == null ? null : request.itemIds(), actor.userId()));
+    }
+
     private void requirePermission(Actor actor) {
         if (!authorizationService.hasPermission(actor, "CATALOG_IMPORT")) {
             throw new AccessDeniedException("Missing permission: CATALOG_IMPORT");

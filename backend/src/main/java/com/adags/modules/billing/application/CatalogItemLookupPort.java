@@ -47,6 +47,9 @@ public interface CatalogItemLookupPort {
      */
     int deactivateAllActive();
 
+    /** Soft-deactivate the selected active catalogue items and close their current prices. */
+    int deactivateSelected(List<java.util.UUID> itemIds);
+
     /**
      * Active catalogue rows whose Excel TYPE matches {@code type} and
      * whose code is not in {@code excludeCodes}, matched by name / code /

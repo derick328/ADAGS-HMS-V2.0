@@ -2,6 +2,7 @@ package com.adags.modules.inventory.api;
 
 import com.adags.modules.inventory.application.StockReportService;
 import com.adags.modules.inventory.domain.StoreRepository;
+import com.adags.modules.inventory.infrastructure.UnpricedStockReadModel;
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuthorizationService;
 import com.adags.shared.authz.ScopeRef;
@@ -25,18 +26,26 @@ public class StockReportController {
     private final StockReportService stockReportService;
     private final AuthorizationService authorizationService;
     private final StoreRepository stores;
+    private final UnpricedStockReadModel unpricedStock;
 
     public StockReportController(StockReportService stockReportService, AuthorizationService authorizationService,
-                                 StoreRepository stores) {
+                                 StoreRepository stores, UnpricedStockReadModel unpricedStock) {
         this.stockReportService = stockReportService;
         this.authorizationService = authorizationService;
         this.stores = stores;
+        this.unpricedStock = unpricedStock;
     }
 
     @GetMapping("/current-stock")
     public List<CurrentStockResponse> currentStock(@AuthenticationPrincipal Actor actor) {
         requireStockRead(actor);
         return stockReportService.currentStock(authorizedStores(actor)).stream().map(CurrentStockResponse::from).toList();
+    }
+
+    @GetMapping("/unpriced-stock")
+    public List<UnpricedStockResponse> unpricedStock(@AuthenticationPrincipal Actor actor) {
+        requireStockRead(actor);
+        return unpricedStock.find(authorizedStores(actor));
     }
 
     @GetMapping("/low-stock")

@@ -12,6 +12,8 @@ vi.mock('../../shared/api/stockReports', () => ({
     storeId: 'store-1', storeName: 'Main store', quantity: 10, availableQuantity: 10,
     baseUnit: 'TABLET', stockStatus: 'ACTIVE',
   })),
+  fetchUnpricedStock: async () => [{ itemId: 'unpriced-1', itemCode: 'DRG42', itemName: 'Unpriced medicine',
+    strength: '10 mg', form: 'Tablet', baseUnit: 'TABLET', availableQuantity: 12 }],
 }));
 
 describe('current stock pagination', () => {
@@ -24,5 +26,15 @@ describe('current stock pagination', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(within(table).getAllByRole('row')).toHaveLength(2);
     expect(within(table).getByText('Medicine 16')).toBeInTheDocument();
+  });
+});
+
+describe('unpriced stock', () => {
+  it('shows available stock without a CASH selling price', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><StockPage /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('tab', { name: 'Unpriced stock' }));
+    expect(await screen.findByText('Unpriced medicine')).toBeInTheDocument();
+    expect(screen.getByText('12 TABLET')).toBeInTheDocument();
   });
 });

@@ -2372,6 +2372,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/catalog/items/deactivate-selected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deactivateSelected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/catalog/import/{batchId}/cancel": {
         parameters: {
             query?: never;
@@ -2636,6 +2652,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["currentStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock-reports/unpriced-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["unpricedStock"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7171,6 +7203,9 @@ export interface components {
             /** Format: int32 */
             deactivatedCount?: number;
         };
+        DeactivateSelectedItemsRequest: {
+            itemIds?: string[];
+        };
         CatalogImportBatchResponse: {
             /** Format: uuid */
             id?: string;
@@ -7395,6 +7430,17 @@ export interface components {
             /** Format: double */
             packageFactor?: number;
             stockStatus?: string;
+            /** Format: double */
+            availableQuantity?: number;
+        };
+        UnpricedStockResponse: {
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            strength?: string;
+            form?: string;
+            baseUnit?: string;
             /** Format: double */
             availableQuantity?: number;
         };
@@ -13262,6 +13308,30 @@ export interface operations {
             };
         };
     };
+    deactivateSelected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeactivateSelectedItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeactivateAllCatalogItemsResponse"];
+                };
+            };
+        };
+    };
     cancel_1: {
         parameters: {
             query?: never;
@@ -13625,6 +13695,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CurrentStockResponse"][];
+                };
+            };
+        };
+    };
+    unpricedStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UnpricedStockResponse"][];
                 };
             };
         };

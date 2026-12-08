@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 // Admin action: soft-deactivate service items and close their current price
@@ -42,6 +43,18 @@ public class DeactivateAllCatalogItemsService {
         eventPublisher.publish("CatalogAllItemsDeactivated", Map.of(
                 "actorUserId", actorUserId.toString(),
                 "count", Integer.toString(count)));
+        return count;
+    }
+
+    @Transactional
+    public int deactivateSelected(List<UUID> itemIds, UUID actorUserId) {
+        if (itemIds == null || itemIds.isEmpty() || itemIds.stream().anyMatch(java.util.Objects::isNull)) {
+            throw new IllegalArgumentException("Select at least one catalogue item.");
+        }
+        int count = catalogItemLookup.deactivateSelected(itemIds.stream().distinct().toList());
+        eventPublisher.publish("CatalogItemsDeactivated", Map.of(
+                "actorUserId", actorUserId.toString(), "count", Integer.toString(count),
+                "itemIds", itemIds.stream().distinct().map(UUID::toString).toList()));
         return count;
     }
 }

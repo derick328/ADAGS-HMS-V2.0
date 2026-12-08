@@ -9,7 +9,7 @@ import { QueryState } from '../../shared/components/WorkspacePage';
 import { TableRegion } from '../../shared/components/TableRegion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { fetchCurrentStock, fetchStockValuation, type CurrentStockResponse } from '../../shared/api/stockReports';
+import { fetchCurrentStock, fetchStockValuation, fetchUnpricedStock, type CurrentStockResponse } from '../../shared/api/stockReports';
 import { fetchStockAlerts, fetchStockMinimum, setStockMinimum } from '../../shared/api/stockAlerts';
 import { searchItems, type ItemSearchResultResponse } from '../../shared/api/items';
 import { Combobox } from '../../shared/components/Combobox';
@@ -25,10 +25,11 @@ import { StockInPage } from './StockInPage';
 import { StockAdjustmentsPage } from './StockAdjustmentsPage';
 import { stockTotalDisplay } from './stockDisplay';
 
-type Tab = 'current' | 'stockIn' | 'movements' | 'low' | 'expiring' | 'expired' | 'history' | 'adjustments' | 'valuation';
+type Tab = 'current' | 'unpriced' | 'stockIn' | 'movements' | 'low' | 'expiring' | 'expired' | 'history' | 'adjustments' | 'valuation';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'current', label: 'Current stock' },
+  { key: 'unpriced', label: 'Unpriced stock' },
   { key: 'stockIn', label: 'Stock in' },
   { key: 'movements', label: 'Movements' },
   { key: 'low', label: 'Low stock' },
@@ -56,7 +57,9 @@ export function StockPage() {
 
       <Tabs aria-label="Stock views" variant="underline" value={tab} onChange={(value) => selectTab(value as Tab)}
         items={TABS.map(({ key, label }) => ({ id: key, label, disabled: key === 'stockIn' && !canRestock, content: visited[key] ? {
-          current: <CurrentStockView onStockIn={() => selectTab('stockIn')} canRestock={canRestock} />, stockIn: canRestock ? <StockInPage /> : <FeedbackState>Stock receiving is unavailable for this account.</FeedbackState>, movements: <MovementsView />,
+          current: <CurrentStockView onStockIn={() => selectTab('stockIn')} canRestock={canRestock} />,
+          unpriced: <UnpricedStockView />,
+          stockIn: canRestock ? <StockInPage /> : <FeedbackState>Stock receiving is unavailable for this account.</FeedbackState>, movements: <MovementsView />,
           low: <LowStockView canRestock={canRestock} />, expiring: <ExpiringView />, expired: <ExpiredView />, history: <ReceivingHistoryView />,
           adjustments: <StockAdjustmentsPage />,
           valuation: <ValuationView />,
@@ -64,6 +67,30 @@ export function StockPage() {
 
     </div>
   );
+}
+
+function UnpricedStockView() {
+  const { accessToken } = useAuth();
+  const [search, setSearch] = useState('');
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['stock-reports', 'unpriced-stock'],
+    queryFn: () => fetchUnpricedStock(accessToken as string), enabled: !!accessToken,
+  });
+  const rows = (data ?? []).filter((row) => `${row.itemName} ${row.itemCode}`.toLowerCase().includes(search.toLowerCase()));
+  return <>
+    <p>Items in available stock without a current CASH selling price. Ask the admin to assign a price before billing.</p>
+    <div className="stock-toolbar"><label>Search item <SearchField value={search} onChange={(event) => setSearch(event.target.value)}
+      onClear={() => setSearch('')} placeholder="Name or code" /></label></div>
+    <TableShell isLoading={isLoading} isError={isError} onRetry={() => void refetch()}
+      isEmpty={rows.length === 0} emptyMessage="No unpriced items in available stock.">
+      <thead><tr><th>Item</th><th>Strength</th><th>Form</th><th>Available quantity</th></tr></thead>
+      <tbody>{rows.map((row) => <tr key={row.itemId}>
+        <td>{row.itemName} <span style={{ color: 'var(--text-muted)' }}>· {row.itemCode}</span></td>
+        <td>{row.strength ?? '—'}</td><td>{row.form ?? '—'}</td>
+        <td className="tabular">{row.availableQuantity} {row.baseUnit}</td>
+      </tr>)}</tbody>
+    </TableShell>
+  </>;
 }
 
 function MovementsView() {

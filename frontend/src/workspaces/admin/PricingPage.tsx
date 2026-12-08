@@ -10,6 +10,7 @@ import {
   cancelCatalogImport,
   DEACTIVATE_ALL_CONFIRMATION,
   deactivateAllCatalogItems,
+  deactivateSelectedCatalogItems,
   listCatalogImports,
   previewCatalogImport,
   searchCatalogItems,
@@ -561,6 +562,8 @@ function PreviewSummary({
 // bordered-red panel with a typed-confirmation gate to keep it well away
 // from accidental clicks.
 function CatalogueItemsBrowser() {
+  const protectedCodes = ['CONSULT_CLINICAL_OFFICER', 'CONSULT_GENERAL', 'CONSULT_SPECIALIST'];
+  const canDeactivate = (item: CatalogItem) => item.isActive && !protectedCodes.includes(item.code);
   const { accessToken } = useAuth();
   const queryClient = useQueryClient();
   const canImport = usePermission('CATALOG_IMPORT');
@@ -571,6 +574,7 @@ function CatalogueItemsBrowser() {
   const [activeOnly, setActiveOnly] = useState(true);
   const [unpricedOnly, setUnpricedOnly] = useState(false);
   const [page, setPage] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editing, setEditing] = useState<CatalogItem | null>(null);
   const [newPrice, setNewPrice] = useState('');
   const [editDetails, setEditDetails] = useState<CatalogItemDetails | null>(null);
@@ -587,6 +591,25 @@ function CatalogueItemsBrowser() {
   const [createPrice, setCreatePrice] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
   const pageSize = 50;
+
+  const deactivateSelection = useMutation({
+    mutationFn: (ids: string[]) => deactivateSelectedCatalogItems(ids, accessToken as string),
+    onSuccess: (result) => {
+      setSelectedIds([]);
+      setSuccess(`${result.deactivatedCount} catalogue item${result.deactivatedCount === 1 ? '' : 's'} deactivated.`);
+      void queryClient.invalidateQueries({ queryKey: ['catalog-items'] });
+      void queryClient.invalidateQueries({ queryKey: ['price-catalog'] });
+      void queryClient.invalidateQueries({ queryKey: ['items'] });
+      void queryClient.invalidateQueries({ queryKey: ['stock-reports'] });
+    },
+    onError: (error) => setPriceError(error instanceof ApiError ? error.message : 'Could not deactivate selected items.'),
+  });
+  const confirmDeactivate = (ids: string[]) => {
+    if (ids.length > 0 && window.confirm(`Deactivate ${ids.length} catalogue item${ids.length === 1 ? '' : 's'}? They will no longer be available for new charges.`)) {
+      setPriceError(null);
+      deactivateSelection.mutate(ids);
+    }
+  };
 
   const saveChanges = useMutation({
     mutationFn: ({ item, details }: { item: CatalogItem; details: CatalogItemDetails }) =>
@@ -669,6 +692,12 @@ function CatalogueItemsBrowser() {
       </div>
       {success && <p role="status" className="badge badge-success">{success}</p>}
       {priceError && !editing && <p role="alert" className="form-error">{priceError}</p>}
+      {selectedIds.length > 0 && <div style={{ marginTop: 'var(--space-3)' }}>
+        <button type="button" className="btn btn-secondary" disabled={deactivateSelection.isPending}
+          onClick={() => confirmDeactivate(selectedIds)}>
+          Deactivate selected ({selectedIds.length})
+        </button>
+      </div>}
 
       {showCreate && <form onSubmit={(event) => { event.preventDefault(); setCreateError(null);
         if (createPrice.trim() !== '' && (!/^(0|[1-9]\d*)$/.test(createPrice) || !Number.isSafeInteger(Number(createPrice)))) {
@@ -782,6 +811,12 @@ function CatalogueItemsBrowser() {
             <caption className="sr-only">Catalogue items</caption>
             <thead>
               <tr>
+                <th><input type="checkbox" aria-label="Select all active items on this page"
+                  checked={data.items.filter(canDeactivate).length > 0 && data.items.filter(canDeactivate).every((item) => selectedIds.includes(item.id))}
+                  onChange={(event) => {
+                    const pageIds = data.items.filter(canDeactivate).map((item) => item.id);
+                    setSelectedIds((current) => event.target.checked ? [...new Set([...current, ...pageIds])] : current.filter((id) => !pageIds.includes(id)));
+                  }} /></th>
                 <th>Item code</th>
                 <th>Product code</th>
                 <th>Name</th>
@@ -795,6 +830,8 @@ function CatalogueItemsBrowser() {
             <tbody>
               {data.items.map((item: CatalogItem) => (
                 <tr key={item.id}>
+                  <td><input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.includes(item.id)}
+                    disabled={!canDeactivate(item)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /></td>
                   <td>{item.itemCode ?? '—'}</td>
                   <td style={{ fontFamily: 'var(--font-mono, monospace)' }}>{item.code}</td>
                   <td>{item.name}</td>
@@ -819,6 +856,8 @@ function CatalogueItemsBrowser() {
                         classification: item.classification ?? null, isActive: item.isActive, priceMinor: item.currentCashPriceMinor ?? null });
                     }}>Edit</button>{' '}
                     <button type="button" className="btn btn-ghost" onClick={() => setHistoryId(item.id)}>History</button>
+                    {canDeactivate(item) && <button type="button" className="btn btn-ghost" disabled={deactivateSelection.isPending}
+                      onClick={() => confirmDeactivate([item.id])}>Deactivate</button>}
                     {(item.type === 'PHARMACY' || item.billingCategory === 'MEDICINES_AND_CONSUMABLES') &&
                       <button type="button" className="btn btn-secondary" onClick={() => setMedicationSettings(item)}>Packaging & costs</button>}
                   </td>

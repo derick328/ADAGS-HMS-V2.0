@@ -225,3 +225,9 @@ export function deactivateAllCatalogItems(
     body: JSON.stringify({ confirmationPhrase }),
   });
 }
+
+export function deactivateSelectedCatalogItems(itemIds: string[], accessToken: string): Promise<{ deactivatedCount: number }> {
+  return authFetch('/api/admin/catalog/items/deactivate-selected', accessToken, {
+    method: 'POST', body: JSON.stringify({ itemIds }),
+  });
+}

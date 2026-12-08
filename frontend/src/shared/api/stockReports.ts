@@ -2,6 +2,11 @@ import { authFetch } from './client';
 import type { components } from './types';
 
 export type CurrentStockResponse = components['schemas']['CurrentStockResponse'];
+export type UnpricedStockResponse = components['schemas']['UnpricedStockResponse'];
+
+export function fetchUnpricedStock(accessToken: string): Promise<UnpricedStockResponse[]> {
+  return authFetch('/api/stock-reports/unpriced-stock', accessToken);
+}
 export type LowStockResponse = components['schemas']['LowStockResponse'];
 export type ExpiringBatchResponse = components['schemas']['ExpiringBatchResponse'];
 export type StockValuationResponse = components['schemas']['StockValuationResponse'];

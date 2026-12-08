@@ -178,6 +178,16 @@ public class JdbcCatalogItemLookup implements CatalogItemLookupPort {
                 new MapSqlParameterSource());
     }
 
+    @Override
+    public int deactivateSelected(List<UUID> itemIds) {
+        MapSqlParameterSource params = new MapSqlParameterSource("ids", itemIds);
+        String eligible = "id IN (:ids) AND is_active = TRUE AND code NOT IN " +
+                "('CONSULT_CLINICAL_OFFICER', 'CONSULT_GENERAL', 'CONSULT_SPECIALIST')";
+        jdbcTemplate.update("UPDATE price_list_entry SET valid_to = CURRENT_DATE WHERE valid_to IS NULL " +
+                "AND service_item_id IN (SELECT id FROM service_item WHERE " + eligible + ")", params);
+        return jdbcTemplate.update("UPDATE service_item SET is_active = FALSE WHERE " + eligible, params);
+    }
+
     // Trigram similarity is the ideal match on 'name' (V67 index), but a
     // plain ILIKE %q% already hits the same GIN index and produces the
     // ordering the admin expects (name asc). Sticking with ILIKE keeps
