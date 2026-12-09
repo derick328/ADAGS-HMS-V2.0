@@ -63,6 +63,11 @@ public class UpdateCatalogItemService {
                 || current.isActive() != expected.isActive() || !Objects.equals(currentPrice, expected.priceMinor()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Item changed; refresh the catalogue before saving");
         String code = jdbc.queryForObject("SELECT code FROM service_item WHERE id = :id", params, String.class);
+        if (java.util.Set.of("CONSULT_CLINICAL_OFFICER", "CONSULT_GENERAL", "CONSULT_SPECIALIST").contains(code)
+                && (!next.isActive() || next.priceMinor() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Core consultation items must stay active and have a CASH price");
+        }
         params.addValue("name", next.name().trim()).addValue("type", next.type().name())
                 .addValue("billingCategory", next.billingCategory().name())
                 .addValue("classification", next.classification() == null || next.classification().isBlank() ? null : next.classification().trim())

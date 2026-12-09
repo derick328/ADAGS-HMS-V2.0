@@ -81,4 +81,38 @@ class CatalogItemEditingTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject("SELECT classification FROM item WHERE code = :code", params, String.class))
                 .isEqualTo("Antibiotic");
     }
+
+    @Test
+    void consultationItemCannotBeDisabledOrLeftWithoutCashPrice() {
+        UUID actor = actor();
+        var params = new MapSqlParameterSource("code", "CONSULT_GENERAL");
+        UUID id = jdbc.queryForObject("SELECT id FROM service_item WHERE code = :code", params, UUID.class);
+        params.addValue("id", id);
+        jdbc.update("""
+                UPDATE service_item SET type = 'PROCEDURE',
+                    billing_category = 'REGISTRATION_CONSULTATION_CHARGES' WHERE id = :id
+                """, params);
+        String name = jdbc.queryForObject("SELECT name FROM service_item WHERE id = :id", params, String.class);
+        Long price = jdbc.queryForObject("""
+                SELECT ple.amount_minor FROM price_list_entry ple
+                JOIN price_list pl ON pl.id = ple.price_list_id
+                WHERE ple.service_item_id = :id AND pl.payer_category = 'CASH' AND ple.valid_to IS NULL
+                """, params, Long.class);
+        var current = new UpdateCatalogItemService.Details(name, CatalogItemType.PROCEDURE,
+                CatalogBillingCategory.REGISTRATION_CONSULTATION_CHARGES, null, true, price);
+        var disabled = new UpdateCatalogItemService.Details(name, CatalogItemType.PROCEDURE,
+                CatalogBillingCategory.REGISTRATION_CONSULTATION_CHARGES, null, false, price);
+        var unpriced = new UpdateCatalogItemService.Details(name, CatalogItemType.PROCEDURE,
+                CatalogBillingCategory.REGISTRATION_CONSULTATION_CHARGES, null, true, null);
+
+        assertThatThrownBy(() -> update.update(id, new UpdateCatalogItemService.Command(current, disabled), actor))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("400");
+        assertThatThrownBy(() -> update.update(id, new UpdateCatalogItemService.Command(current, unpriced), actor))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("400");
+        assertThat(jdbc.queryForObject("SELECT is_active FROM service_item WHERE id = :id", params, Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM price_list_entry ple JOIN price_list pl ON pl.id = ple.price_list_id
+                WHERE ple.service_item_id = :id AND pl.payer_category = 'CASH' AND ple.valid_to IS NULL
+                """, params, Integer.class)).isEqualTo(1);
+    }
 }
