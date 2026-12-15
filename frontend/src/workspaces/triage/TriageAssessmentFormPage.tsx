@@ -12,7 +12,7 @@ import { useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { ApiError } from '../../shared/api/client';
-import { fetchEncounterById } from '../../shared/api/encounters';
+import { fetchEncounterById, fetchReturnScreening } from '../../shared/api/encounters';
 import { startTriageAssessment } from '../../shared/api/tatWorkflow';
 import { fetchPatientById } from '../../shared/api/patients';
 import {
@@ -85,6 +85,15 @@ export function TriageAssessmentFormPage() {
     queryFn: () => fetchReferralCandidates(encounterId as string, accessToken as string),
     enabled: accessToken != null && encounterId != null,
   });
+  const { data: returnScreening } = useQuery({
+    queryKey: ['return-screening', encounterId],
+    queryFn: () => fetchReturnScreening(encounterId as string, accessToken as string),
+    enabled: accessToken != null && encounterId != null,
+  });
+  const freeReturn = returnScreening?.sameProblem === true;
+  const visibleCandidates = freeReturn
+    ? (referralCandidates ?? []).filter((candidate) => candidate.providerId === returnScreening.providerId)
+    : (referralCandidates ?? []);
 
   const { data: ownDraft } = useQuery({
     queryKey: ['triage-draft', 'own', encounterId],
@@ -130,10 +139,14 @@ export function TriageAssessmentFormPage() {
   }, [ownDraft, hydrated, reset]);
 
   useEffect(() => {
+    if (freeReturn && returnScreening?.providerId) {
+      setValue('assignedProviderId', returnScreening.providerId, { shouldValidate: true });
+      return;
+    }
     if (encounter?.appointmentId && referralCandidates?.length === 1) {
       setValue('assignedProviderId', referralCandidates[0].providerId as string, { shouldValidate: true });
     }
-  }, [encounter?.appointmentId, referralCandidates, setValue]);
+  }, [encounter?.appointmentId, referralCandidates, setValue, freeReturn, returnScreening?.providerId]);
 
   const priority = watch('priority');
   const immediateReason = watch('immediateReason');
@@ -242,7 +255,7 @@ export function TriageAssessmentFormPage() {
         return;
       }
       const selectedProvider = referralCandidates?.find((candidate) => candidate.providerId === values.assignedProviderId);
-      if (selectedProvider && selectedProvider.feeAmountMinor == null) {
+      if (!freeReturn && selectedProvider && selectedProvider.feeAmountMinor == null) {
         setFormError('This provider has no consultation price for this patient’s payer category. Ask billing to configure the price before submitting.');
         return;
       }
@@ -380,10 +393,11 @@ export function TriageAssessmentFormPage() {
           )}
         </FormSection>
 
+        {freeReturn && <p role="status">Persistent problem return: consultation with the previous clinician is free. Record new vitals and complete triage as usual.</p>}
         {encounter?.appointmentId ? (
           <FormSection title="Scheduled clinician" columns={1} className="form-section--wide">
-            {referralCandidates?.[0] ? (
-              <p>Your appointment is with <strong>{referralCandidates[0].username}</strong>. Triage will send this assessment to that clinician.</p>
+            {visibleCandidates[0] ? (
+              <p>Your appointment is with <strong>{visibleCandidates[0].username}</strong>. Triage will send this assessment to that clinician.</p>
             ) : <FeedbackState>The scheduled clinician is unavailable. Please ask reception to review the appointment.</FeedbackState>}
             {errors.assignedProviderId && <span className="field-error">{errors.assignedProviderId.message}</span>}
           </FormSection>
@@ -395,15 +409,15 @@ export function TriageAssessmentFormPage() {
             On-duty status isn't tracked yet — every provider below is shown without one.
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-            {(referralCandidates ?? []).map((candidate) => (
+            {visibleCandidates.map((candidate) => (
               <ReferralCard
                 key={candidate.providerId}
-                candidate={candidate}
+                candidate={freeReturn ? { ...candidate, feeAmountMinor: 0 } : candidate}
                 selected={watch('assignedProviderId') === candidate.providerId}
                 onSelect={() => setValue('assignedProviderId', candidate.providerId as string, { shouldValidate: true })}
               />
             ))}
-            {(referralCandidates ?? []).length === 0 && <FeedbackState>No providers available.</FeedbackState>}
+            {visibleCandidates.length === 0 && <FeedbackState>No providers available.</FeedbackState>}
           </div>
         </FormSection>
 

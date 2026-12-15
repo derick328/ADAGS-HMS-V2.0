@@ -28,17 +28,21 @@ class OpenEncounterTransaction {
     private final SchedulingFacade schedulingFacade;
     private final BillingFacade billingFacade;
     private final DomainEventPublisher eventPublisher;
+    private final ReturnVisitService returns;
 
     OpenEncounterTransaction(EncounterRepository encounterRepository, SchedulingFacade schedulingFacade,
-                              BillingFacade billingFacade, DomainEventPublisher eventPublisher) {
+                              BillingFacade billingFacade, DomainEventPublisher eventPublisher,
+                              ReturnVisitService returns) {
         this.encounterRepository = encounterRepository;
         this.schedulingFacade = schedulingFacade;
         this.billingFacade = billingFacade;
         this.eventPublisher = eventPublisher;
+        this.returns = returns;
     }
 
     @Transactional
-    OpenEncounterService.CheckInResult runAfterCompletedVisit(Encounter toInsert, UUID actorUserId) {
+    OpenEncounterService.CheckInResult runAfterCompletedVisit(Encounter toInsert, UUID actorUserId,
+                                                               UUID sourceRecordId, Boolean sameProblem) {
         // The lock serializes a new arrival with another check-in or a state change.
         // A clinically completed visit at this facility can be finalized even
         // when the scheduled return is to a different clinic department.
@@ -60,7 +64,7 @@ class OpenEncounterTransaction {
                     "patientId", previous.patientId().toString(),
                     "toState", EncounterState.CLOSED.name()));
         }
-        return new OpenEncounterService.CheckInResult(run(toInsert, actorUserId), false);
+        return new OpenEncounterService.CheckInResult(run(toInsert, actorUserId, sourceRecordId, sameProblem), false);
     }
 
     private void transition(UUID encounterId, EncounterState from, EncounterState to, UUID actorUserId) {
@@ -69,11 +73,12 @@ class OpenEncounterTransaction {
     }
 
     @Transactional
-    Encounter run(Encounter toInsert, UUID actorUserId) {
+    Encounter run(Encounter toInsert, UUID actorUserId, UUID sourceRecordId, Boolean sameProblem) {
         if (toInsert.appointmentId() != null) {
             schedulingFacade.validateCheckIn(toInsert.appointmentId(), toInsert.patientId(), toInsert.departmentId());
         }
         Encounter saved = encounterRepository.insert(toInsert);
+        if (sameProblem != null) returns.record(saved, sourceRecordId, sameProblem, actorUserId);
 
         // Same transaction as the insert above — if this write fails, the
         // encounter row rolls back with it (01-architecture.md §2.1 rule 4).

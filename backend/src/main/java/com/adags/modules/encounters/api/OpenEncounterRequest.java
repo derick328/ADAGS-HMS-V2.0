@@ -9,6 +9,8 @@ public record OpenEncounterRequest(
         UUID departmentId,
         /** Non-null only when the patient arrived against a booked appointment — 05-receptionist.md ⚠7. */
         UUID appointmentId,
-        UUID facilityId
+        UUID facilityId,
+        UUID sourceConsultationRecordId,
+        Boolean sameProblem
 ) {
 }

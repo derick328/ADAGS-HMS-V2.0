@@ -18,7 +18,7 @@ import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { ApiError } from '../../shared/api/client';
 import { fetchClinicCatalogue } from '../../shared/api/departments';
-import { openEncounter } from '../../shared/api/encounters';
+import { fetchReturnEligibility, openEncounter } from '../../shared/api/encounters';
 import { fetchClinicPlans, fetchActiveClinicAppointments, fetchPatientAppointments, clinicArrivalLabel, type ClinicAppointment } from '../../shared/api/appointments';
 import { fetchInsuranceSchemes } from '../../shared/api/insuranceSchemes';
 import {
@@ -136,10 +136,20 @@ function SendToTriageControl({ patientId, onSent, appointment }: { patientId: st
   });
   const departmentFacilities = [...new Set(clinicCatalogue.data?.map((unit) => unit.facilityId) ?? [])];
   const facilityId = scopedFacilityId ?? (departmentFacilities.length === 1 ? departmentFacilities[0] : null);
+  const [returnPromptOpen, setReturnPromptOpen] = useState(false);
+  const returnEligibility = useQuery({
+    queryKey: ['return-eligibility', patientId, facilityId],
+    queryFn: () => fetchReturnEligibility(patientId, facilityId!, accessToken!),
+    enabled: !!accessToken && !!facilityId && canOpenEncounter,
+  });
 
   const sendToTriage = useMutation({
-    mutationFn: () => openEncounter({ patientId, facilityId: facilityId ?? undefined, departmentId: appointment?.departmentId, appointmentId: appointment?.id }, accessToken as string),
+    mutationFn: (sameProblem?: boolean) => openEncounter({ patientId, facilityId: facilityId ?? undefined,
+      departmentId: appointment?.departmentId, appointmentId: appointment?.id,
+      sourceConsultationRecordId: sameProblem == null ? undefined : returnEligibility.data?.sourceRecordId,
+      sameProblem }, accessToken as string),
     onSuccess: () => {
+      setReturnPromptOpen(false);
       queryClient.invalidateQueries({ queryKey: ['here-now'] });
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
       queryClient.invalidateQueries({ queryKey: ['visit-summary'] });
@@ -156,7 +166,8 @@ function SendToTriageControl({ patientId, onSent, appointment }: { patientId: st
   }
 
   function handleClick() {
-    sendToTriage.mutate();
+    if (returnEligibility.data) setReturnPromptOpen(true);
+    else sendToTriage.mutate(undefined);
   }
 
   if (sendToTriage.isSuccess) {
@@ -174,11 +185,21 @@ function SendToTriageControl({ patientId, onSent, appointment }: { patientId: st
 
   return (
     <div>
-      <button type="button" className="btn btn-primary" disabled={sendToTriage.isPending || !facilityId} onClick={handleClick}>
+      <button type="button" className="btn btn-primary" disabled={sendToTriage.isPending || !facilityId || returnEligibility.isPending || returnEligibility.isError} onClick={handleClick}>
         {appointment ? 'Check In for Clinic / Send to Triage' : 'Send to triage'}
       </button>
       {!facilityId && <div className="form-error" role="alert">No facility is available for this check-in.</div>}
+      {returnEligibility.isError && <div className="form-error" role="alert">Could not check return eligibility. Please try again.</div>}
       {sendToTriage.error && <div className="form-error" role="alert">{sendToTriage.error instanceof ApiError ? sendToTriage.error.message : 'Could not send this patient to triage. Please try again.'}</div>}
+      <Modal open={returnPromptOpen} onClose={() => setReturnPromptOpen(false)} title="Is the same problem persisting?" size="md">
+        <p>The patient completed a consultation with {returnEligibility.data?.providerName} on {returnEligibility.data?.completedDate}. One free return to that clinician is available through {returnEligibility.data?.eligibleThrough}.</p>
+        {appointment?.providerId && appointment.providerId !== returnEligibility.data?.providerId &&
+          <p role="alert">This appointment is with another clinician. A free return requires the original clinician.</p>}
+        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+          <button type="button" className="btn btn-primary" disabled={sendToTriage.isPending || (!!appointment?.providerId && appointment.providerId !== returnEligibility.data?.providerId)} onClick={() => sendToTriage.mutate(true)}>Yes · free consultation</button>
+          <button type="button" className="btn btn-secondary" disabled={sendToTriage.isPending} onClick={() => sendToTriage.mutate(false)}>No · regular visit</button>
+        </div>
+      </Modal>
     </div>
   );
 }

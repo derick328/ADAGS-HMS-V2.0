@@ -60,6 +60,7 @@ public class BillingFacadeImpl implements BillingFacade {
     private final ServiceItemRepository serviceItemRepository;
     private final PriceResolutionService priceResolutionService;
     private final CatalogItemLookupPort catalogItemLookup;
+    private final org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate jdbc;
 
     public BillingFacadeImpl(
             PaymentBypassRepository paymentBypassRepository,
@@ -72,7 +73,8 @@ public class BillingFacadeImpl implements BillingFacade {
             SetPharmacyItemPriceService setPharmacyItemPriceService,
             ServiceItemRepository serviceItemRepository,
             PriceResolutionService priceResolutionService,
-            CatalogItemLookupPort catalogItemLookup
+            CatalogItemLookupPort catalogItemLookup,
+            org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate jdbc
     ) {
         this.paymentBypassRepository = paymentBypassRepository;
         this.chargePostingService = chargePostingService;
@@ -85,6 +87,7 @@ public class BillingFacadeImpl implements BillingFacade {
         this.serviceItemRepository = serviceItemRepository;
         this.priceResolutionService = priceResolutionService;
         this.catalogItemLookup = catalogItemLookup;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -149,6 +152,34 @@ public class BillingFacadeImpl implements BillingFacade {
         return serviceItemRepository.findById(line.serviceItemId())
                 .orElseThrow(() -> new NoSuchElementException("Consultation service item not found"))
                 .code();
+    }
+
+    @Override
+    public Optional<UUID> initialConsultationLineId(UUID encounterId) {
+        return invoiceLineRepository.findConsultationLineByEncounterId(encounterId).map(InvoiceLine::id);
+    }
+
+    @Override
+    public boolean isConsultationLinePaidOrCovered(UUID invoiceLineId) {
+        Boolean eligible = jdbc.queryForObject("""
+                SELECT i.state NOT IN ('VOID', 'CANCELLATION_PENDING') AND (
+                    (sa.authorization_type = 'INSURANCE' AND
+                        (il.patient_portion_minor = 0 OR COALESCE((
+                            SELECT SUM(pa.amount_minor - pa.refunded_minor)
+                            FROM payment_allocation pa JOIN payment p ON p.id = pa.payment_id
+                            WHERE pa.invoice_line_id = il.id AND p.status = 'SETTLED'), 0) >= il.patient_portion_minor))
+                    OR sa.authorization_type = 'DEPOSIT'
+                    OR (il.patient_portion_minor > 0 AND COALESCE((
+                        SELECT SUM(pa.amount_minor - pa.refunded_minor)
+                        FROM payment_allocation pa JOIN payment p ON p.id = pa.payment_id
+                        WHERE pa.invoice_line_id = il.id AND p.status = 'SETTLED'), 0) >= il.patient_portion_minor)
+                )
+                FROM invoice_line il JOIN invoice i ON i.id = il.invoice_id
+                LEFT JOIN service_authorization sa ON sa.id = il.authorization_id
+                WHERE il.id = :id
+                """, new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("id", invoiceLineId),
+                Boolean.class);
+        return Boolean.TRUE.equals(eligible);
     }
 
     @Override

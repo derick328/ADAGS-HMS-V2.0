@@ -10,9 +10,14 @@ public record OpenEncounterCommand(
         /** Non-null only when the patient arrived against a booked appointment — ⚠7. */
         UUID appointmentId,
         UUID actorUserId,
-        UUID facilityId
+        UUID facilityId,
+        UUID sourceConsultationRecordId,
+        Boolean sameProblem
 ) {
+    public OpenEncounterCommand(UUID patientId, UUID departmentId, UUID appointmentId, UUID actorUserId, UUID facilityId) {
+        this(patientId, departmentId, appointmentId, actorUserId, facilityId, null, null);
+    }
     public OpenEncounterCommand(UUID patientId, UUID departmentId, UUID appointmentId, UUID actorUserId) {
-        this(patientId, departmentId, appointmentId, actorUserId, null);
+        this(patientId, departmentId, appointmentId, actorUserId, null, null, null);
     }
 }

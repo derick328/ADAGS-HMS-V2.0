@@ -4,7 +4,9 @@ import { TableRegion } from '../../shared/components/TableRegion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { EncounterResponse } from '../../shared/api/encounters';
-import { fetchEncounterById, openEncounter, resumeEncounter, searchEncounters } from '../../shared/api/encounters';
+import { fetchEncounterById, fetchReturnEligibility, openEncounter, resumeEncounter, searchEncounters } from '../../shared/api/encounters';
+import { Modal } from '../../shared/components/Modal';
+import { useAdminFacilityId } from '../../shared/auth/useFacilityScope';
 import { ApiError } from '../../shared/api/client';
 import { fetchExpectedReturnAppointments, cancelOverdueClinic, canCancelOverdueClinic, clinicArrivalLabel, type ClinicAppointment } from '../../shared/api/appointments';
 import { fetchPatientById } from '../../shared/api/patients';
@@ -192,21 +194,32 @@ function FollowUpRow({ appointment, onCheckInResult }: {
   const queryClient = useQueryClient();
   const canManage = usePermission('APPOINTMENT_CANCEL');
   const canCheckIn = usePermission('ENCOUNTER_OPEN');
+  const scopedFacilityId = useAdminFacilityId();
+  const [returnPromptOpen, setReturnPromptOpen] = useState(false);
   // Older follow-ups have no clinic department. Their source encounter supplies
   // the facility needed to open the return visit without another desk lookup.
   const sourceEncounter = useQuery({
     queryKey: ['encounters', appointment.sourceEncounterId],
     queryFn: () => fetchEncounterById(appointment.sourceEncounterId!, accessToken as string),
-    enabled: !!accessToken && canCheckIn && !appointment.departmentId && !!appointment.sourceEncounterId,
+    enabled: !!accessToken && canCheckIn && !!appointment.sourceEncounterId,
+  });
+  const facilityId = sourceEncounter.data?.facilityId ?? scopedFacilityId;
+  const returnEligibility = useQuery({
+    queryKey: ['return-eligibility', appointment.patientId, facilityId],
+    queryFn: () => fetchReturnEligibility(appointment.patientId!, facilityId!, accessToken!),
+    enabled: !!accessToken && !!appointment.patientId && !!facilityId && canCheckIn,
   });
   const checkIn = useMutation({
-    mutationFn: () => openEncounter({
+    mutationFn: (sameProblem?: boolean) => openEncounter({
       patientId: appointment.patientId!,
       appointmentId: appointment.id,
       departmentId: appointment.departmentId,
-      facilityId: appointment.departmentId ? undefined : sourceEncounter.data?.facilityId,
+      facilityId: facilityId ?? undefined,
+      sourceConsultationRecordId: sameProblem == null ? undefined : returnEligibility.data?.sourceRecordId,
+      sameProblem,
     }, accessToken as string),
     onSuccess: (encounter) => {
+      setReturnPromptOpen(false);
       const name = patient?.fullName ?? 'Patient';
       const checkedInForThisAppointment = encounter.appointmentId === appointment.id;
       onCheckInResult(encounter.existingEncounter && !checkedInForThisAppointment
@@ -231,6 +244,7 @@ function FollowUpRow({ appointment, onCheckInResult }: {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['expected-returns'] }); queryClient.invalidateQueries({ queryKey: ['appointments'] }); } });
 
   return (
+    <>
     <tr className={arrival === 'Overdue' ? 'row-warning' : ''}>
       <td style={{ fontWeight: 'var(--weight-medium)' }}>{patient?.fullName ?? '…'}</td>
       <td>{patient?.hospitalNo ?? '—'}</td>
@@ -238,12 +252,21 @@ function FollowUpRow({ appointment, onCheckInResult }: {
       <td style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>{formatDateTime(appointment.scheduledAt)}</td>
       <td><span className={arrival === 'Overdue' ? 'badge badge-warning' : 'badge badge-info'}>{appointment.status} · {arrival}</span></td>
       <td style={{ whiteSpace: 'nowrap' }}>
-        {canCheckIn && <button type="button" className="btn btn-primary" disabled={checkIn.isPending || !appointment.id || !appointment.patientId || (!appointment.departmentId && !sourceEncounter.data?.facilityId)} onClick={() => checkIn.mutate()}>
+        {canCheckIn && <button type="button" className="btn btn-primary" disabled={checkIn.isPending || returnEligibility.isPending || returnEligibility.isError || !appointment.id || !appointment.patientId || !facilityId} onClick={() => returnEligibility.data ? setReturnPromptOpen(true) : checkIn.mutate(undefined)}>
           {checkIn.isPending ? 'Checking in…' : 'Check in · Send to triage'}
         </button>}
         {canCheckIn && !appointment.departmentId && sourceEncounter.isError && <span className="form-error">Could not load the visit facility.</span>}
         {canManage && appointment.clinicFollowUpId && canCancelOverdueClinic(appointment.scheduledAt) && <button type="button" className="btn btn-ghost" disabled={cancel.isPending || checkIn.isPending} onClick={() => cancel.mutate()}>Cancel appointment</button>}
         {cancel.error && <span className="form-error">Could not cancel appointment.</span>}</td>
     </tr>
+      <Modal open={returnPromptOpen} onClose={() => setReturnPromptOpen(false)} title="Is the same problem persisting?" size="md">
+        <p>One free return to {returnEligibility.data?.providerName} is available through {returnEligibility.data?.eligibleThrough}.</p>
+        {appointment.providerId && appointment.providerId !== returnEligibility.data?.providerId && <p role="alert">This appointment is with another clinician. A free return requires the original clinician.</p>}
+        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+          <button type="button" className="btn btn-primary" disabled={checkIn.isPending || (!!appointment.providerId && appointment.providerId !== returnEligibility.data?.providerId)} onClick={() => checkIn.mutate(true)}>Yes · free consultation</button>
+          <button type="button" className="btn btn-secondary" disabled={checkIn.isPending} onClick={() => checkIn.mutate(false)}>No · regular visit</button>
+        </div>
+      </Modal>
+    </>
   );
 }

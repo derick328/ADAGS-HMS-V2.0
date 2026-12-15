@@ -10,6 +10,9 @@ import com.adags.modules.clinical.domain.AllergyRecordRepository;
 import com.adags.modules.clinical.domain.AllergySource;
 import com.adags.modules.clinical.domain.Avpu;
 import com.adags.modules.clinical.domain.ConsultationRecord;
+import com.adags.modules.clinical.domain.ConsultationRecordRepository;
+import com.adags.modules.clinical.domain.ConsultationRecordStatus;
+import com.adags.shared.kernel.ConsultationCompletion;
 import com.adags.modules.clinical.domain.VitalSigns;
 import com.adags.modules.clinical.domain.VitalSignsContext;
 import com.adags.modules.clinical.domain.VitalSignsRepository;
@@ -33,6 +36,14 @@ import java.util.UUID;
 @Component
 public class ClinicalFacadeImpl implements ClinicalFacade {
 
+    @Override
+    public Optional<ConsultationCompletion> latestCompletedConsultation(UUID encounterId) {
+        return consultationRecords.findByEncounterId(encounterId).stream()
+                .filter(record -> record.status() == ConsultationRecordStatus.FINALIZED)
+                .max(Comparator.comparing(ConsultationRecord::completedAt))
+                .map(record -> new ConsultationCompletion(record.id(), record.authorId(), record.completedAt()));
+    }
+
     private final RecordVitalSignsService recordVitalSignsService;
     private final AllergyRecordRepository allergyRecordRepository;
     private final OpenConsultationRecordService openConsultationRecordService;
@@ -42,6 +53,7 @@ public class ClinicalFacadeImpl implements ClinicalFacade {
     private final PatientFacade patientFacade;
     private final ProtocolSettingReader protocolSettingReader;
     private final Clock clock;
+    private final ConsultationRecordRepository consultationRecords;
 
     public ClinicalFacadeImpl(
             RecordVitalSignsService recordVitalSignsService,
@@ -52,7 +64,8 @@ public class ClinicalFacadeImpl implements ClinicalFacade {
             JdbcPregnancyAssessmentRepository pregnancyAssessmentRepository,
             PatientFacade patientFacade,
             ProtocolSettingReader protocolSettingReader,
-            Clock clock
+            Clock clock,
+            ConsultationRecordRepository consultationRecords
     ) {
         this.recordVitalSignsService = recordVitalSignsService;
         this.allergyRecordRepository = allergyRecordRepository;
@@ -63,6 +76,7 @@ public class ClinicalFacadeImpl implements ClinicalFacade {
         this.patientFacade = patientFacade;
         this.protocolSettingReader = protocolSettingReader;
         this.clock = clock;
+        this.consultationRecords = consultationRecords;
     }
 
     @Override

@@ -45,6 +45,7 @@ public class EncounterController {
     private final EncounterRepository encounterRepository;
     private final AuthorizationService authorizationService;
     private final IdentityFacade identityFacade;
+    private final com.adags.modules.encounters.application.ReturnVisitService returns;
 
     public EncounterController(
             OpenEncounterService openEncounterService,
@@ -52,7 +53,8 @@ public class EncounterController {
             MoveToAwaitingConsultService moveToAwaitingConsultService,
             EncounterRepository encounterRepository,
             AuthorizationService authorizationService,
-            IdentityFacade identityFacade
+            IdentityFacade identityFacade,
+            com.adags.modules.encounters.application.ReturnVisitService returns
     ) {
         this.openEncounterService = openEncounterService;
         this.closeEncounterService = closeEncounterService;
@@ -60,6 +62,7 @@ public class EncounterController {
         this.encounterRepository = encounterRepository;
         this.authorizationService = authorizationService;
         this.identityFacade = identityFacade;
+        this.returns = returns;
     }
 
     // Three callers share this list, each holding a different one of these
@@ -130,9 +133,32 @@ public class EncounterController {
             requirePermission(actor, "ENCOUNTER_OPEN", scope);
         }
         OpenEncounterCommand command = new OpenEncounterCommand(
-                request.patientId(), request.departmentId(), request.appointmentId(), actor.userId(), request.facilityId());
+                request.patientId(), request.departmentId(), request.appointmentId(), actor.userId(), request.facilityId(),
+                request.sourceConsultationRecordId(), request.sameProblem());
         var result = openEncounterService.checkInResult(command);
         return EncounterResponse.from(result.encounter(), result.existingEncounter());
+    }
+
+    @GetMapping("/return-eligibility")
+    public com.adags.modules.encounters.application.ReturnVisitService.Eligibility returnEligibility(
+            @RequestParam UUID patientId, @RequestParam UUID facilityId, @AuthenticationPrincipal Actor actor) {
+        if (!authorizationService.hasPermissionForPendingEncounter(actor, "ENCOUNTER_OPEN", facilityId)) {
+            throw new AccessDeniedException("Missing permission: ENCOUNTER_OPEN");
+        }
+        return returns.preview(patientId, facilityId).orElse(null);
+    }
+
+    @GetMapping("/{id}/return-screening")
+    public com.adags.modules.encounters.application.ReturnVisitService.Screening returnScreening(
+            @PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
+        Encounter encounter = encounterRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Encounter not found: " + id));
+        if (!(encounter.departmentId() == null
+                ? authorizationService.hasPermissionForPendingEncounter(actor, "TRIAGE_ASSESS", encounter.facilityId())
+                : authorizationService.hasPermission(actor, "TRIAGE_ASSESS", encounter.scope()))) {
+            throw new AccessDeniedException("Missing permission: TRIAGE_ASSESS");
+        }
+        return returns.screening(id).orElse(null);
     }
 
     // 02-billing-architecture.md §11 ⚠: "default to the open encounter when

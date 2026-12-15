@@ -52,6 +52,9 @@ public class OpenEncounterService {
     public record CheckInResult(Encounter encounter, boolean existingEncounter) {}
     public Encounter checkIn(OpenEncounterCommand command) { return checkInResult(command).encounter(); }
     public CheckInResult checkInResult(OpenEncounterCommand command) {
+        if ((command.sameProblem() == null) != (command.sourceConsultationRecordId() == null)) {
+            throw new IllegalArgumentException("Answer the persistent-problem question for the selected consultation.");
+        }
         if (!patientFacade.exists(command.patientId())) {
             throw new NoSuchElementException("Patient not found: " + command.patientId());
         }
@@ -82,9 +85,11 @@ public class OpenEncounterService {
 
         try {
             if (existing.isPresent()) {
-                return openEncounterTransaction.runAfterCompletedVisit(toInsert, command.actorUserId());
+                return openEncounterTransaction.runAfterCompletedVisit(toInsert, command.actorUserId(),
+                        command.sourceConsultationRecordId(), command.sameProblem());
             }
-            return new CheckInResult(openEncounterTransaction.run(toInsert, command.actorUserId()), false);
+            return new CheckInResult(openEncounterTransaction.run(toInsert, command.actorUserId(),
+                    command.sourceConsultationRecordId(), command.sameProblem()), false);
         } catch (DuplicateKeyException raceLost) {
             // Two concurrent check-ins for the same patient both passed the
             // findOpenByPatientId check above; the partial unique index

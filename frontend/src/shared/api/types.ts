@@ -6474,6 +6474,9 @@ export interface components {
             appointmentId?: string;
             /** Format: uuid */
             facilityId?: string;
+            /** Format: uuid */
+            sourceConsultationRecordId?: string;
+            sameProblem?: boolean;
         };
         EncounterResponse: {
             /** Format: uuid */

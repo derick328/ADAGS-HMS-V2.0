@@ -81,6 +81,11 @@ public interface BillingFacade {
     /** The catalogue item actually billed at triage for this encounter. */
     String initialConsultationServiceItemCode(UUID encounterId);
 
+    Optional<UUID> initialConsultationLineId(UUID encounterId);
+
+    /** Current net payment or verified coverage; bypass and waiver alone do not qualify. */
+    boolean isConsultationLinePaidOrCovered(UUID invoiceLineId);
+
     /**
      * 02-billing-architecture.md §2.1/§3: the one deliberate payment gate
      * — consultation entry. Checks the encounter's consultation invoice

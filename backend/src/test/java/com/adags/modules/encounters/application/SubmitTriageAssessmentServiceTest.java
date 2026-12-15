@@ -77,6 +77,8 @@ class SubmitTriageAssessmentServiceTest {
     private ProtocolSettingReader protocolSettingReader;
     @Mock
     private DomainEventPublisher eventPublisher;
+    @Mock
+    private ReturnVisitService returns;
 
     private SubmitTriageAssessmentService service;
 
@@ -84,7 +86,8 @@ class SubmitTriageAssessmentServiceTest {
     void setUp() {
         service = new SubmitTriageAssessmentService(
                 encounterRepository, triageAssessmentRepository, clinicalFacade, billingFacade,
-                patientFacade, schedulingFacade, protocolSettingReader, eventPublisher, CLOCK);
+                patientFacade, schedulingFacade, protocolSettingReader, eventPublisher, CLOCK, returns);
+        lenient().when(returns.screening(ENCOUNTER_ID)).thenReturn(Optional.empty());
     }
 
     @Test
@@ -194,6 +197,24 @@ class SubmitTriageAssessmentServiceTest {
         verify(billingFacade, never()).createImmediateTriagePaymentBypass(any(), any(), any());
         verify(encounterRepository).assignProviderAndType(ENCOUNTER_ID, PROVIDER_ID, EncounterType.OUTPATIENT, 3);
         verify(encounterRepository).updateState(ENCOUNTER_ID, EncounterState.AWAITING_PAYMENT);
+    }
+
+    @Test
+    void persistentProblemReturnRecordsNewVitalsAndSkipsOnlyConsultationCharge() {
+        stubHappyPathCollaborators();
+        when(returns.screening(ENCOUNTER_ID)).thenReturn(Optional.of(
+                new ReturnVisitService.Screening(UUID.randomUUID(), PROVIDER_ID, "CONSULT_GENERAL", true)));
+        when(returns.isAvailableForReturn(PROVIDER_ID)).thenReturn(true);
+
+        service.submit(nonImmediateCommand(PROVIDER_ID, TriagePriority.URGENT));
+
+        verify(clinicalFacade).recordTriageVitalSigns(
+                eq(ENCOUNTER_ID), eq(PATIENT_ID), any(), anyDouble(), anyDouble(), anyDouble(), anyDouble(),
+                anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(), any(), eq(ACTOR_ID), any());
+        verify(encounterRepository).assignProviderAndType(ENCOUNTER_ID, PROVIDER_ID, EncounterType.OUTPATIENT, 3);
+        verify(encounterRepository).updateState(ENCOUNTER_ID, EncounterState.AWAITING_CONSULT);
+        verify(billingFacade, never()).postConsultationCharge(any(), any(), any(), any(), any(), any(), any());
+        verify(billingFacade, never()).createImmediateTriagePaymentBypass(any(), any(), any());
     }
 
     private void stubHappyPathCollaborators() {

@@ -4,6 +4,30 @@ import type { components } from './types';
 export type EncounterResponse = components['schemas']['EncounterResponse'];
 export type EncounterState = NonNullable<EncounterResponse['state']>;
 export type OpenEncounterRequest = components['schemas']['OpenEncounterRequest'];
+export interface ReturnEligibility {
+  sourceEncounterId: string;
+  sourceRecordId: string;
+  providerId: string;
+  providerName: string;
+  category: string;
+  completedAt: string;
+  completedDate: string;
+  eligibleThrough: string;
+}
+export interface ReturnScreening {
+  sourceRecordId: string;
+  providerId: string;
+  category: string;
+  sameProblem: boolean;
+}
+
+export function fetchReturnEligibility(patientId: string, facilityId: string, accessToken: string): Promise<ReturnEligibility | null> {
+  return authFetch(`/api/encounters/return-eligibility?${new URLSearchParams({ patientId, facilityId })}`, accessToken);
+}
+
+export function fetchReturnScreening(encounterId: string, accessToken: string): Promise<ReturnScreening | null> {
+  return authFetch(`/api/encounters/${encounterId}/return-screening`, accessToken);
+}
 
 export interface SearchEncountersParams {
   states?: EncounterState[];

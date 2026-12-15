@@ -57,6 +57,7 @@ public class SubmitTriageAssessmentService {
     private final ProtocolSettingReader protocolSettingReader;
     private final DomainEventPublisher eventPublisher;
     private final Clock clock;
+    private final ReturnVisitService returns;
 
     public SubmitTriageAssessmentService(
             EncounterRepository encounterRepository,
@@ -67,7 +68,8 @@ public class SubmitTriageAssessmentService {
             SchedulingFacade schedulingFacade,
             ProtocolSettingReader protocolSettingReader,
             DomainEventPublisher eventPublisher,
-            Clock clock
+            Clock clock,
+            ReturnVisitService returns
     ) {
         this.encounterRepository = encounterRepository;
         this.triageAssessmentRepository = triageAssessmentRepository;
@@ -78,6 +80,7 @@ public class SubmitTriageAssessmentService {
         this.protocolSettingReader = protocolSettingReader;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
+        this.returns = returns;
     }
 
     @Transactional
@@ -90,13 +93,23 @@ public class SubmitTriageAssessmentService {
         Encounter encounter = encounterRepository.findById(command.encounterId())
                 .orElseThrow(() -> new NoSuchElementException("Encounter not found: " + command.encounterId()));
 
+        var screening = returns.screening(command.encounterId());
+        boolean freeReturn = screening.isPresent() && screening.get().sameProblem();
+        if (freeReturn && !command.assignedProviderId().equals(screening.get().providerId())) {
+            throw new IllegalArgumentException("The free return must be routed to the clinician from the previous consultation.");
+        }
+        if (freeReturn && !returns.isAvailableForReturn(command.assignedProviderId())) {
+            throw new IllegalArgumentException("The previous clinician is no longer available for this return.");
+        }
+
         if (encounter.appointmentId() != null
                 && !command.assignedProviderId().equals(schedulingFacade.providerId(encounter.appointmentId()))) {
             throw new IllegalArgumentException("Appointment patients must remain with their scheduled clinician.");
         }
 
         boolean immediate = command.priority() == TriagePriority.IMMEDIATE;
-        EncounterState targetState = immediate ? EncounterState.AWAITING_CONSULT : EncounterState.AWAITING_PAYMENT;
+        EncounterState targetState = immediate || freeReturn
+                ? EncounterState.AWAITING_CONSULT : EncounterState.AWAITING_PAYMENT;
         if (!encounter.state().canTransitionTo(targetState)) {
             throw new InvalidEncounterTransitionException(encounter.state(), targetState);
         }
@@ -149,8 +162,10 @@ public class SubmitTriageAssessmentService {
         // patient with no charge walks straight past the cashier" — never
         // possible, not because every caller remembers, but because there
         // is no path from AWAITING_TRIAGE to a transition without this.
-        billingFacade.postConsultationCharge(command.encounterId(), encounter.patientId(), encounter.facilityId(),
-                encounter.payerType(), triageAssessmentId, command.assignedProviderId(), command.actorUserId());
+        if (!freeReturn) {
+            billingFacade.postConsultationCharge(command.encounterId(), encounter.patientId(), encounter.facilityId(),
+                    encounter.payerType(), triageAssessmentId, command.assignedProviderId(), command.actorUserId());
+        }
 
         // Step 7: Transition — AWAITING_PAYMENT, or AWAITING_CONSULT when bypassed.
         encounterRepository.updateState(command.encounterId(), targetState);

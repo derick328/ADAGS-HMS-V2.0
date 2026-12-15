@@ -1,6 +1,7 @@
 package com.adags.modules.clinical;
 
 import com.adags.shared.kernel.AllergySummary;
+import com.adags.shared.kernel.ConsultationCompletion;
 import com.adags.shared.kernel.WardVitalsResult;
 
 import java.time.Instant;
@@ -15,6 +16,8 @@ import java.util.UUID;
 // com.adags.modules.clinical.domain, matching PatientFacade's precedent of
 // returning shared/kernel vocabulary rather than its own domain types.
 public interface ClinicalFacade {
+
+    Optional<ConsultationCompletion> latestCompletedConsultation(UUID encounterId);
 
     /**
      * Records one full TRIAGE-context set of vitals (06-triage.md §2.2/§2.3).

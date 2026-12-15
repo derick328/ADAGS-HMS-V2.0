@@ -72,11 +72,18 @@ public class InternalReferralService {
     public UUID latestPaymentLineId(UUID encounterId) {
         List<UUID> lines = jdbc.query("""
                 SELECT invoice_line_id FROM consultation_referral
-                WHERE encounter_id = :encounter AND invoice_line_id IS NOT NULL
+                WHERE encounter_id = :encounter
                 ORDER BY referred_at DESC, id DESC LIMIT 1
                 """, new MapSqlParameterSource("encounter", encounterId),
                 (rs, row) -> (UUID) rs.getObject("invoice_line_id"));
         return lines.isEmpty() ? null : lines.getFirst();
+    }
+
+    public boolean hasReferral(UUID encounterId) {
+        Boolean found = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM consultation_referral WHERE encounter_id = :encounter)
+                """, new MapSqlParameterSource("encounter", encounterId), Boolean.class);
+        return Boolean.TRUE.equals(found);
     }
 
     public List<Candidate> candidates(Encounter encounter) {
@@ -177,7 +184,13 @@ public class InternalReferralService {
                 WHERE encounter_id = :encounter ORDER BY referred_at DESC, id DESC LIMIT 1
                 """, new MapSqlParameterSource("encounter", encounterId),
                 (rs, row) -> rs.getString("destination_category"));
-        return previous.isEmpty() ? billing.initialConsultationServiceItemCode(encounterId) : previous.getFirst();
+        if (!previous.isEmpty()) return previous.getFirst();
+        List<String> freeReturn = jdbc.query("""
+                SELECT source_category FROM consultation_return_screening
+                WHERE encounter_id = :encounter AND same_problem
+                """, new MapSqlParameterSource("encounter", encounterId),
+                (rs, row) -> rs.getString("source_category"));
+        return freeReturn.isEmpty() ? billing.initialConsultationServiceItemCode(encounterId) : freeReturn.getFirst();
     }
 
     static boolean allowed(String source, String destination) {

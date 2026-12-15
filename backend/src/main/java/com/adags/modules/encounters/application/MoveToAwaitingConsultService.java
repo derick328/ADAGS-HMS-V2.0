@@ -28,15 +28,17 @@ public class MoveToAwaitingConsultService {
     private final BillingFacade billingFacade;
     private final DomainEventPublisher eventPublisher;
     private final InternalReferralService referrals;
+    private final ReturnVisitService returns;
 
     public MoveToAwaitingConsultService(
             EncounterRepository encounterRepository, BillingFacade billingFacade, DomainEventPublisher eventPublisher,
-            InternalReferralService referrals
+            InternalReferralService referrals, ReturnVisitService returns
     ) {
         this.encounterRepository = encounterRepository;
         this.billingFacade = billingFacade;
         this.eventPublisher = eventPublisher;
         this.referrals = referrals;
+        this.returns = returns;
     }
 
     @Transactional
@@ -50,7 +52,9 @@ public class MoveToAwaitingConsultService {
         }
 
         UUID referralLineId = referrals.latestPaymentLineId(encounterId);
-        if (referralLineId == null) billingFacade.authorizeConsultationEntry(encounterId, actorUserId);
+        if (referralLineId == null && !referrals.hasReferral(encounterId)
+                && returns.screening(encounterId).filter(ReturnVisitService.Screening::sameProblem).isEmpty())
+            billingFacade.authorizeConsultationEntry(encounterId, actorUserId);
         else billingFacade.authorizeConsumption(referralLineId, actorUserId);
 
         encounterRepository.updateState(encounterId, target);
