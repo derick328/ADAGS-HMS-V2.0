@@ -130,6 +130,28 @@ public class BillingFacadeImpl implements BillingFacade {
     }
 
     @Override
+    public Optional<Money> availableConsultationFee(UUID providerId, PayerType payerType) {
+        try {
+            return Optional.of(previewConsultationFee(providerId, payerType));
+        } catch (PriceNotConfiguredException unavailable) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public String consultationServiceItemCode(UUID providerId) {
+        return resolveConsultationServiceItemCode(providerId);
+    }
+
+    @Override
+    public String initialConsultationServiceItemCode(UUID encounterId) {
+        InvoiceLine line = requireConsultationLine(encounterId);
+        return serviceItemRepository.findById(line.serviceItemId())
+                .orElseThrow(() -> new NoSuchElementException("Consultation service item not found"))
+                .code();
+    }
+
+    @Override
     public void authorizeConsultationEntry(UUID encounterId, UUID actorUserId) {
         InvoiceLine line = requireConsultationLine(encounterId);
         billingGate.authorizeConsumption(line.id(), actorUserId);

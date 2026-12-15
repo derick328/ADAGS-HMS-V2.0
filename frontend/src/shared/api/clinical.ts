@@ -46,6 +46,32 @@ export function finalizeConsultation(
   });
 }
 
+export interface InternalReferralCandidate {
+  providerId: string;
+  username: string;
+  category: string;
+  departmentId: string;
+  feeAmountMinor: number | null;
+  currencyCode: string | null;
+  queueDepth: number;
+}
+
+export function fetchInternalReferralCandidates(encounterId: string, token: string): Promise<InternalReferralCandidate[]> {
+  return authFetch(`/api/encounters/${encounterId}/consultation/referral-candidates`, token);
+}
+
+export interface ConsultationReferralSummary {
+  id: string;
+  sourceProviderId: string;
+  sourceUsername: string;
+  reason: string;
+  referredAt: string;
+}
+
+export function fetchConsultationReferrals(encounterId: string, token: string): Promise<ConsultationReferralSummary[]> {
+  return authFetch(`/api/encounters/${encounterId}/consultation/referrals`, token);
+}
+
 /** §8.2: the doctor's own "waiting on results" action — a separate step from finalize. */
 export function markAwaitingResults(encounterId: string, accessToken: string): Promise<EncounterResponse> {
   return authFetch(`/api/encounters/${encounterId}/consultation/mark-awaiting-results`, accessToken, { method: 'POST' });

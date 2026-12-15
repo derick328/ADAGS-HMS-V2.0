@@ -199,6 +199,12 @@ class AdmissionLifecycleIntegrationTest extends IntegrationTestSupport {
                         """, new MapSqlParameterSource());
         addDiagnosisService.addDiagnosis(encounterId, consultationRecordId, "B50.9", null,
                 DiagnosisCertainty.PROVISIONAL, true, doctorId);
+        jdbcTemplate.update("""
+                        INSERT INTO icd10_code (code, title, icd10_release) VALUES ('B54', 'Unspecified malaria', '2019')
+                        ON CONFLICT (code) DO NOTHING
+                        """, new MapSqlParameterSource());
+        addDiagnosisService.addDiagnosis(encounterId, consultationRecordId, "B54", null,
+                DiagnosisCertainty.CONFIRMED, false, doctorId);
     }
 
     private UUID insertFixtureBed(WardClass wardClass) {

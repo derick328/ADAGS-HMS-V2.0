@@ -95,10 +95,10 @@ Diagnosis(
 
 ⚠ **The title is snapshotted, not only referenced.** ICD-10 titles are revised between releases, and a record written in 2026 must still read as it did in 2026. Same reasoning as versioning the triage scale.
 
-Multiple diagnoses per encounter are permitted. Exactly one may be primary:
+Multiple diagnoses per encounter are permitted. Each clinician's consultation record may have one primary:
 
 ```sql
-UNIQUE (encounter_id) WHERE is_primary = true
+UNIQUE (consultation_record_id) WHERE is_primary = true AND voided_at IS NULL
 ```
 
 ### 4.2 Reference data
@@ -126,9 +126,9 @@ Search: trigram + full-text over `title` and synonym `term`, plus code prefix ma
 
 Rare, but real. The answer is **not** a free-text escape — that reopens the hole coding exists to close. Use the appropriate ICD unspecified or residual code with the detail in `free_text_clarifier`, and flag the row for coding review so the common-codes list can be extended.
 
-### 4.4 `final_diagnosis` remains nullable at finalize
+### 4.4 `final_diagnosis` is required at finalize
 
-A doctor closing with labs pending frequently cannot state one; forcing the field produces guesses. It becomes completable when results arrive (§8.2), as an amendment to the finalized record.
+A doctor with labs pending keeps the consultation open and marks it awaiting results. Finalization requires at least one confirmed diagnosis. Draft notes remain saveable while results are pending.
 
 ---
 
@@ -164,7 +164,7 @@ Pregnancy status  (females within configured age bounds; optional in consultatio
 | `physical_examination` * | text |
 | `clinical_notes` | text |
 | `provisional_diagnosis` * | coded — §4 |
-| `final_diagnosis` | coded, nullable — §4 |
+| `final_diagnosis` * | coded, required to finalize — §4 |
 | `treatment_plan` * | text |
 
 `chief_complaints` is absent from the doctor's form — triage records the patient's words, and `history_of_presenting_illness` is the clinical expansion.
@@ -228,8 +228,7 @@ Automated matching is impossible against free text, so the check is human. **Eve
 | `nextStep` | Transition | Status |
 |---|---|---|
 | `CONSULT_COMPLETE` | → `PENDING_SETTLEMENT` → `CLOSED` | Active. Balance → receivable if unpaid |
-| `REFERRED_DOCTOR` | stays open, reassigned | Active — §7.1 |
-| `REFERRED_SPECIALIST` | stays open, reassigned | Active — §7.1 |
+| `INTERNAL_REFERRAL` | stays open, reassigned | Active — §7.1 |
 | `REFERRED_OUT` | terminal | To add |
 | `DECEASED` | terminal | To add |
 | `ABSCONDED` | terminal | To add |
@@ -246,12 +245,16 @@ A same-day referral is one visit. A second `Encounter` would break the one-open-
 same encounter
   + new ConsultationRecord for the receiving doctor
   + reassign assigned_provider_id
-  + post a new consultation charge at the receiving doctor's full rate
-  + state → AWAITING_PAYMENT  (or AWAITING_CONSULT if bypassed)
+  + post a new consultation charge when the referral fee policy requires one
+  + state → AWAITING_PAYMENT when charged (or AWAITING_CONSULT when free or bypassed)
   + receiving doctor sees the triage record and the referring doctor's note
 ```
 
-Full rate, not a top-up: general then specialist = 10,000/= then 40,000/=.
+Clinical officer → clinical officer and doctor → doctor are free. Clinical officer → doctor
+adds the full doctor fee. Any referral to a specialist, including specialist → specialist,
+adds the full specialist fee. Higher-tier to lower-tier referrals are unavailable.
+The referring clinician selects the destination and gives a reason while finalizing.
+Each clinician's consultation record has its own required primary and final diagnoses.
 
 Future-dated follow-up referrals are different — those create a new encounter on arrival, linked by `source_encounter_id`.
 

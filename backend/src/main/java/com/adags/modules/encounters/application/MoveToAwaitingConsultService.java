@@ -27,13 +27,16 @@ public class MoveToAwaitingConsultService {
     private final EncounterRepository encounterRepository;
     private final BillingFacade billingFacade;
     private final DomainEventPublisher eventPublisher;
+    private final InternalReferralService referrals;
 
     public MoveToAwaitingConsultService(
-            EncounterRepository encounterRepository, BillingFacade billingFacade, DomainEventPublisher eventPublisher
+            EncounterRepository encounterRepository, BillingFacade billingFacade, DomainEventPublisher eventPublisher,
+            InternalReferralService referrals
     ) {
         this.encounterRepository = encounterRepository;
         this.billingFacade = billingFacade;
         this.eventPublisher = eventPublisher;
+        this.referrals = referrals;
     }
 
     @Transactional
@@ -46,7 +49,9 @@ public class MoveToAwaitingConsultService {
             throw new InvalidEncounterTransitionException(encounter.state(), target);
         }
 
-        billingFacade.authorizeConsultationEntry(encounterId, actorUserId);
+        UUID referralLineId = referrals.latestPaymentLineId(encounterId);
+        if (referralLineId == null) billingFacade.authorizeConsultationEntry(encounterId, actorUserId);
+        else billingFacade.authorizeConsumption(referralLineId, actorUserId);
 
         encounterRepository.updateState(encounterId, target);
         encounterRepository.insertEvent(new EncounterEvent(

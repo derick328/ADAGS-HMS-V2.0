@@ -1696,6 +1696,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/encounters/{id}/consultation/referral-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["referralCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounters/{id}/consultation/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["referralHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/encounters/{id}/close": {
         parameters: {
             query?: never;
@@ -6491,11 +6523,37 @@ export interface components {
             consultationRecordId?: string;
             encounter?: components["schemas"]["EncounterResponse"];
         };
+        InternalReferralCandidate: {
+            /** Format: uuid */
+            providerId?: string;
+            username?: string;
+            category?: string;
+            /** Format: uuid */
+            departmentId?: string;
+            /** Format: int64 */
+            feeAmountMinor?: number | null;
+            currencyCode?: string | null;
+            /** Format: int32 */
+            queueDepth?: number;
+        };
+        ConsultationReferralSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            sourceProviderId?: string;
+            sourceUsername?: string;
+            reason?: string;
+            /** Format: date-time */
+            referredAt?: string;
+        };
         FinalizeConsultationRequest: {
             /** @enum {string} */
-            disposition: "CONSULT_COMPLETE" | "REFERRED_OUT" | "DECEASED";
+            disposition: "CONSULT_COMPLETE" | "INTERNAL_REFERRAL" | "REFERRED_OUT" | "DECEASED";
             retrospectiveCompletion?: boolean;
             retrospectiveNote?: string;
+            /** Format: uuid */
+            destinationProviderId?: string;
+            referralReason?: string;
         };
         CloseEncounterRequest: {
             /** @enum {string} */
@@ -12084,6 +12142,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EncounterResponse"];
+                };
+            };
+        };
+    };
+    referralCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InternalReferralCandidate"][];
+                };
+            };
+        };
+    };
+    referralHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConsultationReferralSummary"][];
                 };
             };
         };

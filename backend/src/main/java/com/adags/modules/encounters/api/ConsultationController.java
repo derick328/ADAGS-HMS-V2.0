@@ -41,6 +41,7 @@ public class ConsultationController {
     private final MarkAwaitingResultsService markAwaitingResultsService;
     private final ClinicalFacade clinicalFacade;
     private final AuthorizationService authorizationService;
+    private final com.adags.modules.encounters.application.InternalReferralService referrals;
 
     public ConsultationController(
             EncounterRepository encounterRepository,
@@ -48,7 +49,8 @@ public class ConsultationController {
             FinalizeConsultationService finalizeConsultationService,
             MarkAwaitingResultsService markAwaitingResultsService,
             ClinicalFacade clinicalFacade,
-            AuthorizationService authorizationService
+            AuthorizationService authorizationService,
+            com.adags.modules.encounters.application.InternalReferralService referrals
     ) {
         this.encounterRepository = encounterRepository;
         this.openConsultationService = openConsultationService;
@@ -56,6 +58,7 @@ public class ConsultationController {
         this.markAwaitingResultsService = markAwaitingResultsService;
         this.clinicalFacade = clinicalFacade;
         this.authorizationService = authorizationService;
+        this.referrals = referrals;
     }
 
     // 07-doctor.md §2's entry guard: canOpenConsultation = state ==
@@ -71,6 +74,7 @@ public class ConsultationController {
     public OpenConsultationResponse open(@PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
         Encounter encounter = requireEncounter(id);
         requirePermission(actor, "CONSULTATION_CREATE", encounter.scope());
+        requireAssignedProvider(encounter, actor);
 
         UUID consultationRecordId;
         if (encounter.state() == EncounterState.AWAITING_CONSULT) {
@@ -95,9 +99,11 @@ public class ConsultationController {
     ) {
         Encounter encounter = requireEncounter(id);
         requirePermission(actor, "CONSULTATION_FINALIZE", encounter.scope());
+        requireAssignedProvider(encounter, actor);
 
         Encounter updated = finalizeConsultationService.finalize(new FinalizeConsultationCommand(
-                id, actor.userId(), request.disposition(), request.retrospectiveCompletion(), request.retrospectiveNote()));
+                id, actor.userId(), request.disposition(), request.retrospectiveCompletion(), request.retrospectiveNote(),
+                request.destinationProviderId(), request.referralReason()));
         return EncounterResponse.from(updated);
     }
 
@@ -111,6 +117,7 @@ public class ConsultationController {
     public EncounterResponse markAwaitingResults(@PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
         Encounter encounter = requireEncounter(id);
         requirePermission(actor, "CONSULTATION_FINALIZE", encounter.scope());
+        requireAssignedProvider(encounter, actor);
 
         markAwaitingResultsService.markAwaitingResults(id, actor.userId());
         return EncounterResponse.from(requireEncounter(id));
@@ -119,6 +126,32 @@ public class ConsultationController {
     private Encounter requireEncounter(UUID id) {
         return encounterRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Encounter not found: " + id));
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/api/encounters/{id}/consultation/referral-candidates")
+    public java.util.List<com.adags.modules.encounters.application.InternalReferralService.Candidate> referralCandidates(
+            @PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
+        Encounter encounter = requireEncounter(id);
+        requirePermission(actor, "CONSULTATION_FINALIZE", encounter.scope());
+        requireAssignedProvider(encounter, actor);
+        return referrals.candidates(encounter);
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/api/encounters/{id}/consultation/referrals")
+    public java.util.List<com.adags.modules.encounters.application.InternalReferralService.ReferralSummary> referralHistory(
+            @PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
+        Encounter encounter = requireEncounter(id);
+        if (authorizationService.checkPatientAccess(actor, "CLINICAL_NOTE_READ", encounter.patientId(),
+                encounter.scope()) != com.adags.shared.authz.PolicyResult.ALLOWED) {
+            throw new AccessDeniedException("Missing clinical history access");
+        }
+        return referrals.history(id);
+    }
+
+    private void requireAssignedProvider(Encounter encounter, Actor actor) {
+        if (!actor.userId().equals(encounter.assignedProviderId())) {
+            throw new AccessDeniedException("This consultation is assigned to another clinician");
+        }
     }
 
     private void requirePermission(Actor actor, String permissionCode, ScopeRef scope) {
@@ -133,7 +166,9 @@ public class ConsultationController {
     public record FinalizeConsultationRequest(
             @NotNull com.adags.modules.encounters.domain.DispositionOutcome disposition,
             boolean retrospectiveCompletion,
-            String retrospectiveNote
+            String retrospectiveNote,
+            UUID destinationProviderId,
+            String referralReason
     ) {
     }
 }

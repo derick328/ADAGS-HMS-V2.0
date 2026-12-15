@@ -2898,6 +2898,48 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/EncounterResponse"
+  /api/encounters/{id}/consultation/referral-candidates:
+    get:
+      tags:
+      - consultation-controller
+      operationId: referralCandidates
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InternalReferralCandidate"
+  /api/encounters/{id}/consultation/referrals:
+    get:
+      tags:
+      - consultation-controller
+      operationId: referralHistory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConsultationReferralSummary"
   /api/encounters/{id}/close:
     post:
       tags:
@@ -10721,6 +10763,45 @@ components:
           format: uuid
         encounter:
           $ref: "#/components/schemas/EncounterResponse"
+    InternalReferralCandidate:
+      type: object
+      properties:
+        providerId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        category:
+          type: string
+        departmentId:
+          type: string
+          format: uuid
+        feeAmountMinor:
+          type: integer
+          format: int64
+          nullable: true
+        currencyCode:
+          type: string
+          nullable: true
+        queueDepth:
+          type: integer
+          format: int32
+    ConsultationReferralSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceProviderId:
+          type: string
+          format: uuid
+        sourceUsername:
+          type: string
+        reason:
+          type: string
+        referredAt:
+          type: string
+          format: date-time
     FinalizeConsultationRequest:
       required:
       - disposition
@@ -10730,11 +10811,17 @@ components:
           type: string
           enum:
           - CONSULT_COMPLETE
+          - INTERNAL_REFERRAL
           - REFERRED_OUT
           - DECEASED
         retrospectiveCompletion:
           type: boolean
         retrospectiveNote:
+          type: string
+        destinationProviderId:
+          type: string
+          format: uuid
+        referralReason:
           type: string
     CloseEncounterRequest:
       required:

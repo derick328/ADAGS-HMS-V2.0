@@ -28,19 +28,29 @@ public class FinalizeConsultationService {
     private final EncounterRepository encounterRepository;
     private final ClinicalFacade clinicalFacade;
     private final DomainEventPublisher eventPublisher;
+    private final InternalReferralService referrals;
 
     public FinalizeConsultationService(
-            EncounterRepository encounterRepository, ClinicalFacade clinicalFacade, DomainEventPublisher eventPublisher
+            EncounterRepository encounterRepository, ClinicalFacade clinicalFacade, DomainEventPublisher eventPublisher,
+            InternalReferralService referrals
     ) {
         this.encounterRepository = encounterRepository;
         this.clinicalFacade = clinicalFacade;
         this.eventPublisher = eventPublisher;
+        this.referrals = referrals;
     }
 
     @Transactional
     public Encounter finalize(FinalizeConsultationCommand command) {
         Encounter encounter = encounterRepository.findById(command.encounterId())
                 .orElseThrow(() -> new NoSuchElementException("Encounter not found: " + command.encounterId()));
+
+        if (!command.doctorId().equals(encounter.assignedProviderId())) {
+            throw new org.springframework.security.access.AccessDeniedException("This consultation is assigned to another clinician");
+        }
+        if (command.disposition() == com.adags.modules.encounters.domain.DispositionOutcome.INTERNAL_REFERRAL) {
+            return referrals.finalizeAndRefer(command, encounter);
+        }
 
         EncounterState targetState = EncounterState.valueOf(command.disposition().name());
         if (!encounter.state().canTransitionTo(targetState)) {

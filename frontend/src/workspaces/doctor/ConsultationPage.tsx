@@ -21,7 +21,9 @@ import {
   createAllergyRecord,
   fetchAllergiesByPatient,
   fetchConsultationRecordsByEncounter,
+  fetchConsultationReferrals,
   fetchDiagnosesByEncounter,
+  fetchInternalReferralCandidates,
   fetchPregnancyAssessment,
   finalizeConsultation,
   markAwaitingResults,
@@ -31,6 +33,7 @@ import {
   recordPregnancyAssessment,
   type AllergyRecordResponse,
   type ConsultationRecordResponse,
+  type ConsultationReferralSummary,
   type DiagnosisCertainty,
   type DiagnosisResponse,
   type DispositionOutcome,
@@ -73,7 +76,7 @@ const fieldStyle: CSSProperties = {
 };
 
 // UI-only union — 'ADMIT_TO_WARD' routes through the admissions endpoint
-// (which itself finalizes the consultation record); the three
+// (which itself finalizes the consultation record); the
 // FinalizeConsultationRequest.disposition enum values go through
 // finalizeConsultation() directly. 'SCHEDULE_SURGERY' is deliberately
 // disabled: 07-doctor.md §7 lists it, but the surgery-order form
@@ -93,6 +96,7 @@ const DISPOSITION_OPTIONS: {
   label: string;
 }[] = [
   { value: 'CONSULT_COMPLETE', label: 'Consult complete — send home' },
+  { value: 'INTERNAL_REFERRAL', label: 'Refer to another clinician' },
   { value: 'ADMIT_TO_WARD', label: 'Admit to ward' },
   { value: 'REFERRED_OUT', label: 'Referred out' },
   { value: 'DECEASED', label: 'Deceased' },
@@ -243,6 +247,11 @@ function ConsultationWorkspace({
     staleTime: 10_000,
   });
   const ownRecord = records?.find((r) => r.id === consultationRecordId);
+  const { data: referralHistory } = useQuery({
+    queryKey: ['consultation-referrals', encounterId],
+    queryFn: () => fetchConsultationReferrals(encounterId, accessToken as string),
+    enabled: !!accessToken,
+  });
   const pregnancyAssessment = useQuery({
     queryKey: ['pregnancy-assessment', encounterId],
     queryFn: () => fetchPregnancyAssessment(encounterId, accessToken as string),
@@ -320,8 +329,11 @@ function ConsultationWorkspace({
               encounterId={encounterId}
               consultationRecordId={consultationRecordId}
               ownRecord={ownRecord}
+              priorRecords={(records ?? []).filter((record) => record.id !== consultationRecordId && record.status === 'FINALIZED')}
+              priorDiagnoses={(diagnoses ?? []).filter((diagnosis) => diagnosis.consultationRecordId !== consultationRecordId)}
+              referralHistory={referralHistory ?? []}
               allergies={allergies ?? []}
-              diagnoses={diagnoses ?? []}
+              diagnoses={(diagnoses ?? []).filter((diagnosis) => diagnosis.consultationRecordId === consultationRecordId)}
               patientId={encounter?.patientId as string}
               pregnancyAssessment={pregnancyAssessment.data}
               onFinalized={() => navigate('/doctor')}
@@ -797,6 +809,9 @@ function ConsultationTab({
   encounterId,
   consultationRecordId,
   ownRecord,
+  priorRecords,
+  priorDiagnoses,
+  referralHistory,
   allergies,
   diagnoses,
   patientId,
@@ -806,6 +821,9 @@ function ConsultationTab({
   encounterId: string;
   consultationRecordId: string;
   ownRecord?: ConsultationRecordResponse;
+  priorRecords: ConsultationRecordResponse[];
+  priorDiagnoses: DiagnosisResponse[];
+  referralHistory: ConsultationReferralSummary[];
   allergies: AllergyRecordResponse[];
   diagnoses: DiagnosisResponse[];
   patientId: string;
@@ -963,6 +981,15 @@ function ConsultationTab({
 
   // Disposition + finalize
   const [disposition, setDisposition] = useState<DispositionChoice | ''>('');
+  const [referralProviderId, setReferralProviderId] = useState('');
+  const [referralReason, setReferralReason] = useState('');
+  const { data: referralCandidates, isLoading: referralCandidatesLoading,
+    isError: referralCandidatesError, refetch: refetchReferralCandidates } = useQuery({
+    queryKey: ['internal-referral-candidates', encounterId],
+    queryFn: () => fetchInternalReferralCandidates(encounterId, accessToken as string),
+    enabled: !!accessToken && disposition === 'INTERNAL_REFERRAL',
+  });
+  const selectedReferral = referralCandidates?.find((candidate) => candidate.providerId === referralProviderId);
   const [wardClass, setWardClass] = useState<WardClass>('GENERAL');
   const [nurseId, setNurseId] = useState<string>('');
   const [shift, setShift] = useState<Shift>(currentShift());
@@ -1079,7 +1106,10 @@ function ConsultationTab({
       } else {
         await finalizeConsultation(
           encounterId,
-          { disposition: disposition as DispositionOutcome, retrospectiveCompletion: retrospective, retrospectiveNote: retrospective ? retrospectiveNote : undefined },
+          { disposition: disposition as DispositionOutcome, retrospectiveCompletion: retrospective,
+            retrospectiveNote: retrospective ? retrospectiveNote : undefined,
+            destinationProviderId: disposition === 'INTERNAL_REFERRAL' ? referralProviderId : undefined,
+            referralReason: disposition === 'INTERNAL_REFERRAL' ? referralReason.trim() : undefined },
           accessToken as string,
         );
       }
@@ -1103,7 +1133,9 @@ function ConsultationTab({
 
   const requiredMissing =
     !values.historyOfPresentingIllness.trim() || !values.physicalExamination.trim() || !values.treatmentPlan.trim();
-  const canFinalize = !requiredMissing && diagnoses.some((d) => d.isPrimary) && disposition !== '' &&
+  const canFinalize = !requiredMissing && diagnoses.some((d) => d.isPrimary) &&
+    diagnoses.some((d) => d.certainty === 'CONFIRMED') && disposition !== '' &&
+    (disposition !== 'INTERNAL_REFERRAL' || (selectedReferral?.feeAmountMinor != null && !!referralReason.trim())) &&
     (!retrospective || retrospectiveNote.trim().length >= 20);
   const blockersRef = useRef<HTMLParagraphElement | null>(null);
   function attemptFinalize(action: () => void) {
@@ -1125,7 +1157,10 @@ function ConsultationTab({
     if (!values.physicalExamination.trim()) missing.push('Physical examination');
     if (!values.treatmentPlan.trim()) missing.push('Treatment plan');
     if (!diagnoses.some((d) => d.isPrimary)) missing.push('A diagnosis marked Primary');
+    if (!diagnoses.some((d) => d.certainty === 'CONFIRMED')) missing.push('Final diagnosis');
     if (disposition === '') missing.push('Select a disposition');
+    if (disposition === 'INTERNAL_REFERRAL' && selectedReferral?.feeAmountMinor == null) missing.push('Select a receiving clinician with a configured fee');
+    if (disposition === 'INTERNAL_REFERRAL' && !referralReason.trim()) missing.push('Referral reason');
     if (retrospective && retrospectiveNote.trim().length < 20) missing.push('Retrospective note (min 20 characters)');
     return missing;
   })();
@@ -1133,6 +1168,23 @@ function ConsultationTab({
   return (
     <div className="consultation-form">
       <AllergyReconciliation patientId={patientId} encounterId={encounterId} allergies={allergies} />
+
+      {referralHistory.length > 0 && <FormSection title="Referral history">
+        {referralHistory.map((referral) => <p key={referral.id}>
+          {formatDateTime(referral.referredAt)} · {referral.sourceUsername}: {referral.reason}
+        </p>)}
+      </FormSection>}
+
+      {priorRecords.length > 0 && <FormSection title="Earlier consultations in this visit">
+        {priorRecords.map((record) => <div key={record.id} className="form-field">
+          <strong>Completed {record.completedAt ? formatDateTime(record.completedAt) : 'earlier'}</strong>
+          <p>History: {record.historyOfPresentingIllness || '—'}</p>
+          <p>Examination: {record.physicalExamination || '—'}</p>
+          <p>Treatment plan: {record.treatmentPlan || '—'}</p>
+          <p>Diagnoses: {priorDiagnoses.filter((diagnosis) => diagnosis.consultationRecordId === record.id)
+            .map((diagnosis) => `${diagnosis.icd10Code} ${diagnosis.icd10TitleSnapshot}`).join('; ') || '—'}</p>
+        </div>)}
+      </FormSection>}
 
       <FormSection title="Consultation note">
         <PregnancyAssessmentField encounterId={encounterId} assessment={pregnancyAssessment} optional />
@@ -1198,7 +1250,7 @@ function ConsultationTab({
           </div>
         )}
         <div className="form-field">
-          <label>Final diagnosis</label>
+          <label>Final diagnosis *</label>
           <DiagnosisGroup
             items={diagnoses.filter((d) => d.certainty === 'CONFIRMED')}
             onRemove={(id) => removeDiagnosisMutation.mutate(id)} removingId={removeDiagnosisMutation.isPending ? removeDiagnosisMutation.variables : undefined} consultationRecordId={consultationRecordId}
@@ -1278,6 +1330,20 @@ function ConsultationTab({
           <textarea className="clinical-control" rows={4} {...field('treatmentPlan')} />
         </FormRow>
         <DropdownSelect label="Disposition" value={disposition} onChange={(value) => setDisposition(value as DispositionChoice)} placeholder="Select disposition…" options={DISPOSITION_OPTIONS.map((option) => ({ value: option.value, label: option.label }))} />
+        {disposition === 'INTERNAL_REFERRAL' && <div className="form-field">
+          {referralCandidatesError && <p role="alert">Could not load receiving clinicians.
+            <button type="button" className="btn btn-secondary" onClick={() => void refetchReferralCandidates()}>Retry</button></p>}
+          <DropdownSelect label="Receiving clinician" value={referralProviderId} onChange={setReferralProviderId}
+            placeholder={referralCandidatesLoading ? 'Loading clinicians…' : 'Select clinician…'}
+            options={(referralCandidates ?? []).map((candidate) => ({ value: candidate.providerId,
+              disabled: candidate.feeAmountMinor == null,
+              label: `${candidate.username} · ${candidate.category.replace('CONSULT_', '').replaceAll('_', ' ')} · ${candidate.feeAmountMinor == null ? 'Price unavailable' : candidate.feeAmountMinor === 0 ? 'Free' : formatMoney(candidate.feeAmountMinor, candidate.currencyCode ?? 'TZS')}` }))} />
+          {selectedReferral?.feeAmountMinor != null && <p>Additional consultation fee: {selectedReferral.feeAmountMinor === 0 ? 'Free' : formatMoney(selectedReferral.feeAmountMinor, selectedReferral.currencyCode ?? 'TZS')}.
+            {selectedReferral.feeAmountMinor > 0 ? ' The receiving clinician can begin after payment.' : ' The patient will go directly to the receiving clinician’s queue.'}</p>}
+          <label>Reason for referral *<textarea className="clinical-control" value={referralReason}
+            onChange={(event) => setReferralReason(event.target.value)} /></label>
+          {referralCandidates && referralCandidates.length === 0 && <p>No eligible clinicians are assigned to this facility.</p>}
+        </div>}
         {disposition === 'ADMIT_TO_WARD' && (
           <div style={{ marginTop: 'var(--space-2)', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
             <div>

@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // 09-doctor-incomplete-consultations.md §5.1: "Required to finalize" —
 // history_of_presenting_illness, physical_examination, provisional_diagnosis
-// (a primary Diagnosis), treatment_plan. final_diagnosis stays nullable.
+// (a primary Diagnosis), final_diagnosis, treatment_plan.
 class FinalizeConsultationRecordServiceTest extends IntegrationTestSupport {
 
     private static final UUID BOOTSTRAP_FACILITY_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -83,11 +83,8 @@ class FinalizeConsultationRecordServiceTest extends IntegrationTestSupport {
                 .hasMessageContaining("provisional_diagnosis");
     }
 
-    // 07-doctor.md §4.4: labs pending is a legitimate reason to finalize
-    // without a diagnosis being CONFIRMED — a primary diagnosis at any
-    // certainty (including PROVISIONAL) satisfies the requirement.
     @Test
-    void aProvisionalPrimaryDiagnosisSatisfiesTheRequirement() {
+    void aProvisionalPrimaryDiagnosisDoesNotSatisfyFinalDiagnosisRequirement() {
         UUID encounterId = insertFixtureEncounter();
         UUID authorId = bootstrapAdminId();
         UUID consultationRecordId = openAndFillConsultationRecord(encounterId, authorId);
@@ -95,9 +92,31 @@ class FinalizeConsultationRecordServiceTest extends IntegrationTestSupport {
         addDiagnosisService.addDiagnosis(encounterId, consultationRecordId, "B50.9", null,
                 DiagnosisCertainty.PROVISIONAL, true, authorId);
 
-        ConsultationRecord finalized = finalizeService.finalize(encounterId, authorId, false, null);
+        assertThatThrownBy(() -> finalizeService.finalize(encounterId, authorId, false, null))
+                .isInstanceOf(InvalidConsultationRecordException.class)
+                .hasMessageContaining("final_diagnosis");
+    }
 
-        assertThat(finalized.status()).isEqualTo(ConsultationRecordStatus.FINALIZED);
+    @Test
+    void receivingClinicianMustRecordOwnDiagnoses() {
+        UUID encounterId = insertFixtureEncounter();
+        UUID first = bootstrapAdminId();
+        UUID firstRecord = openAndFillConsultationRecord(encounterId, first);
+        addPrimaryDiagnosis(encounterId, firstRecord, first);
+        finalizeService.finalize(encounterId, first, false, null);
+
+        UUID second = jdbcTemplate.queryForObject("""
+                INSERT INTO app_user (username, password_hash)
+                VALUES (:username, 'test-hash') RETURNING id
+                """, new MapSqlParameterSource("username", "receiving-" + UUID.randomUUID()), UUID.class);
+        UUID secondRecord = openAndFillConsultationRecord(encounterId, second);
+        assertThatThrownBy(() -> finalizeService.finalize(encounterId, second, false, null))
+                .isInstanceOf(InvalidConsultationRecordException.class)
+                .hasMessageContaining("provisional_diagnosis");
+
+        addPrimaryDiagnosis(encounterId, secondRecord, second);
+        assertThat(finalizeService.finalize(encounterId, second, false, null).status())
+                .isEqualTo(ConsultationRecordStatus.FINALIZED);
     }
 
     // 09-doc §5.2: a short retrospective note fails even though every
@@ -146,6 +165,9 @@ class FinalizeConsultationRecordServiceTest extends IntegrationTestSupport {
         insertIcd10Code("B50.9", "P. falciparum malaria, unspecified");
         addDiagnosisService.addDiagnosis(encounterId, consultationRecordId, "B50.9", null,
                 DiagnosisCertainty.PROVISIONAL, true, authorId);
+        insertIcd10Code("B54", "Unspecified malaria");
+        addDiagnosisService.addDiagnosis(encounterId, consultationRecordId, "B54", null,
+                DiagnosisCertainty.CONFIRMED, false, authorId);
     }
 
     private void insertIcd10Code(String code, String title) {

@@ -9,6 +9,12 @@ public record FinalizeConsultationCommand(
         UUID doctorId,
         DispositionOutcome disposition,
         boolean retrospectiveCompletion,
-        String retrospectiveNote
+        String retrospectiveNote,
+        UUID destinationProviderId,
+        String referralReason
 ) {
+    public FinalizeConsultationCommand(UUID encounterId, UUID doctorId, DispositionOutcome disposition,
+                                       boolean retrospectiveCompletion, String retrospectiveNote) {
+        this(encounterId, doctorId, disposition, retrospectiveCompletion, retrospectiveNote, null, null);
+    }
 }

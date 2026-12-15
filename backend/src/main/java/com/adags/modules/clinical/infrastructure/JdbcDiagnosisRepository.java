@@ -87,6 +87,14 @@ public class JdbcDiagnosisRepository implements DiagnosisRepository {
         return Boolean.TRUE.equals(exists);
     }
 
+    @Override
+    public boolean existsPrimaryForRecord(UUID consultationRecordId) {
+        Boolean exists = jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM diagnosis WHERE consultation_record_id = :recordId AND is_primary AND voided_at IS NULL)",
+                new MapSqlParameterSource("recordId", consultationRecordId), Boolean.class);
+        return Boolean.TRUE.equals(exists);
+    }
+
     private Diagnosis mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new Diagnosis(
                 (UUID) rs.getObject("id"),

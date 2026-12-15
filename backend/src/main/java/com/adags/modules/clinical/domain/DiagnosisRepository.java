@@ -14,4 +14,6 @@ public interface DiagnosisRepository {
 
     /** §4.1: "Exactly one may be primary" — used by finalize to check provisional_diagnosis is satisfied. */
     boolean existsPrimaryForEncounter(UUID encounterId);
+
+    boolean existsPrimaryForRecord(UUID consultationRecordId);
 }

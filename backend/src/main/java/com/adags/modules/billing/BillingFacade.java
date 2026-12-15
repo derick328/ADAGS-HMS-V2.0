@@ -73,6 +73,14 @@ public interface BillingFacade {
      */
     Money previewConsultationFee(UUID providerId, PayerType payerType);
 
+    Optional<Money> availableConsultationFee(UUID providerId, PayerType payerType);
+
+    /** Current catalogue category chosen by the provider's active billing role. */
+    String consultationServiceItemCode(UUID providerId);
+
+    /** The catalogue item actually billed at triage for this encounter. */
+    String initialConsultationServiceItemCode(UUID encounterId);
+
     /**
      * 02-billing-architecture.md §2.1/§3: the one deliberate payment gate
      * — consultation entry. Checks the encounter's consultation invoice

@@ -98,7 +98,7 @@ What persists instead of a block:
 
 ### 5.1 "All fields" means all *required* fields
 
-⚠ Reconciling with v0.3 §4.4: `final_diagnosis` is legitimately nullable when investigations are pending. Requiring literally every field would mean a doctor with an outstanding culture cannot finalize — creating the backlog this feature exists to clear.
+When investigations are pending, keep the consultation open and mark it awaiting results. Completion requires a confirmed final diagnosis.
 
 **Required to finalize:**
 
@@ -106,6 +106,7 @@ What persists instead of a block:
 history_of_presenting_illness      *
 physical_examination               *
 provisional_diagnosis              *   (ICD-10 coded)
+final_diagnosis                    *   (ICD-10 coded, confirmed)
 treatment_plan                     *
 disposition (nextStep)             *
 ```
@@ -117,7 +118,6 @@ past_medical_history               optional
 past_surgical_history              optional
 family_social_history              optional
 clinical_notes                     optional
-final_diagnosis                    nullable when results are pending
 ```
 
 ### 5.2 Stricter validation on recovered consultations

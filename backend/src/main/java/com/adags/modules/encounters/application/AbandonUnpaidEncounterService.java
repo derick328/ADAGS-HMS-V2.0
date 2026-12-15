@@ -29,13 +29,16 @@ public class AbandonUnpaidEncounterService {
     private final EncounterRepository encounterRepository;
     private final BillingFacade billingFacade;
     private final DomainEventPublisher eventPublisher;
+    private final InternalReferralService referrals;
 
     public AbandonUnpaidEncounterService(
-            EncounterRepository encounterRepository, BillingFacade billingFacade, DomainEventPublisher eventPublisher
+            EncounterRepository encounterRepository, BillingFacade billingFacade, DomainEventPublisher eventPublisher,
+            InternalReferralService referrals
     ) {
         this.encounterRepository = encounterRepository;
         this.billingFacade = billingFacade;
         this.eventPublisher = eventPublisher;
+        this.referrals = referrals;
     }
 
     @Transactional
@@ -52,7 +55,11 @@ public class AbandonUnpaidEncounterService {
             throw new InvalidEncounterTransitionException(encounter.state(), target);
         }
 
-        billingFacade.voidUnpaidConsultationCharge(encounterId, reason, actorUserId);
+        UUID referralLineId = referrals.latestPaymentLineId(encounterId);
+        if (referralLineId == null) billingFacade.voidUnpaidConsultationCharge(encounterId, reason, actorUserId);
+        else if (!billingFacade.voidUnpaidServiceCharge(referralLineId, reason, actorUserId)) {
+            throw new IllegalStateException("The referral charge has already been paid");
+        }
 
         encounterRepository.updateState(encounterId, target);
         encounterRepository.insertEvent(new EncounterEvent(

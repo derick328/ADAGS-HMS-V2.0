@@ -9,6 +9,11 @@ import com.adags.modules.encounters.application.FinalizeConsultationCommand;
 import com.adags.modules.encounters.application.FinalizeConsultationService;
 import com.adags.modules.encounters.application.InvalidEncounterTransitionException;
 import com.adags.modules.encounters.application.MarkAwaitingResultsService;
+import com.adags.modules.encounters.application.InternalReferralService;
+import com.adags.modules.billing.BillingFacade;
+import com.adags.modules.billing.domain.BillingGateRejectedException;
+import com.adags.modules.encounters.application.MoveToAwaitingConsultService;
+import com.adags.shared.kernel.PayerType;
 import com.adags.modules.encounters.application.OpenConsultationService;
 import com.adags.modules.encounters.domain.DispositionOutcome;
 import com.adags.modules.encounters.domain.Encounter;
@@ -21,6 +26,8 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ConsultationLifecycleIntegrationTest extends IntegrationTestSupport {
 
     private static final UUID BOOTSTRAP_FACILITY_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private final List<UUID> createdClinicians = new ArrayList<>();
 
     @Autowired
     private OpenConsultationService openConsultationService;
@@ -37,6 +45,15 @@ class ConsultationLifecycleIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     private FinalizeConsultationService finalizeConsultationService;
+
+    @Autowired
+    private InternalReferralService internalReferrals;
+
+    @Autowired
+    private BillingFacade billing;
+
+    @Autowired
+    private MoveToAwaitingConsultService moveToAwaitingConsult;
 
     @Autowired
     private AddDiagnosisService addDiagnosisService;
@@ -54,6 +71,11 @@ class ConsultationLifecycleIntegrationTest extends IntegrationTestSupport {
                                  icd10_code CASCADE
                         """,
                 new MapSqlParameterSource());
+        for (UUID clinician : createdClinicians) {
+            jdbcTemplate.update("DELETE FROM department_staff WHERE user_id = :id", new MapSqlParameterSource("id", clinician));
+            jdbcTemplate.update("DELETE FROM role_assignment WHERE user_id = :id", new MapSqlParameterSource("id", clinician));
+        }
+        createdClinicians.clear();
     }
 
     @Test
@@ -132,6 +154,56 @@ class ConsultationLifecycleIntegrationTest extends IntegrationTestSupport {
         assertThat(result.state()).isEqualTo(EncounterState.DECEASED);
     }
 
+    @Test
+    void doctorToDoctorReferralIsFreeAndCreatesASecondConsultation() {
+        UUID encounterId = insertFixtureEncounter("IN_CONSULT");
+        UUID source = clinician(encounterId, "DOCTOR");
+        UUID destination = clinician(encounterId, "DOCTOR");
+        jdbcTemplate.update("UPDATE encounter SET assigned_provider_id = :provider WHERE id = :id",
+                new MapSqlParameterSource().addValue("provider", source).addValue("id", encounterId));
+        postInitialConsultationCharge(encounterId, source);
+        UUID sourceRecord = openAndFillConsultationRecord(encounterId, source);
+        addPrimaryDiagnosis(encounterId, sourceRecord, source);
+
+        Encounter referred = finalizeConsultationService.finalize(new FinalizeConsultationCommand(
+                encounterId, source, DispositionOutcome.INTERNAL_REFERRAL, false, null,
+                destination, "Needs a second clinical opinion"));
+
+        assertThat(referred.state()).isEqualTo(EncounterState.AWAITING_CONSULT);
+        assertThat(referred.assignedProviderId()).isEqualTo(destination);
+        assertThat(internalReferrals.history(encounterId)).hasSize(1);
+        assertThat(internalReferrals.latestPaymentLineId(encounterId)).isNull();
+        UUID destinationRecord = openConsultationService.open(encounterId, destination);
+        assertThat(destinationRecord).isNotEqualTo(sourceRecord);
+    }
+
+    @Test
+    void doctorToSpecialistReferralPostsTheFullNewFee() {
+        UUID encounterId = insertFixtureEncounter("IN_CONSULT");
+        UUID source = clinician(encounterId, "DOCTOR");
+        UUID destination = clinician(encounterId, "SPECIALIST_DOCTOR");
+        jdbcTemplate.update("UPDATE encounter SET assigned_provider_id = :provider WHERE id = :id",
+                new MapSqlParameterSource().addValue("provider", source).addValue("id", encounterId));
+        postInitialConsultationCharge(encounterId, source);
+        UUID sourceRecord = openAndFillConsultationRecord(encounterId, source);
+        addPrimaryDiagnosis(encounterId, sourceRecord, source);
+
+        Encounter referred = finalizeConsultationService.finalize(new FinalizeConsultationCommand(
+                encounterId, source, DispositionOutcome.INTERNAL_REFERRAL, false, null,
+                destination, "Specialist assessment needed"));
+
+        assertThat(referred.state()).isEqualTo(EncounterState.AWAITING_PAYMENT);
+        assertThat(referred.assignedProviderId()).isEqualTo(destination);
+        UUID lineId = internalReferrals.latestPaymentLineId(encounterId);
+        assertThat(lineId).isNotNull();
+        assertThat(jdbcTemplate.queryForObject("SELECT gross_minor FROM invoice_line WHERE id = :id",
+                new MapSqlParameterSource("id", lineId), Long.class))
+                .isEqualTo(billing.previewConsultationFee(destination, PayerType.CASH).amountMinor());
+        assertThatThrownBy(() -> moveToAwaitingConsult.moveToAwaitingConsult(encounterId, bootstrapAdminId()))
+                .isInstanceOf(BillingGateRejectedException.class);
+        assertThat(currentState(encounterId)).isEqualTo(EncounterState.AWAITING_PAYMENT);
+    }
+
     // The core invariant: if the note doesn't validate, the encounter must
     // not move — same reasoning as the triage submission's billing step.
     @Test
@@ -172,6 +244,12 @@ class ConsultationLifecycleIntegrationTest extends IntegrationTestSupport {
                         """, new MapSqlParameterSource());
         addDiagnosisService.addDiagnosis(encounterId, consultationRecordId, "B50.9", null,
                 DiagnosisCertainty.PROVISIONAL, true, doctorId);
+        jdbcTemplate.update("""
+                        INSERT INTO icd10_code (code, title, icd10_release) VALUES ('B54', 'Unspecified malaria', '2019')
+                        ON CONFLICT (code) DO NOTHING
+                        """, new MapSqlParameterSource());
+        addDiagnosisService.addDiagnosis(encounterId, consultationRecordId, "B54", null,
+                DiagnosisCertainty.CONFIRMED, false, doctorId);
     }
 
     private EncounterState currentState(UUID encounterId) {
@@ -198,8 +276,8 @@ class ConsultationLifecycleIntegrationTest extends IntegrationTestSupport {
                 UUID.class);
 
         return jdbcTemplate.queryForObject("""
-                        INSERT INTO encounter (patient_id, facility_id, department_id, type, state, payer_type, created_by)
-                        VALUES (:patientId, :facilityId, :departmentId, 'OUTPATIENT', :state, 'CASH',
+                        INSERT INTO encounter (patient_id, facility_id, department_id, assigned_provider_id, type, state, payer_type, created_by)
+                        VALUES (:patientId, :facilityId, :departmentId, (SELECT id FROM app_user WHERE username = 'admin'), 'OUTPATIENT', :state, 'CASH',
                                 (SELECT id FROM app_user WHERE username = 'admin'))
                         RETURNING id
                         """,
@@ -209,6 +287,34 @@ class ConsultationLifecycleIntegrationTest extends IntegrationTestSupport {
                         .addValue("departmentId", departmentId)
                         .addValue("state", state),
                 UUID.class);
+    }
+
+    private void postInitialConsultationCharge(UUID encounterId, UUID providerId) {
+        UUID patientId = jdbcTemplate.queryForObject("SELECT patient_id FROM encounter WHERE id = :id",
+                new MapSqlParameterSource("id", encounterId), UUID.class);
+        billing.postConsultationCharge(encounterId, patientId, BOOTSTRAP_FACILITY_ID, PayerType.CASH,
+                UUID.randomUUID(), providerId, providerId);
+    }
+
+    private UUID clinician(UUID encounterId, String roleCode) {
+        UUID userId = jdbcTemplate.queryForObject("""
+                INSERT INTO app_user (username, password_hash)
+                VALUES (:username, 'test-hash') RETURNING id
+                """, new MapSqlParameterSource("username", "referral-" + UUID.randomUUID()), UUID.class);
+        createdClinicians.add(userId);
+        UUID departmentId = jdbcTemplate.queryForObject("SELECT department_id FROM encounter WHERE id = :id",
+                new MapSqlParameterSource("id", encounterId), UUID.class);
+        jdbcTemplate.update("""
+                INSERT INTO role_assignment (user_id, role_id, scope_type, scope_id, granted_by)
+                VALUES (:userId, (SELECT id FROM role WHERE code = :role), 'DEPARTMENT', :departmentId, :admin)
+                """, new MapSqlParameterSource().addValue("userId", userId).addValue("role", roleCode)
+                .addValue("departmentId", departmentId).addValue("admin", bootstrapAdminId()));
+        jdbcTemplate.update("""
+                INSERT INTO department_staff (department_id, user_id, is_primary, assigned_by)
+                VALUES (:departmentId, :userId, true, :admin)
+                """, new MapSqlParameterSource().addValue("departmentId", departmentId)
+                .addValue("userId", userId).addValue("admin", bootstrapAdminId()));
+        return userId;
     }
 
     private UUID bootstrapAdminId() {

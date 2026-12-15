@@ -119,8 +119,8 @@ public interface ClinicalFacade {
     /**
      * 09-doctor-incomplete-consultations.md §5.1: validates the required
      * fields (history_of_presenting_illness, physical_examination, a
-     * primary diagnosis, treatment_plan — final_diagnosis stays nullable,
-     * §4.4) on the OPEN record for (encounterId, authorId) and marks it
+     * primary diagnosis, final diagnosis, treatment_plan) on the OPEN record
+     * for (encounterId, authorId) and marks it
      * FINALIZED. Throws InvalidConsultationRecordException (validation
      * failure) or NoSuchElementException (no OPEN record) — the caller's
      * encounter transition must not happen if this throws.

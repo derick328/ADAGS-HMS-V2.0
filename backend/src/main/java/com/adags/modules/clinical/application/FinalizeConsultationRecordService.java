@@ -4,6 +4,7 @@ import com.adags.modules.clinical.domain.ConsultationRecord;
 import com.adags.modules.clinical.domain.ConsultationRecordNotOpenException;
 import com.adags.modules.clinical.domain.ConsultationRecordRepository;
 import com.adags.modules.clinical.domain.ConsultationRecordStatus;
+import com.adags.modules.clinical.domain.DiagnosisCertainty;
 import com.adags.modules.clinical.domain.DiagnosisRepository;
 import com.adags.modules.clinical.domain.InvalidConsultationRecordException;
 import org.springframework.stereotype.Service;
@@ -20,8 +21,8 @@ import java.util.UUID;
 // treatment_plan. disposition (nextStep) is required too, but that's the
 // encounters-module caller's own command field, not something this
 // clinical-side check can see — see FinalizeConsultationService.
-// final_diagnosis is deliberately NOT checked: 07-doctor.md §4.4, it stays
-// nullable when investigations are pending.
+// A confirmed diagnosis is required before completion. A consultation with
+// pending investigations can stay open and be marked awaiting results.
 @Service
 public class FinalizeConsultationRecordService {
 
@@ -51,8 +52,13 @@ public class FinalizeConsultationRecordService {
         requireNonBlank(record.historyOfPresentingIllness(), "history_of_presenting_illness");
         requireNonBlank(record.physicalExamination(), "physical_examination");
         requireNonBlank(record.treatmentPlan(), "treatment_plan");
-        if (!diagnosisRepository.existsPrimaryForEncounter(encounterId)) {
+        if (!diagnosisRepository.existsPrimaryForRecord(record.id())) {
             throw new InvalidConsultationRecordException("provisional_diagnosis is required: no primary diagnosis recorded.");
+        }
+        if (diagnosisRepository.findByEncounterId(encounterId).stream()
+                .noneMatch(diagnosis -> diagnosis.consultationRecordId().equals(record.id())
+                        && diagnosis.certainty() == DiagnosisCertainty.CONFIRMED)) {
+            throw new InvalidConsultationRecordException("final_diagnosis is required to finalize.");
         }
         // 09-doc §5.2: a consultation completed from the incomplete list —
         // hours or days later — needs its own dated note distinguishing it
