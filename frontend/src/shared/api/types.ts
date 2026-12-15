@@ -1696,38 +1696,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/encounters/{id}/consultation/referral-candidates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["referralCandidates"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/encounters/{id}/consultation/referrals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["referralHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/encounters/{id}/close": {
         parameters: {
             query?: never;
@@ -3884,6 +3852,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/encounters/{id}/return-screening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["returnScreening"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounters/{id}/consultation/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["referralHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounters/{id}/consultation/referral-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["referralCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/encounters/{encounterId}/triage-assessments/history": {
         parameters: {
             query?: never;
@@ -3940,6 +3956,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["byEncounter_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounters/return-eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["returnEligibility"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6526,29 +6558,6 @@ export interface components {
             consultationRecordId?: string;
             encounter?: components["schemas"]["EncounterResponse"];
         };
-        InternalReferralCandidate: {
-            /** Format: uuid */
-            providerId?: string;
-            username?: string;
-            category?: string;
-            /** Format: uuid */
-            departmentId?: string;
-            /** Format: int64 */
-            feeAmountMinor?: number | null;
-            currencyCode?: string | null;
-            /** Format: int32 */
-            queueDepth?: number;
-        };
-        ConsultationReferralSummary: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            sourceProviderId?: string;
-            sourceUsername?: string;
-            reason?: string;
-            /** Format: date-time */
-            referredAt?: string;
-        };
         FinalizeConsultationRequest: {
             /** @enum {string} */
             disposition: "CONSULT_COMPLETE" | "INTERNAL_REFERRAL" | "REFERRED_OUT" | "DECEASED";
@@ -8470,6 +8479,37 @@ export interface components {
             /** Format: int64 */
             netMinor?: number;
         };
+        Screening: {
+            /** Format: uuid */
+            sourceRecordId?: string;
+            /** Format: uuid */
+            providerId?: string;
+            category?: string;
+            sameProblem?: boolean;
+        };
+        ReferralSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            sourceProviderId?: string;
+            sourceUsername?: string;
+            reason?: string;
+            /** Format: date-time */
+            referredAt?: string;
+        };
+        Candidate: {
+            /** Format: uuid */
+            providerId?: string;
+            username?: string;
+            category?: string;
+            /** Format: uuid */
+            departmentId?: string;
+            /** Format: int64 */
+            feeAmountMinor?: number;
+            currencyCode?: string;
+            /** Format: int32 */
+            queueDepth?: number;
+        };
         VitalSignsResponse: {
             /** Format: uuid */
             id?: string;
@@ -8507,6 +8547,22 @@ export interface components {
             /** Format: int32 */
             queueDepth?: number;
             onDuty?: boolean;
+        };
+        Eligibility: {
+            /** Format: uuid */
+            sourceEncounterId?: string;
+            /** Format: uuid */
+            sourceRecordId?: string;
+            /** Format: uuid */
+            providerId?: string;
+            providerName?: string;
+            category?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date */
+            completedDate?: string;
+            /** Format: date */
+            eligibleThrough?: string;
         };
         DispenseLabelResponse: {
             patientName?: string;
@@ -12149,50 +12205,6 @@ export interface operations {
             };
         };
     };
-    referralCandidates: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["InternalReferralCandidate"][];
-                };
-            };
-        };
-    };
-    referralHistory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ConsultationReferralSummary"][];
-                };
-            };
-        };
-    };
     close_1: {
         parameters: {
             query?: never;
@@ -15470,6 +15482,72 @@ export interface operations {
             };
         };
     };
+    returnScreening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Screening"];
+                };
+            };
+        };
+    };
+    referralHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferralSummary"][];
+                };
+            };
+        };
+    };
+    referralCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Candidate"][];
+                };
+            };
+        };
+    };
     byEncounter_3: {
         parameters: {
             query?: never;
@@ -15554,6 +15632,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ConsultationRecordResponse"][];
+                };
+            };
+        };
+    };
+    returnEligibility: {
+        parameters: {
+            query: {
+                patientId: string;
+                facilityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Eligibility"];
                 };
             };
         };

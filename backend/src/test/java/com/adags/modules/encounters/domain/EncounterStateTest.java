@@ -35,8 +35,11 @@ class EncounterStateTest {
 
     @Test
     void inConsultAllowsExactlyTheAgreedTargets() {
+        // Finalizing an internal referral moves directly to the next clinician
+        // when free, or to payment when the destination tier is chargeable.
         assertAllowedTargets(EncounterState.IN_CONSULT, EnumSet.of(
-                EncounterState.AWAITING_RESULTS, EncounterState.CONSULT_COMPLETE,
+                EncounterState.AWAITING_RESULTS, EncounterState.AWAITING_PAYMENT,
+                EncounterState.AWAITING_CONSULT, EncounterState.CONSULT_COMPLETE,
                 EncounterState.ADMITTED, EncounterState.REFERRED_OUT, EncounterState.DECEASED));
     }
 
