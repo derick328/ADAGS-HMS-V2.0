@@ -27,7 +27,7 @@ export function LabTechShell() {
           <nav className="lab-nav app-nav" aria-label="Laboratory navigation">
             <TestQueueLink />
             <LabCatalogueLink />
-            <StockRequestsLink />
+            <StockManagementLink />
             <MyHistoryLink />
 
             <div className="nav-divider" role="separator" />
@@ -94,29 +94,17 @@ function LabCatalogueLink() {
   );
 }
 
-function StockRequestsLink() {
-  const { accessToken } = useAuth();
+function StockManagementLink() {
   const canSee = usePermission('LAB_STOCK_REQUEST_CREATE');
-
-  const { data } = useQuery({
-    queryKey: ['lab-stock-requests', 'mine'],
-    queryFn: () => fetchMyLabStockRequests(accessToken as string),
-    enabled: canSee && accessToken != null,
-    refetchInterval: 15_000,
-  });
-
+  const { accessToken } = useAuth();
+  const { data } = useQuery({ queryKey: ['lab-stock-requests', 'mine'],
+    queryFn: () => fetchMyLabStockRequests(accessToken as string), enabled: canSee && !!accessToken,
+    refetchInterval: 15_000 });
   if (!canSee) return null;
-
-  const pendingCount = (data ?? []).filter((r) => r.status === 'PENDING').length;
-
-  return (
-    <NavLink to="/lab/stock-requests" className={({ isActive }) => (isActive ? 'nav-item nav-item-active' : 'nav-item')}>
-      <span className="nav-item-label">
-        <span>Stock Requests</span>
-        {pendingCount > 0 && <span className="badge badge-neutral">{pendingCount}</span>}
-      </span>
-    </NavLink>
-  );
+  const pending = (data ?? []).filter(r => r.status === 'PENDING').length;
+  return <NavLink to="/lab/stock/overview" className={({ isActive }) => isActive ? 'nav-item nav-item-active' : 'nav-item'}>
+    <span className="nav-item-label"><span>Stock Management</span>{pending > 0 && <span className="badge badge-neutral">{pending}</span>}</span>
+  </NavLink>;
 }
 
 function MyHistoryLink() {

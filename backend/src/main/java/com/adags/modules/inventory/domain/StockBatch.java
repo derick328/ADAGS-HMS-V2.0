@@ -41,6 +41,6 @@ public record StockBatch(
     }
 
     public boolean isExpiredAsOf(LocalDate asOf) {
-        return !expiryDate.isAfter(asOf);
+        return expiryDate != null && !expiryDate.isAfter(asOf);
     }
 }

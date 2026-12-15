@@ -86,11 +86,11 @@ public class StockReceiptService {
 
     public record LineResult(UUID id, UUID itemId, String itemName, String baseUnit,
                              String purchaseUnit, double factor, Integer blistersPerPack,
-                             Integer unitsPerBlister, int receivedQuantity,
-                             int acceptedQuantity, int rejectedQuantity, int missingQuantity,
+                             Integer unitsPerBlister, double receivedQuantity,
+                             double acceptedQuantity, double rejectedQuantity, double missingQuantity,
                              double acceptedBaseQuantity, double rejectedBaseQuantity, Long receivedCostMinor,
                              Long acceptedCostMinor, String batchNumber, LocalDate expiryDate,
-                             Integer orderedQuantity, Long unitPurchaseCostMinor,
+                             Double orderedQuantity, Long unitPurchaseCostMinor,
                              String discrepancyReason, String notes) {
     }
 
@@ -320,11 +320,11 @@ public class StockReceiptService {
     public Receipt findById(UUID id) {
         List<Receipt> rows = jdbc.query("""
                 SELECT r.id, r.receipt_number, r.facility_id, r.store_id, r.supplier_id,
-                       s.name AS supplier_name, r.received_by, u.username AS received_by_name,
+                       coalesce(s.name,r.source_name) AS supplier_name, r.received_by, u.username AS received_by_name,
                        r.invoice_number, r.delivery_note_number,
                        r.invoice_date, r.delivery_date, r.notes, r.total_received_cost_minor,
                        r.total_accepted_cost_minor, r.currency_code, r.confirmed_at
-                FROM stock_receipt r JOIN supplier s ON s.id = r.supplier_id
+                FROM stock_receipt r LEFT JOIN supplier s ON s.id = r.supplier_id
                 JOIN app_user u ON u.id = r.received_by WHERE r.id = :id
                 """, new MapSqlParameterSource("id", id), (rs, row) -> new Receipt(
                 (UUID) rs.getObject("id"), rs.getString("receipt_number"),
@@ -332,7 +332,7 @@ public class StockReceiptService {
                 (UUID) rs.getObject("supplier_id"), rs.getString("supplier_name"),
                 (UUID) rs.getObject("received_by"), rs.getString("received_by_name"),
                 rs.getString("invoice_number"),
-                rs.getString("delivery_note_number"), rs.getDate("invoice_date").toLocalDate(),
+                rs.getString("delivery_note_number"), rs.getDate("invoice_date") == null ? null : rs.getDate("invoice_date").toLocalDate(),
                 rs.getDate("delivery_date").toLocalDate(), rs.getString("notes"),
                 rs.getObject("total_received_cost_minor", Long.class),
                 rs.getObject("total_accepted_cost_minor", Long.class), rs.getString("currency_code"),
@@ -356,13 +356,13 @@ public class StockReceiptService {
                 (UUID) rs.getObject("id"), (UUID) rs.getObject("item_id"),
                 rs.getString("item_name"), rs.getString("base_unit"), rs.getString("purchase_unit"),
                 rs.getDouble("quantity_in_base_units"), (Integer) rs.getObject("blisters_per_pack"),
-                (Integer) rs.getObject("units_per_blister"), rs.getInt("received_quantity"),
-                rs.getInt("accepted_quantity"), rs.getInt("rejected_quantity"),
-                rs.getInt("missing_quantity"), rs.getDouble("accepted_base_quantity"),
+                (Integer) rs.getObject("units_per_blister"), rs.getDouble("received_quantity"),
+                rs.getDouble("accepted_quantity"), rs.getDouble("rejected_quantity"),
+                rs.getDouble("missing_quantity"), rs.getDouble("accepted_base_quantity"),
                 rs.getDouble("rejected_base_quantity"), rs.getObject("received_cost_minor", Long.class),
                 rs.getObject("accepted_cost_minor", Long.class), rs.getString("batch_number"),
-                rs.getDate("expiry_date").toLocalDate(),
-                (Integer) rs.getObject("ordered_quantity"), rs.getObject("unit_purchase_cost_minor", Long.class),
+                rs.getDate("expiry_date") == null ? null : rs.getDate("expiry_date").toLocalDate(),
+                rs.getObject("ordered_quantity") == null ? null : rs.getDouble("ordered_quantity"), rs.getObject("unit_purchase_cost_minor", Long.class),
                 rs.getString("discrepancy_reason"), rs.getString("notes")));
     }
 

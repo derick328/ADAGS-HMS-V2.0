@@ -23,6 +23,7 @@ const NAV: NavGroup[] = [
     { to: '/admin/pricing', label: 'Pricing & proposals', icon: Tags, permission: 'PHARMACY_ITEM_APPROVE' },
     { to: '/admin/packaging-approvals', label: 'Packaging approvals', icon: Package, permission: 'PACKAGING_APPROVE' },
     { to: '/admin/stock-adjustments', label: 'Stock approvals', icon: Package, permission: 'STOCK_WRITE_OFF_APPROVE' },
+    { to: '/admin/laboratory-inventory', label: 'Laboratory Inventory', icon: Package, permission: 'LAB_INVENTORY_REPORT' },
     { to: '/admin/payment-bypass-waivers', label: 'Payment bypass waivers', icon: CreditCard, permission: 'PAYMENT_BYPASS_WAIVE' },
     { to: '/admin/expense-analytics', label: 'Expense analytics', icon: Activity, permission: 'FINANCIAL_REPORT_READ' },
   ], collapsible: true },

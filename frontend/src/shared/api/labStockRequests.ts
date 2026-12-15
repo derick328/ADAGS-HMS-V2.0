@@ -1,7 +1,7 @@
 import { authFetch } from './client';
 import type { components } from './types';
 
-export type LabStockRequestResponse = components['schemas']['LabStockRequestResponse'];
+export type LabStockRequestResponse = components['schemas']['LabStockRequestResponse'] & { receivedQuantity?: number };
 export type CreateLabStockRequestRequest = components['schemas']['CreateLabStockRequestRequest'];
 export type LabStockRequestQueueRowResponse = components['schemas']['LabStockRequestQueueRowResponse'];
 export type ReleaseLabStockRequestRequest = components['schemas']['ReleaseLabStockRequestRequest'];
@@ -19,6 +19,11 @@ export function createLabStockRequest(
 /** The Stock Requests screen's own list — status, response notes, the sidebar's pending-count badge. */
 export function fetchMyLabStockRequests(accessToken: string): Promise<LabStockRequestResponse[]> {
   return authFetch('/api/lab-stock-requests/mine', accessToken);
+}
+export function confirmLabRequestReceipt(id: string, quantity: number, discrepancyNote: string, idempotencyKey: string,
+  accessToken: string): Promise<{ id: string; totalReceived: number }> {
+  return authFetch(`/api/lab-stock-requests/${id}/receive`, accessToken,
+    { method: 'POST', body: JSON.stringify({ idempotencyKey, quantity, discrepancyNote }) });
 }
 
 /** 12-pharmacist.md §8: the pharmacist's review queue — every open request across every lab technician, oldest first. */

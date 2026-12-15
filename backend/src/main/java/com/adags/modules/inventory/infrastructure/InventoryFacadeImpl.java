@@ -2,6 +2,7 @@ package com.adags.modules.inventory.infrastructure;
 
 import com.adags.modules.inventory.InventoryFacade;
 import com.adags.modules.inventory.application.MedicinePackagingService;
+import com.adags.modules.inventory.application.LabConsumptionService;
 import com.adags.modules.inventory.domain.BatchExpiredException;
 import com.adags.modules.inventory.domain.Item;
 import com.adags.modules.inventory.domain.ItemRepository;
@@ -40,6 +41,7 @@ public class InventoryFacadeImpl implements InventoryFacade {
     private final StoreRepository storeRepository;
     private final MedicinePackagingService packagingService;
     private final com.adags.modules.inventory.application.MedicineRouteService medicineRouteService;
+    private final LabConsumptionService labConsumptionService;
 
     public InventoryFacadeImpl(
             ItemRepository itemRepository,
@@ -48,7 +50,8 @@ public class InventoryFacadeImpl implements InventoryFacade {
             StockMovementRepository stockMovementRepository,
             StoreRepository storeRepository,
             MedicinePackagingService packagingService,
-            com.adags.modules.inventory.application.MedicineRouteService medicineRouteService
+            com.adags.modules.inventory.application.MedicineRouteService medicineRouteService,
+            LabConsumptionService labConsumptionService
     ) {
         this.itemRepository = itemRepository;
         this.stockBatchRepository = stockBatchRepository;
@@ -57,6 +60,12 @@ public class InventoryFacadeImpl implements InventoryFacade {
         this.storeRepository = storeRepository;
         this.packagingService = packagingService;
         this.medicineRouteService = medicineRouteService;
+        this.labConsumptionService = labConsumptionService;
+    }
+
+    @Override
+    public void linkLabConsumption(UUID labOrderId, UUID specimenId, UUID resultId) {
+        labConsumptionService.linkResult(labOrderId,specimenId,resultId);
     }
 
     @Override
@@ -119,6 +128,8 @@ public class InventoryFacadeImpl implements InventoryFacade {
     @Override
     public List<BatchAvailability> findFefoBatches(UUID itemId) {
         return stockBatchRepository.findActiveByItemFefo(itemId).stream()
+                .filter(batch -> storeRepository.findById(batch.storeId())
+                        .map(store -> store.type().equals("MAIN_PHARMACY")).orElse(false))
                 .map(batch -> new BatchAvailability(batch.id(), batch.itemId(), batch.batchNumber(),
                         batch.expiryDate(), stockBalanceRepository.quantityOnHand(batch.id())))
                 .toList();
@@ -127,6 +138,8 @@ public class InventoryFacadeImpl implements InventoryFacade {
     @Override
     public List<BatchAvailability> findFefoBatches(UUID itemId, UUID facilityId) {
         return stockBatchRepository.findActiveByItemFefo(itemId, facilityId).stream()
+                .filter(batch -> storeRepository.findById(batch.storeId())
+                        .map(store -> store.type().equals("MAIN_PHARMACY")).orElse(false))
                 .map(batch -> new BatchAvailability(batch.id(), batch.itemId(), batch.batchNumber(),
                         batch.expiryDate(), stockBalanceRepository.quantityOnHand(batch.id())))
                 .toList();
@@ -184,6 +197,8 @@ public class InventoryFacadeImpl implements InventoryFacade {
 
         StockBatch batch = stockBatchRepository.findById(batchId)
                 .orElseThrow(() -> new NoSuchElementException("Batch not found: " + batchId));
+        if (storeRepository.findById(batch.storeId()).map(store -> !store.type().equals("MAIN_PHARMACY")).orElse(true))
+            throw new IllegalArgumentException("Dispensing requires stock in the pharmacy store");
         if (batch.status() != StockBatchStatus.ACTIVE || batch.isExpiredAsOf(LocalDate.now(FACILITY_ZONE))) {
             // 12-pharmacist.md §6.3: hard-blocked, not flagged — checked
             // against the calendar every time, not only the stored status
@@ -209,6 +224,8 @@ public class InventoryFacadeImpl implements InventoryFacade {
 
         StockBatch batch = stockBatchRepository.findById(batchId)
                 .orElseThrow(() -> new NoSuchElementException("Batch not found: " + batchId));
+        if (storeRepository.findById(batch.storeId()).map(store -> !store.type().equals("MAIN_PHARMACY")).orElse(true))
+            throw new IllegalArgumentException("Procedure issue requires pharmacy stock");
         if (batch.status() != StockBatchStatus.ACTIVE || batch.isExpiredAsOf(LocalDate.now(FACILITY_ZONE))) {
             throw new BatchExpiredException(batchId);
         }

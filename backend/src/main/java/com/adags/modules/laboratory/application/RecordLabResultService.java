@@ -1,6 +1,7 @@
 package com.adags.modules.laboratory.application;
 
 import com.adags.modules.laboratory.domain.CriticalResultNotification;
+import com.adags.modules.inventory.InventoryFacade;
 import com.adags.modules.laboratory.domain.CriticalResultNotificationRepository;
 import com.adags.modules.laboratory.domain.LabOrder;
 import com.adags.modules.laboratory.domain.LabOrderRepository;
@@ -54,6 +55,7 @@ public class RecordLabResultService {
     private final PatientFacade patientFacade;
     private final DomainEventPublisher eventPublisher;
     private final LabReportRegistry reportRegistry;
+    private final InventoryFacade inventoryFacade;
 
     public RecordLabResultService(
             SpecimenRepository specimenRepository,
@@ -67,7 +69,8 @@ public class RecordLabResultService {
             LabResultAssembler labResultAssembler,
             PatientFacade patientFacade,
             DomainEventPublisher eventPublisher,
-            LabReportRegistry reportRegistry
+            LabReportRegistry reportRegistry,
+            InventoryFacade inventoryFacade
     ) {
         this.specimenRepository = specimenRepository;
         this.labOrderRepository = labOrderRepository;
@@ -81,6 +84,7 @@ public class RecordLabResultService {
         this.patientFacade = patientFacade;
         this.eventPublisher = eventPublisher;
         this.reportRegistry = reportRegistry;
+        this.inventoryFacade = inventoryFacade;
     }
 
     @Transactional
@@ -121,6 +125,7 @@ public class RecordLabResultService {
 
         List<LabResultParameterValue> values = insertParameterValues(saved.id(), evaluated);
         insertReagents(saved.id(), command.reagents());
+        inventoryFacade.linkLabConsumption(order.id(), specimen.id(), saved.id());
         List<CriticalResultNotification> criticalNotifications =
                 raiseCriticalNotifications(saved.id(), order.orderedBy(), values, evaluated);
 

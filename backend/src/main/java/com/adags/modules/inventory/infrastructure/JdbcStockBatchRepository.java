@@ -85,8 +85,8 @@ public class JdbcStockBatchRepository implements StockBatchRepository {
     public List<StockBatch> findActiveByItemFefo(UUID itemId) {
         return jdbcTemplate.query(
                 SELECT_COLUMNS + " WHERE item_id = :itemId AND status = 'ACTIVE' "
-                        + "AND expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date "
-                        + "ORDER BY expiry_date ASC",
+                        + "AND (expiry_date IS NULL OR expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date) "
+                        + "ORDER BY expiry_date ASC NULLS LAST",
                 new MapSqlParameterSource("itemId", itemId),
                 this::mapRow);
     }
@@ -100,8 +100,8 @@ public class JdbcStockBatchRepository implements StockBatchRepository {
                 FROM stock_batch b JOIN store s ON s.id = b.store_id
                 WHERE b.item_id = :itemId AND s.facility_id = :facilityId
                   AND b.status = 'ACTIVE'
-                  AND b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date
-                ORDER BY b.expiry_date ASC, b.received_at ASC
+                  AND (b.expiry_date IS NULL OR b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date)
+                ORDER BY b.expiry_date ASC NULLS LAST, b.received_at ASC
                 """, new MapSqlParameterSource().addValue("itemId", itemId)
                 .addValue("facilityId", facilityId), this::mapRow);
     }
@@ -184,7 +184,7 @@ public class JdbcStockBatchRepository implements StockBatchRepository {
                 (UUID) rs.getObject("item_id"),
                 (UUID) rs.getObject("store_id"),
                 rs.getString("batch_number"),
-                rs.getDate("expiry_date").toLocalDate(),
+                rs.getDate("expiry_date") == null ? null : rs.getDate("expiry_date").toLocalDate(),
                 new Money(rs.getLong("unit_cost_amount_minor"), rs.getString("unit_cost_currency_code")),
                 (UUID) rs.getObject("supplier_id"),
                 rs.getString("delivery_note_ref"),

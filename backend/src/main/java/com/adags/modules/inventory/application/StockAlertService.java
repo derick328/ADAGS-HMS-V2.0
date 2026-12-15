@@ -64,7 +64,7 @@ public class StockAlertService {
                 FROM stock_balance sb JOIN stock_batch b ON b.id = sb.batch_id
                 WHERE sb.item_id = :itemId AND sb.store_id = :storeId AND sb.quantity > 0
                   AND b.status = 'ACTIVE'
-                  AND b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date
+                  AND (b.expiry_date IS NULL OR b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date)
                 HAVING SUM(sb.quantity) > 0
                 ON CONFLICT (item_id, store_id) DO UPDATE
                 SET reference_quantity = GREATEST(
@@ -99,7 +99,7 @@ public class StockAlertService {
                 ), quantities AS (
                   SELECT c.item_id, c.store_id,
                          COALESCE(SUM(sb.quantity) FILTER (WHERE b.status = 'ACTIVE'
-                           AND b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date), 0) AS available
+                           AND (b.expiry_date IS NULL OR b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date)), 0) AS available
                   FROM candidates c
                   LEFT JOIN stock_balance sb ON sb.item_id = c.item_id AND sb.store_id = c.store_id
                   LEFT JOIN stock_batch b ON b.id = sb.batch_id

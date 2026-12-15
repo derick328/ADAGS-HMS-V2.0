@@ -28,7 +28,7 @@ public class UnpricedStockReadModel {
                   LEFT JOIN service_item si ON si.code = i.code AND si.category = 'PHARMACY' AND si.is_active = TRUE
                  WHERE sb.store_id IN (:storeIds) AND sb.quantity > 0
                    AND b.status = 'ACTIVE'
-                   AND b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date
+                   AND (b.expiry_date IS NULL OR b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date)
                    AND i.active = TRUE AND i.regulatory_schedule <> 'CONTROLLED'
                    AND NOT EXISTS (
                        SELECT 1 FROM price_list_entry ple

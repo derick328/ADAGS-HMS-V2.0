@@ -12,6 +12,7 @@ import com.adags.modules.inventory.domain.StockBatchRepository;
 import com.adags.modules.inventory.domain.StockBatchStatus;
 import com.adags.modules.inventory.domain.StockMovement;
 import com.adags.modules.inventory.domain.StockMovementRepository;
+import com.adags.modules.inventory.domain.StoreRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,19 +41,22 @@ public class ReleaseLabStockRequestService {
     private final StockBatchRepository stockBatchRepository;
     private final StockBalanceRepository stockBalanceRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final StoreRepository storeRepository;
 
     public ReleaseLabStockRequestService(
             LabStockRequestRepository labStockRequestRepository,
             ItemRepository itemRepository,
             StockBatchRepository stockBatchRepository,
             StockBalanceRepository stockBalanceRepository,
-            StockMovementRepository stockMovementRepository
+            StockMovementRepository stockMovementRepository,
+            StoreRepository storeRepository
     ) {
         this.labStockRequestRepository = labStockRequestRepository;
         this.itemRepository = itemRepository;
         this.stockBatchRepository = stockBatchRepository;
         this.stockBalanceRepository = stockBalanceRepository;
         this.stockMovementRepository = stockMovementRepository;
+        this.storeRepository = storeRepository;
     }
 
     @Transactional
@@ -67,12 +71,19 @@ public class ReleaseLabStockRequestService {
 
         StockBatch batch = stockBatchRepository.findById(command.batchId())
                 .orElseThrow(() -> new NoSuchElementException("Batch not found: " + command.batchId()));
+        var source = storeRepository.findById(batch.storeId()).orElseThrow();
+        var destination = storeRepository.findById(request.requestingStoreId()).orElseThrow();
+        if (!batch.itemId().equals(item.id()) || !source.active() || !destination.active() ||
+                !source.type().equals("MAIN_PHARMACY") ||
+                !java.util.Set.of("LAB","LAB_SUBSTORE").contains(destination.type()) ||
+                !source.facilityId().equals(destination.facilityId()))
+            throw new IllegalArgumentException("Batch and laboratory request must belong to the same facility and item");
         if (batch.status() != StockBatchStatus.ACTIVE || batch.isExpiredAsOf(LocalDate.now())) {
             throw new BatchExpiredException(command.batchId());
         }
 
         UUID sourceStoreId = batch.storeId();
-        UUID movementRef = UUID.randomUUID();
+        UUID movementRef = request.id();
 
         stockBalanceRepository.applyDelta(item.id(), batch.id(), sourceStoreId, -command.quantity());
         stockMovementRepository.insert(StockMovement.record(item.id(), batch.id(), sourceStoreId, -command.quantity(),

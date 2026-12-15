@@ -60,6 +60,13 @@ public class StockAdjustmentService {
     public Adjustment request(UUID batchId, String type, double delta, String reason,
                               String idempotencyKey, UUID actorId, Double expectedQuantity,
                               Double expectedStoreTotal) {
+        return requestAtStore(batchId,null,type,delta,reason,idempotencyKey,actorId,expectedQuantity,expectedStoreTotal);
+    }
+
+    @Transactional
+    public Adjustment requestAtStore(UUID batchId, UUID requestedStoreId, String type, double delta, String reason,
+                                     String idempotencyKey, UUID actorId, Double expectedQuantity,
+                                     Double expectedStoreTotal) {
         com.adags.shared.kernel.DecimalQuantity.require(delta);
         if (reason == null || reason.isBlank() || idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new IllegalArgumentException("Reason and idempotency key are required");
@@ -72,13 +79,25 @@ public class StockAdjustmentService {
                 List.of("DAMAGED", "EXPIRED", "LOST").contains(type) && delta >= 0) {
             throw new IllegalArgumentException("Invalid quantity change for adjustment type");
         }
-        Adjustment prior = findByKeyIfPresent(idempotencyKey);
-        if (prior != null) return sameRequest(prior, batchId, type, delta, reason, expectedQuantity, expectedStoreTotal);
         var batch = batches.findById(batchId).orElseThrow(() -> new NoSuchElementException("Batch not found"));
+        UUID targetStoreId=requestedStoreId==null?batch.storeId():requestedStoreId;
+        if (!targetStoreId.equals(batch.storeId())) {
+            Long held=jdbc.queryForObject("""
+                    SELECT count(*) FROM stock_balance bal JOIN store target ON target.id=bal.store_id
+                    JOIN store origin ON origin.id=:origin
+                    WHERE bal.batch_id=:batch AND bal.store_id=:store AND bal.quantity>0
+                      AND target.facility_id=origin.facility_id
+                    """,new MapSqlParameterSource().addValue("origin",batch.storeId())
+                    .addValue("batch",batchId).addValue("store",targetStoreId),Long.class);
+            if (held==null || held==0) throw new IllegalArgumentException("Batch is not held in the selected store");
+            if (type.equals("QUARANTINE")) throw new IllegalArgumentException("Transferred batches require a store-specific correction, not global quarantine");
+        }
+        Adjustment prior = findByKeyIfPresent(idempotencyKey);
+        if (prior != null) return sameRequest(prior, batchId, targetStoreId, type, delta, reason, expectedQuantity, expectedStoreTotal);
         if (expectedQuantity != null) {
             com.adags.shared.kernel.DecimalQuantity.require(expectedQuantity);
             if (!"PHYSICAL_COUNT".equals(type) || expectedQuantity < 0
-                    || Double.compare(balances.quantityOnHand(batchId), expectedQuantity) != 0) {
+                    || Double.compare(quantityAtStore(batchId,targetStoreId), expectedQuantity) != 0) {
                 throw new IllegalArgumentException("Stock changed since the count was opened. Refresh and try again.");
             }
         }
@@ -87,7 +106,7 @@ public class StockAdjustmentService {
             if (expectedQuantity == null || expectedStoreTotal < 0
                     || com.adags.shared.kernel.DecimalQuantity.add(expectedQuantity, delta) < 0
                     || com.adags.shared.kernel.DecimalQuantity.add(expectedStoreTotal, delta) < 0
-                    || Double.compare(storeTotal(batch.itemId(), batch.storeId()), expectedStoreTotal) != 0) {
+                    || Double.compare(storeTotal(batch.itemId(), targetStoreId), expectedStoreTotal) != 0) {
                 throw new IllegalArgumentException("Stock changed since the count was opened. Refresh and try again.");
             }
         }
@@ -101,14 +120,14 @@ public class StockAdjustmentService {
                         :reason, :actorId, :key, :expectedQuantity, :expectedStoreTotal)
                 ON CONFLICT (idempotency_key) DO NOTHING RETURNING id
                 """, new MapSqlParameterSource().addValue("id", id).addValue("batchId", batchId)
-                .addValue("itemId", batch.itemId()).addValue("storeId", batch.storeId())
+                .addValue("itemId", batch.itemId()).addValue("storeId", targetStoreId)
                 .addValue("type", type).addValue("delta", delta).addValue("reason", reason.trim())
                 .addValue("actorId", actorId).addValue("key", idempotencyKey)
                 .addValue("expectedQuantity", expectedQuantity)
                 .addValue("expectedStoreTotal", expectedStoreTotal),
                 (rs, row) -> (UUID) rs.getObject("id"));
         if (inserted.isEmpty()) {
-            return sameRequest(findByKey(idempotencyKey), batchId, type, delta, reason,
+            return sameRequest(findByKey(idempotencyKey), batchId, targetStoreId, type, delta, reason,
                     expectedQuantity, expectedStoreTotal);
         }
         audit.record(actorId, "STOCK_ADJUSTMENT_REQUEST", "STOCK_ADJUSTMENT", id, null);
@@ -230,9 +249,9 @@ public class StockAdjustmentService {
         return ids.isEmpty() ? null : findById(ids.getFirst());
     }
 
-    private Adjustment sameRequest(Adjustment existing, UUID batchId, String type, double delta,
+    private Adjustment sameRequest(Adjustment existing, UUID batchId, UUID storeId, String type, double delta,
                                    String reason, Double expectedQuantity, Double expectedStoreTotal) {
-        if (!existing.batchId().equals(batchId) || !existing.type().equals(type)
+        if (!existing.batchId().equals(batchId) || !existing.storeId().equals(storeId) || !existing.type().equals(type)
                 || existing.quantityDelta() != delta || !existing.reason().equals(reason.trim())
                 || !java.util.Objects.equals(existing.expectedQuantity(), expectedQuantity)
                 || !java.util.Objects.equals(existing.expectedStoreTotal(), expectedStoreTotal)) {
@@ -248,6 +267,13 @@ public class StockAdjustmentService {
                 """, new MapSqlParameterSource().addValue("itemId", itemId)
                 .addValue("storeId", storeId), Double.class);
         return total == null ? 0 : total;
+    }
+
+    private double quantityAtStore(UUID batchId,UUID storeId) {
+        List<Double> values=jdbc.query("SELECT quantity FROM stock_balance WHERE batch_id=:batch AND store_id=:store",
+                new MapSqlParameterSource().addValue("batch",batchId).addValue("store",storeId),
+                (rs,row) -> rs.getDouble("quantity"));
+        return values.isEmpty()?0:values.getFirst();
     }
 
     private void assertMayAddStock(UUID itemId) {

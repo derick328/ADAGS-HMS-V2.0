@@ -101,7 +101,7 @@ public class ResultEntryFormController {
                 .toList();
 
         return new ResultEntryFormResponse(
-                order.id(), specimen.id(), specimen.accessionNo(), specimen.quality(), specimen.qualityNote(),
+                order.id(), test.id(), specimen.id(), specimen.accessionNo(), specimen.quality(), specimen.qualityNote(),
                 identity == null ? null : identity.fullName(), identity == null ? null : identity.hospitalNumber(),
                 ageYears, sex.name(), test.code(), test.name(), order.clinicalIndication(),
                 order.specialInstructions(), order.urgency().name(),

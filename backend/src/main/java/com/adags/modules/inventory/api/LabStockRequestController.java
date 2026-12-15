@@ -10,8 +10,13 @@ import com.adags.modules.inventory.domain.Item;
 import com.adags.modules.inventory.domain.ItemRepository;
 import com.adags.modules.inventory.domain.LabStockRequest;
 import com.adags.modules.inventory.domain.LabStockRequestRepository;
+import com.adags.modules.inventory.domain.StoreRepository;
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuthorizationService;
+import com.adags.shared.authz.ScopeRef;
+import com.adags.shared.authz.ScopeType;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -42,6 +47,8 @@ public class LabStockRequestController {
     private final ItemRepository itemRepository;
     private final IdentityFacade identityFacade;
     private final AuthorizationService authorizationService;
+    private final NamedParameterJdbcTemplate jdbc;
+    private final StoreRepository stores;
 
     public LabStockRequestController(
             CreateLabStockRequestService createLabStockRequestService,
@@ -50,7 +57,9 @@ public class LabStockRequestController {
             LabStockRequestRepository labStockRequestRepository,
             ItemRepository itemRepository,
             IdentityFacade identityFacade,
-            AuthorizationService authorizationService
+            AuthorizationService authorizationService,
+            NamedParameterJdbcTemplate jdbc,
+            StoreRepository stores
     ) {
         this.createLabStockRequestService = createLabStockRequestService;
         this.releaseLabStockRequestService = releaseLabStockRequestService;
@@ -59,12 +68,18 @@ public class LabStockRequestController {
         this.itemRepository = itemRepository;
         this.identityFacade = identityFacade;
         this.authorizationService = authorizationService;
+        this.jdbc = jdbc;
+        this.stores = stores;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LabStockRequestResponse create(@Valid @RequestBody CreateLabStockRequestRequest request, @AuthenticationPrincipal Actor actor) {
         requirePermission(actor, "LAB_STOCK_REQUEST_CREATE");
+        var store=stores.findById(request.requestingStoreId()).orElseThrow(() -> new NoSuchElementException("Store not found"));
+        if (!store.active() || !store.type().equals("LAB") || !authorizationService.hasPermission(actor,
+                "LAB_STOCK_REQUEST_CREATE",ScopeRef.of(ScopeType.STORE,store.id())))
+            throw new AccessDeniedException("Laboratory store access denied");
         LabStockRequest created = createLabStockRequestService.create(new CreateLabStockRequestCommand(
                 request.itemId(), request.requestedQuantity(), request.requestingStoreId(), actor.userId(),
                 request.requestNotes()));
@@ -77,16 +92,69 @@ public class LabStockRequestController {
     public List<LabStockRequestResponse> mine(@AuthenticationPrincipal Actor actor) {
         requirePermission(actor, "LAB_STOCK_REQUEST_CREATE");
         return labStockRequestRepository.findByRequestedBy(actor.userId()).stream()
-                .map(LabStockRequestResponse::from)
+                .filter(r -> authorizationService.hasPermission(actor,"LAB_STOCK_REQUEST_CREATE",
+                        ScopeRef.of(ScopeType.STORE,r.requestingStoreId())))
+                .map(r -> LabStockRequestResponse.from(r).withReceived(receivedQuantity(r.id())))
                 .toList();
     }
 
     @GetMapping("/{id}")
     public LabStockRequestResponse get(@PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
-        requirePermission(actor, "STOCK_READ");
         LabStockRequest request = labStockRequestRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Lab stock request not found: " + id));
-        return LabStockRequestResponse.from(request);
+        if (!authorizationService.hasPermission(actor, "STOCK_READ",
+                ScopeRef.of(ScopeType.STORE, request.requestingStoreId())))
+            throw new AccessDeniedException("Missing scoped permission: STOCK_READ");
+        return LabStockRequestResponse.from(request).withReceived(receivedQuantity(request.id()));
+    }
+
+    public record ReceiptInput(String idempotencyKey, double quantity, String discrepancyNote) { }
+    public record ReceiptConfirmation(UUID id, UUID requestId, double quantity, double totalReceived,
+                                      String discrepancyNote) { }
+
+    /** Transfer movements have already credited LAB; this records physical acknowledgement only. */
+    @PostMapping("/{id}/receive")
+    @org.springframework.transaction.annotation.Transactional
+    public ReceiptConfirmation receive(@PathVariable UUID id, @RequestBody ReceiptInput input,
+                                       @AuthenticationPrincipal Actor actor) {
+        LabStockRequest request = labStockRequestRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Lab stock request not found"));
+        if (!authorizationService.hasPermission(actor, "LAB_STOCK_RECEIVE",
+                ScopeRef.of(ScopeType.STORE, request.requestingStoreId())))
+            throw new AccessDeniedException("Missing scoped permission: LAB_STOCK_RECEIVE");
+        if (input.idempotencyKey() == null || input.idempotencyKey().isBlank() ||
+                !Double.isFinite(input.quantity()) || input.quantity() < 0)
+            throw new IllegalArgumentException("Receipt key and nonnegative quantity are required");
+        var p = new MapSqlParameterSource().addValue("id",id).addValue("key",input.idempotencyKey());
+        List<ReceiptConfirmation> existing = jdbc.query("""
+                SELECT r.id,r.request_id,r.quantity,q.received_quantity,r.discrepancy_note FROM lab_stock_request_receipt r
+                JOIN lab_stock_request q ON q.id=r.request_id WHERE r.idempotency_key=:key
+                """,p,(rs,row) -> new ReceiptConfirmation((UUID)rs.getObject("id"),
+                (UUID)rs.getObject("request_id"),rs.getDouble("quantity"),rs.getDouble("received_quantity"),
+                rs.getString("discrepancy_note")));
+        if (!existing.isEmpty()) {
+            ReceiptConfirmation prior=existing.getFirst();
+            if (!prior.requestId().equals(id) || prior.quantity()!=input.quantity() ||
+                    !java.util.Objects.equals(prior.discrepancyNote(),input.discrepancyNote()))
+                throw new IllegalArgumentException("Receipt key was used for another request");
+            return prior;
+        }
+        var quantities=jdbc.query("""
+                SELECT released_quantity,received_quantity FROM lab_stock_request WHERE id=:id FOR UPDATE
+                """,p,(rs,row) -> new double[]{rs.getDouble(1),rs.getDouble(2)}).getFirst();
+        double unreceived=quantities[0]-quantities[1];
+        if (unreceived<=0 || input.quantity()>unreceived)
+            throw new IllegalArgumentException("Received quantity exceeds unacknowledged issued quantity");
+        if (input.quantity()<unreceived && (input.discrepancyNote()==null || input.discrepancyNote().isBlank()))
+            throw new IllegalArgumentException("A discrepancy note is required for a short receipt");
+        UUID receiptId=UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO lab_stock_request_receipt(id,request_id,idempotency_key,quantity,discrepancy_note,received_by)
+                VALUES (:receipt,:id,:key,:quantity,:note,:actor)
+                """,p.addValue("receipt",receiptId).addValue("quantity",input.quantity())
+                .addValue("note",input.discrepancyNote()).addValue("actor",actor.userId()));
+        jdbc.update("UPDATE lab_stock_request SET received_quantity=received_quantity+:quantity WHERE id=:id",p);
+        return new ReceiptConfirmation(receiptId,id,input.quantity(),quantities[1]+input.quantity(),input.discrepancyNote());
     }
 
     // 12-pharmacist.md §8: the pharmacist's review queue — every open
@@ -94,7 +162,10 @@ public class LabStockRequestController {
     @GetMapping("/pending")
     public List<LabStockRequestQueueRowResponse> pending(@AuthenticationPrincipal Actor actor) {
         requirePermission(actor, "LAB_STOCK_REQUEST_REVIEW");
-        return labStockRequestRepository.findOpen().stream().map(this::toQueueRow).toList();
+        return labStockRequestRepository.findOpen().stream()
+                .filter(r -> authorizationService.hasPermission(actor,"LAB_STOCK_REQUEST_REVIEW",
+                        ScopeRef.of(ScopeType.STORE,r.requestingStoreId())))
+                .map(this::toQueueRow).toList();
     }
 
     private LabStockRequestQueueRowResponse toQueueRow(LabStockRequest request) {
@@ -111,7 +182,7 @@ public class LabStockRequestController {
     public LabStockRequestResponse release(
             @PathVariable UUID id, @Valid @RequestBody ReleaseLabStockRequestRequest request, @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor, "LAB_STOCK_REQUEST_REVIEW");
+        requireReviewScope(actor,id);
         LabStockRequest released = releaseLabStockRequestService.release(
                 new ReleaseLabStockRequestCommand(id, request.batchId(), request.quantity(), actor.userId()));
         return LabStockRequestResponse.from(released);
@@ -121,7 +192,7 @@ public class LabStockRequestController {
     public LabStockRequestResponse reject(
             @PathVariable UUID id, @Valid @RequestBody RespondToLabStockRequestRequest request, @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor, "LAB_STOCK_REQUEST_REVIEW");
+        requireReviewScope(actor,id);
         return LabStockRequestResponse.from(
                 reviewLabStockRequestService.reject(id, request.responseNotes(), actor.userId()));
     }
@@ -130,7 +201,7 @@ public class LabStockRequestController {
     public LabStockRequestResponse close(
             @PathVariable UUID id, @Valid @RequestBody RespondToLabStockRequestRequest request, @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor, "LAB_STOCK_REQUEST_REVIEW");
+        requireReviewScope(actor,id);
         return LabStockRequestResponse.from(
                 reviewLabStockRequestService.close(id, request.responseNotes(), actor.userId()));
     }
@@ -139,5 +210,17 @@ public class LabStockRequestController {
         if (!authorizationService.hasPermission(actor, permissionCode)) {
             throw new AccessDeniedException("Missing permission: " + permissionCode);
         }
+    }
+
+    private double receivedQuantity(UUID requestId) {
+        return jdbc.queryForObject("SELECT received_quantity FROM lab_stock_request WHERE id=:id",
+                new MapSqlParameterSource("id",requestId),Double.class);
+    }
+
+    private void requireReviewScope(Actor actor,UUID id) {
+        var request=labStockRequestRepository.findById(id).orElseThrow(() -> new NoSuchElementException("Lab stock request not found"));
+        if (!authorizationService.hasPermission(actor,"LAB_STOCK_REQUEST_REVIEW",
+                ScopeRef.of(ScopeType.STORE,request.requestingStoreId())))
+            throw new AccessDeniedException("Laboratory stock review access denied");
     }
 }

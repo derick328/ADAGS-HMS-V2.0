@@ -36,4 +36,11 @@ class StockBatchTest {
         assertThat(batch.isExpiredAsOf(LocalDate.of(2026, 3, 1))).isTrue();
         assertThat(batch.isExpiredAsOf(LocalDate.of(2026, 3, 2))).isTrue();
     }
+
+    @Test
+    void nonExpiringLaboratoryBatchRemainsEligible() {
+        StockBatch batch = StockBatch.receive(UUID.randomUUID(), UUID.randomUUID(), "GLOVES-1",
+                null, new Money(0, "TZS"), UUID.randomUUID(), "DN-2", UUID.randomUUID(), null);
+        assertThat(batch.isExpiredAsOf(LocalDate.now().plusYears(20))).isFalse();
+    }
 }

@@ -41,7 +41,7 @@ public class JdbcStockViewRepository implements StockViewRepository {
                        s.id AS store_id, s.name AS store_name, sb.quantity,
                        CASE WHEN i.active AND i.regulatory_schedule <> 'CONTROLLED'
                          AND b.status = 'ACTIVE' AND
-                         b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date
+                         (b.expiry_date IS NULL OR b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date)
                          THEN sb.quantity ELSE 0 END AS available_quantity
                 FROM stock_balance sb
                 JOIN item i ON i.id = sb.item_id
@@ -54,7 +54,7 @@ public class JdbcStockViewRepository implements StockViewRepository {
         if (storeIds != null) sql = sql.replace("ORDER BY i.name", "AND sb.store_id IN (:storeIds) ORDER BY i.name");
         return jdbcTemplate.query(sql, new MapSqlParameterSource().addValue("storeIds", storeIds), (rs, rowNum) -> new CurrentStockRow(
                 (UUID) rs.getObject("item_id"), rs.getString("item_code"), rs.getString("item_name"),
-                (UUID) rs.getObject("batch_id"), rs.getString("batch_number"), rs.getDate("expiry_date").toLocalDate(),
+                (UUID) rs.getObject("batch_id"), rs.getString("batch_number"), rs.getDate("expiry_date") == null ? null : rs.getDate("expiry_date").toLocalDate(),
                 (UUID) rs.getObject("store_id"), rs.getString("store_name"), rs.getDouble("quantity"),
                 rs.getString("strength"), rs.getString("base_unit"), rs.getString("form"),
                 rs.getString("purchase_unit"), rs.getObject("package_factor") == null ? null : rs.getDouble("package_factor"), rs.getString("stock_status"),
@@ -75,7 +75,7 @@ public class JdbcStockViewRepository implements StockViewRepository {
                 LEFT JOIN stock_balance sb ON sb.item_id = i.id
                   AND EXISTS (SELECT 1 FROM stock_batch b WHERE b.id = sb.batch_id
                     AND b.status = 'ACTIVE'
-                    AND b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date)
+                    AND (b.expiry_date IS NULL OR b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date))
                 WHERE i.active AND i.regulatory_schedule <> 'CONTROLLED'
                 GROUP BY i.id, i.code, i.name, i.reorder_level
                 HAVING COALESCE(SUM(sb.quantity), 0) < i.reorder_level
@@ -135,7 +135,7 @@ public class JdbcStockViewRepository implements StockViewRepository {
                 JOIN stock_batch b ON b.id = sb.batch_id
                 JOIN store s ON s.id = sb.store_id
                 WHERE b.status = 'ACTIVE'
-                  AND b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date
+                  AND (b.expiry_date IS NULL OR b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date)
                 GROUP BY s.id, s.name
                 ORDER BY s.name
                 """;

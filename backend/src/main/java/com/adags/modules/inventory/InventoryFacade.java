@@ -20,6 +20,9 @@ import java.util.UUID;
 // import them either, same treatment BillingFacade documents for its own.
 public interface InventoryFacade {
 
+    /** Link confirmed laboratory consumption to a submitted result without deducting stock again. */
+    void linkLabConsumption(UUID labOrderId, UUID specimenId, UUID resultId);
+
     boolean itemExists(UUID itemId);
 
     /**

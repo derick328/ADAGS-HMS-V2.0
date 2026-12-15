@@ -1,0 +1,23 @@
+.lab-stock-tabs { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-4) 0 var(--space-6); }
+.lab-stock-tab { padding:var(--space-2) var(--space-3); border:1px solid var(--border); border-radius:var(--radius); color:var(--text-primary); text-decoration:none; background:var(--bg-surface); }
+.lab-stock-tab-active { border-color:var(--green-signal); font-weight:700; }
+.lab-stock-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:var(--space-3); margin-bottom:var(--space-5); }
+.lab-stock-card { background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:var(--space-4); display:flex; flex-direction:column; gap:var(--space-2); }
+.lab-stock-card span { color:var(--text-muted); font-size:var(--text-sm); }
+.lab-stock-card strong { font-size:1.7rem; }
+.lab-stock-filters { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-4) 0; }
+.lab-stock-filters .clinical-control { min-width:180px; flex:1; }
+.lab-stock-table-wrap { overflow-x:auto; background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-lg); }
+.lab-stock-table { width:100%; border-collapse:collapse; text-align:left; }
+.lab-stock-table th,.lab-stock-table td { padding:var(--space-3); border-bottom:1px solid var(--border); white-space:nowrap; }
+.lab-stock-table th { color:var(--text-muted); font-size:var(--text-sm); }
+.lab-stock-empty { padding:var(--space-4); color:var(--text-muted); }
+.lab-stock-pagination { display:flex; align-items:center; justify-content:flex-end; gap:var(--space-3); margin-top:var(--space-3); }
+.lab-stock-form { background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:var(--space-4); margin:var(--space-4) 0; }
+.lab-stock-form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:var(--space-3); margin-bottom:var(--space-3); }
+.lab-stock-form-grid label { display:flex; flex-direction:column; gap:var(--space-1); }
+.lab-stock-item-picker { position:relative; }
+.lab-stock-item-options { position:absolute; z-index:10; top:100%; left:0; right:0; max-height:15rem; overflow-y:auto; background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:0 4px 12px rgba(0,0,0,.12); }
+.lab-stock-item-options button { display:block; width:100%; padding:var(--space-2); border:0; background:transparent; color:var(--text-primary); text-align:left; cursor:pointer; }
+.lab-stock-item-options button:hover,.lab-stock-item-options button:focus { background:var(--bg-subtle); }
+.lab-stock-item-options p { margin:var(--space-2); }

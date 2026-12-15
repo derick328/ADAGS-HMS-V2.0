@@ -11,6 +11,7 @@ import java.util.UUID;
 // nothing about ranges or identity is typed twice.
 public record ResultEntryFormResponse(
         UUID labOrderId,
+        UUID labTestId,
         UUID specimenId,
         String accessionNo,
         SpecimenQuality specimenQuality,

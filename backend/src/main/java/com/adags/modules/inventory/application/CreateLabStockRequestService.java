@@ -31,6 +31,7 @@ public class CreateLabStockRequestService {
     public LabStockRequest create(CreateLabStockRequestCommand command) {
         Item item = itemRepository.findById(command.itemId())
                 .orElseThrow(() -> new NoSuchElementException("Item not found: " + command.itemId()));
+        com.adags.shared.kernel.DecimalQuantity.requireForUnit(command.requestedQuantity(),item.unit());
         storeRepository.findById(command.requestingStoreId())
                 .orElseThrow(() -> new NoSuchElementException("Store not found: " + command.requestingStoreId()));
 

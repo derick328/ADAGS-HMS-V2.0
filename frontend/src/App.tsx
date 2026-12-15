@@ -72,6 +72,10 @@ import { LabTechShell } from './workspaces/lab/LabTechShell';
 import { MyHistoryPage } from './workspaces/lab/MyHistoryPage';
 import { ResultEntryPage } from './workspaces/lab/ResultEntryPage';
 import { StockRequestsPage } from './workspaces/lab/StockRequestsPage';
+import { LabStockManagementPage, LabStockOverviewPage, LabConsumptionHistoryPage } from './workspaces/lab/LabStockManagementPage';
+import { LabReceivePage } from './workspaces/lab/LabReceivePage';
+import { LabStockAdjustmentsPage } from './workspaces/lab/LabStockAdjustmentsPage';
+import { LaboratoryInventoryPage } from './workspaces/admin/LaboratoryInventoryPage';
 import { TestQueuePage } from './workspaces/lab/TestQueuePage';
 import { ProfilePage as LabProfilePage } from './workspaces/triage/ProfilePage';
 import { DashboardPage as PharmacyDashboardPage } from './workspaces/pharmacy/DashboardPage';
@@ -132,6 +136,7 @@ export function App() {
         <Route path="pricing" element={<PricingPage />} />
         <Route path="packaging-approvals" element={<PackagingApprovalsPage />} />
         <Route path="stock-adjustments" element={<StockAdjustmentApprovalsPage />} />
+        <Route path="laboratory-inventory" element={<LaboratoryInventoryPage />} />
         <Route path="revenue" element={<RevenuePage />} />
         <Route path="payment-bypass-waivers" element={<PaymentBypassWaiverPage />} />
         <Route path="patients" element={<PatientsPage />} />
@@ -218,6 +223,15 @@ export function App() {
         <Route path="history" element={<MyHistoryPage />} />
         <Route path="catalogue" element={<LabCataloguePage />} />
         <Route path="stock-requests" element={<StockRequestsPage />} />
+        <Route path="stock" element={<LabStockManagementPage />}>
+          <Route index element={<LabStockOverviewPage />} />
+          <Route path="overview" element={<LabStockOverviewPage />} />
+          <Route path="items" element={<Navigate to="../receive" replace />} />
+          <Route path="receive" element={<LabReceivePage />} />
+          <Route path="requests" element={<StockRequestsPage />} />
+          <Route path="consumption" element={<LabConsumptionHistoryPage />} />
+          <Route path="adjustments" element={<LabStockAdjustmentsPage />} />
+        </Route>
         <Route path="profile" element={<LabProfilePage />} />
       </Route>
       <Route

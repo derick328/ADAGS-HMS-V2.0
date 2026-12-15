@@ -20,6 +20,7 @@ import { ResultDetail } from './MyHistoryPage';
 import { parseBc10Csv, type Bc10Preview } from './bc10Csv';
 import { approvedParameterInsertIndex } from './manualParameters';
 import type { SpecimenQuality } from '../../shared/api/specimens';
+import { ResultConsumptionSection } from './ResultConsumptionSection';
 
 // 15-lab-technician.md §5.2: flag is computed server-side, never typed —
 // the override control exists so a technician can contest an implausible
@@ -321,13 +322,14 @@ export function ResultEntryPage() {
           <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>Specimen corrections are saved with the result. A sample with a quality issue cannot be released.</p>
           <div className="result-entry-fields">
             <TextField label="Methodology" name="methodology" register={register} />
-            <TextField label="Reagents used" name="reagentsUsedNote" register={register} />
+            <TextField label="Reagents note (no stock deduction)" name="reagentsUsedNote" register={register} />
             <div><TextField label="Findings" name="findings" register={register} />
               {errors.findings && <div className="field-error">{errors.findings.message}</div>}</div>
             <TextField label="Interpretation" name="interpretation" register={register} />
             <TextField label="Reference range note" name="referenceRangeNote" register={register} />
             <TextField label="Conclusion" name="conclusion" register={register} />
           </div>
+          <ResultConsumptionSection labOrderId={labOrderId as string} specimenId={form.specimenId as string} labTestId={(form as typeof form & { labTestId: string }).labTestId} />
 
           {showParameters && <>
           <h2>Parameters</h2>

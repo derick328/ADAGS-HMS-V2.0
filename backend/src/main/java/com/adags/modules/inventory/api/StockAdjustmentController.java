@@ -50,7 +50,7 @@ public class StockAdjustmentController {
 
     public record Request(@NotNull UUID batchId, @NotBlank String type, double quantityDelta,
                           @NotBlank String reason, @NotBlank String idempotencyKey,
-                          Double expectedQuantity, Double expectedStoreTotal) {
+                          Double expectedQuantity, Double expectedStoreTotal, UUID storeId) {
     }
 
     public record Review(boolean approve, String reason) {
@@ -78,7 +78,7 @@ public class StockAdjustmentController {
                 (rs, row) -> new PhysicalBatch((UUID) rs.getObject("batch_id"),
                         rs.getString("item_name"), rs.getString("item_code"),
                         rs.getString("batch_number"), rs.getString("base_unit"),
-                        rs.getString("status"), rs.getDate("expiry_date").toLocalDate(),
+                        rs.getString("status"), rs.getDate("expiry_date") == null ? null : rs.getDate("expiry_date").toLocalDate(),
                         rs.getDouble("quantity"), (UUID) rs.getObject("store_id")));
     }
 
@@ -87,8 +87,9 @@ public class StockAdjustmentController {
     public Adjustment request(@Valid @RequestBody Request request, @AuthenticationPrincipal Actor actor) {
         var batch = batches.findById(request.batchId())
                 .orElseThrow(() -> new NoSuchElementException("Batch not found"));
-        require(actor, "STOCK_ADJUST_REQUEST", batch.storeId());
-        return service.request(batch.id(), request.type(), request.quantityDelta(),
+        UUID targetStoreId=request.storeId()==null?batch.storeId():request.storeId();
+        require(actor, "STOCK_ADJUST_REQUEST", targetStoreId);
+        return service.requestAtStore(batch.id(),targetStoreId,request.type(), request.quantityDelta(),
                 request.reason(), request.idempotencyKey(), actor.userId(),
                 request.expectedQuantity(), request.expectedStoreTotal());
     }
