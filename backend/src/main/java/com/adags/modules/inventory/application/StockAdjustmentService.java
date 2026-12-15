@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -45,12 +46,20 @@ public class StockAdjustmentService {
 
     public record Adjustment(UUID id, UUID batchId, UUID itemId, UUID storeId, String type,
                              double quantityDelta, String reason, String status, UUID requestedBy,
-                             Instant requestedAt, UUID reviewedBy, Instant reviewedAt, String reviewReason) {
+                             Instant requestedAt, UUID reviewedBy, Instant reviewedAt, String reviewReason,
+                             Double expectedQuantity, Double expectedStoreTotal) {
     }
 
     @Transactional
     public Adjustment request(UUID batchId, String type, double delta, String reason,
                               String idempotencyKey, UUID actorId) {
+        return request(batchId, type, delta, reason, idempotencyKey, actorId, null, null);
+    }
+
+    @Transactional
+    public Adjustment request(UUID batchId, String type, double delta, String reason,
+                              String idempotencyKey, UUID actorId, Double expectedQuantity,
+                              Double expectedStoreTotal) {
         com.adags.shared.kernel.DecimalQuantity.require(delta);
         if (reason == null || reason.isBlank() || idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new IllegalArgumentException("Reason and idempotency key are required");
@@ -63,28 +72,44 @@ public class StockAdjustmentService {
                 List.of("DAMAGED", "EXPIRED", "LOST").contains(type) && delta >= 0) {
             throw new IllegalArgumentException("Invalid quantity change for adjustment type");
         }
+        Adjustment prior = findByKeyIfPresent(idempotencyKey);
+        if (prior != null) return sameRequest(prior, batchId, type, delta, reason, expectedQuantity, expectedStoreTotal);
         var batch = batches.findById(batchId).orElseThrow(() -> new NoSuchElementException("Batch not found"));
+        if (expectedQuantity != null) {
+            com.adags.shared.kernel.DecimalQuantity.require(expectedQuantity);
+            if (!"PHYSICAL_COUNT".equals(type) || expectedQuantity < 0
+                    || Double.compare(balances.quantityOnHand(batchId), expectedQuantity) != 0) {
+                throw new IllegalArgumentException("Stock changed since the count was opened. Refresh and try again.");
+            }
+        }
+        if (expectedStoreTotal != null) {
+            com.adags.shared.kernel.DecimalQuantity.require(expectedStoreTotal);
+            if (expectedQuantity == null || expectedStoreTotal < 0
+                    || com.adags.shared.kernel.DecimalQuantity.add(expectedQuantity, delta) < 0
+                    || com.adags.shared.kernel.DecimalQuantity.add(expectedStoreTotal, delta) < 0
+                    || Double.compare(storeTotal(batch.itemId(), batch.storeId()), expectedStoreTotal) != 0) {
+                throw new IllegalArgumentException("Stock changed since the count was opened. Refresh and try again.");
+            }
+        }
         if (delta > 0) assertMayAddStock(batch.itemId());
         UUID id = UUID.randomUUID();
         List<UUID> inserted = jdbc.query("""
                 INSERT INTO stock_adjustment
                   (id, batch_id, item_id, store_id, adjustment_type, quantity_delta,
-                   reason, requested_by, idempotency_key)
+                   reason, requested_by, idempotency_key, expected_quantity, expected_store_total)
                 VALUES (:id, :batchId, :itemId, :storeId, :type, :delta,
-                        :reason, :actorId, :key)
+                        :reason, :actorId, :key, :expectedQuantity, :expectedStoreTotal)
                 ON CONFLICT (idempotency_key) DO NOTHING RETURNING id
                 """, new MapSqlParameterSource().addValue("id", id).addValue("batchId", batchId)
                 .addValue("itemId", batch.itemId()).addValue("storeId", batch.storeId())
                 .addValue("type", type).addValue("delta", delta).addValue("reason", reason.trim())
-                .addValue("actorId", actorId).addValue("key", idempotencyKey),
+                .addValue("actorId", actorId).addValue("key", idempotencyKey)
+                .addValue("expectedQuantity", expectedQuantity)
+                .addValue("expectedStoreTotal", expectedStoreTotal),
                 (rs, row) -> (UUID) rs.getObject("id"));
         if (inserted.isEmpty()) {
-            Adjustment existing = findByKey(idempotencyKey);
-            if (!existing.batchId().equals(batchId) || !existing.type().equals(type)
-                    || existing.quantityDelta() != delta || !existing.reason().equals(reason.trim())) {
-                throw new IllegalStateException("Idempotency key belongs to another adjustment");
-            }
-            return existing;
+            return sameRequest(findByKey(idempotencyKey), batchId, type, delta, reason,
+                    expectedQuantity, expectedStoreTotal);
         }
         audit.record(actorId, "STOCK_ADJUSTMENT_REQUEST", "STOCK_ADJUSTMENT", id, null);
         events.publish("StockAdjustmentRequested", java.util.Map.of("adjustmentId", id.toString()));
@@ -95,7 +120,7 @@ public class StockAdjustmentService {
     public Adjustment review(UUID id, boolean approve, String reviewReason, UUID actorId) {
         Adjustment adjustment = jdbc.query("""
                 SELECT id, batch_id, item_id, store_id, adjustment_type, quantity_delta,
-                       reason, status, requested_by, requested_at, reviewed_by, reviewed_at, review_reason
+                       reason, status, requested_by, requested_at, reviewed_by, reviewed_at, review_reason, expected_quantity, expected_store_total
                 FROM stock_adjustment WHERE id = :id FOR UPDATE
                 """, new MapSqlParameterSource("id", id), this::map).stream().findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Adjustment not found"));
@@ -109,6 +134,29 @@ public class StockAdjustmentService {
             throw new IllegalArgumentException("Rejection reason is required");
         }
         if (approve) {
+            if (adjustment.expectedQuantity() != null) {
+                record LockedBalance(UUID batchId, double quantity) {}
+                List<LockedBalance> locked = jdbc.query("""
+                        SELECT batch_id, quantity FROM stock_balance
+                        WHERE item_id = :itemId AND store_id = :storeId
+                        ORDER BY batch_id FOR UPDATE
+                        """, new MapSqlParameterSource().addValue("itemId", adjustment.itemId())
+                        .addValue("storeId", adjustment.storeId()),
+                        (rs, row) -> new LockedBalance((UUID) rs.getObject("batch_id"), rs.getDouble("quantity")));
+                Double batchQuantity = locked.stream().filter(row -> row.batchId().equals(adjustment.batchId()))
+                        .map(LockedBalance::quantity).findFirst().orElse(null);
+                if (batchQuantity == null || Double.compare(batchQuantity, adjustment.expectedQuantity()) != 0) {
+                    throw new IllegalArgumentException("Stock changed after this count was requested. Reject it and ask for a new count.");
+                }
+                if (adjustment.expectedStoreTotal() != null) {
+                    double lockedTotal = locked.stream().map(LockedBalance::quantity)
+                            .reduce(0d, com.adags.shared.kernel.DecimalQuantity::add);
+                    if (Double.compare(lockedTotal,
+                            adjustment.expectedStoreTotal()) != 0) {
+                        throw new IllegalArgumentException("Stock changed after this count was requested. Reject it and ask for a new count.");
+                    }
+                }
+            }
             if (adjustment.quantityDelta() > 0) assertMayAddStock(adjustment.itemId());
             if (adjustment.type().equals("QUARANTINE")) {
                 jdbc.update("UPDATE stock_batch SET status = 'QUARANTINED' WHERE id = :id",
@@ -122,9 +170,9 @@ public class StockAdjustmentService {
                 movements.insert(StockMovement.record(adjustment.itemId(), adjustment.batchId(),
                         adjustment.storeId(), adjustment.quantityDelta(), movementType,
                         "STOCK_ADJUSTMENT", id, actorId));
-                Integer remaining = jdbc.queryForObject("""
+                Double remaining = jdbc.queryForObject("""
                         SELECT COALESCE(SUM(quantity), 0) FROM stock_balance WHERE batch_id = :id
-                        """, new MapSqlParameterSource("id", adjustment.batchId()), Integer.class);
+                        """, new MapSqlParameterSource("id", adjustment.batchId()), Double.class);
                 if (adjustment.quantityDelta() < 0 && remaining != null && remaining == 0) {
                     jdbc.update("UPDATE stock_batch SET status = 'WRITTEN_OFF' WHERE id = :id",
                             new MapSqlParameterSource("id", adjustment.batchId()));
@@ -147,7 +195,7 @@ public class StockAdjustmentService {
     public Adjustment findById(UUID id) {
         return jdbc.query("""
                 SELECT id, batch_id, item_id, store_id, adjustment_type, quantity_delta,
-                       reason, status, requested_by, requested_at, reviewed_by, reviewed_at, review_reason
+                       reason, status, requested_by, requested_at, reviewed_by, reviewed_at, review_reason, expected_quantity, expected_store_total
                 FROM stock_adjustment WHERE id = :id
                 """, new MapSqlParameterSource("id", id), this::map).stream().findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Adjustment not found"));
@@ -156,15 +204,50 @@ public class StockAdjustmentService {
     public List<Adjustment> forStore(UUID storeId) {
         return jdbc.query("""
                 SELECT id, batch_id, item_id, store_id, adjustment_type, quantity_delta,
-                       reason, status, requested_by, requested_at, reviewed_by, reviewed_at, review_reason
+                       reason, status, requested_by, requested_at, reviewed_by, reviewed_at, review_reason, expected_quantity, expected_store_total
                 FROM stock_adjustment WHERE store_id = :storeId ORDER BY requested_at DESC LIMIT 100
                 """, new MapSqlParameterSource("storeId", storeId), this::map);
+    }
+
+    public List<Adjustment> pending(List<UUID> storeIds) {
+        return jdbc.query("""
+                SELECT id, batch_id, item_id, store_id, adjustment_type, quantity_delta,
+                       reason, status, requested_by, requested_at, reviewed_by, reviewed_at, review_reason, expected_quantity, expected_store_total
+                FROM stock_adjustment WHERE status = 'PENDING' AND store_id IN (:storeIds)
+                ORDER BY requested_at LIMIT 100
+                """, new MapSqlParameterSource("storeIds", storeIds), this::map);
     }
 
     private Adjustment findByKey(String key) {
         UUID id = jdbc.queryForObject("SELECT id FROM stock_adjustment WHERE idempotency_key = :key",
                 new MapSqlParameterSource("key", key), UUID.class);
         return findById(id);
+    }
+
+    private Adjustment findByKeyIfPresent(String key) {
+        List<UUID> ids = jdbc.query("SELECT id FROM stock_adjustment WHERE idempotency_key = :key",
+                new MapSqlParameterSource("key", key), (rs, row) -> (UUID) rs.getObject("id"));
+        return ids.isEmpty() ? null : findById(ids.getFirst());
+    }
+
+    private Adjustment sameRequest(Adjustment existing, UUID batchId, String type, double delta,
+                                   String reason, Double expectedQuantity, Double expectedStoreTotal) {
+        if (!existing.batchId().equals(batchId) || !existing.type().equals(type)
+                || existing.quantityDelta() != delta || !existing.reason().equals(reason.trim())
+                || !java.util.Objects.equals(existing.expectedQuantity(), expectedQuantity)
+                || !java.util.Objects.equals(existing.expectedStoreTotal(), expectedStoreTotal)) {
+            throw new IllegalStateException("Idempotency key belongs to another adjustment");
+        }
+        return existing;
+    }
+
+    private double storeTotal(UUID itemId, UUID storeId) {
+        Double total = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(quantity), 0) FROM stock_balance
+                WHERE item_id = :itemId AND store_id = :storeId
+                """, new MapSqlParameterSource().addValue("itemId", itemId)
+                .addValue("storeId", storeId), Double.class);
+        return total == null ? 0 : total;
     }
 
     private void assertMayAddStock(UUID itemId) {
@@ -180,6 +263,12 @@ public class StockAdjustmentService {
                 rs.getString("status"), (UUID) rs.getObject("requested_by"),
                 rs.getTimestamp("requested_at").toInstant(), (UUID) rs.getObject("reviewed_by"),
                 rs.getTimestamp("reviewed_at") == null ? null : rs.getTimestamp("reviewed_at").toInstant(),
-                rs.getString("review_reason"));
+                rs.getString("review_reason"), nullableQuantity(rs, "expected_quantity"),
+                nullableQuantity(rs, "expected_store_total"));
+    }
+
+    private static Double nullableQuantity(ResultSet rs, String column) throws SQLException {
+        BigDecimal value = rs.getBigDecimal(column);
+        return value == null ? null : value.doubleValue();
     }
 }

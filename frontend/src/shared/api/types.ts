@@ -2740,6 +2740,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-adjustments/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-adjustments/batches": {
         parameters: {
             query?: never;
@@ -3067,7 +3083,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending"];
+        get: operations["pending_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3291,7 +3307,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_1"];
+        get: operations["pending_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3403,7 +3419,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_2"];
+        get: operations["pending_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4195,7 +4211,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_3"];
+        get: operations["pending_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4227,7 +4243,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_4"];
+        get: operations["pending_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4275,7 +4291,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_5"];
+        get: operations["pending_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4307,7 +4323,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_6"];
+        get: operations["pending_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4339,7 +4355,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_7"];
+        get: operations["pending_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5482,6 +5498,10 @@ export interface components {
             quantityDelta?: number;
             reason: string;
             idempotencyKey: string;
+            /** Format: double */
+            expectedQuantity?: number;
+            /** Format: double */
+            expectedStoreTotal?: number;
         };
         Adjustment: {
             /** Format: uuid */
@@ -5506,6 +5526,10 @@ export interface components {
             /** Format: date-time */
             reviewedAt?: string;
             reviewReason?: string;
+            /** Format: double */
+            expectedQuantity?: number;
+            /** Format: double */
+            expectedStoreTotal?: number;
         };
         Review: {
             approve?: boolean;
@@ -13805,6 +13829,26 @@ export interface operations {
             };
         };
     };
+    pending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Adjustment"][];
+                };
+            };
+        };
+    };
     batches: {
         parameters: {
             query: {
@@ -14262,7 +14306,7 @@ export interface operations {
             };
         };
     };
-    pending: {
+    pending_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -14576,7 +14620,7 @@ export interface operations {
             };
         };
     };
-    pending_1: {
+    pending_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -14729,7 +14773,7 @@ export interface operations {
             };
         };
     };
-    pending_2: {
+    pending_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -15789,7 +15833,7 @@ export interface operations {
             };
         };
     };
-    pending_3: {
+    pending_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -15831,7 +15875,7 @@ export interface operations {
             };
         };
     };
-    pending_4: {
+    pending_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -15894,7 +15938,7 @@ export interface operations {
             };
         };
     };
-    pending_5: {
+    pending_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -15936,7 +15980,7 @@ export interface operations {
             };
         };
     };
-    pending_6: {
+    pending_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -15978,7 +16022,7 @@ export interface operations {
             };
         };
     };
-    pending_7: {
+    pending_8: {
         parameters: {
             query?: never;
             header?: never;

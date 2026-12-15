@@ -212,6 +212,8 @@ Without these two flows the patient stands at the counter while someone makes ph
 
 Current stock · low-stock alerts below `reorder_level` · batches expiring within 90 days · **stock valuation** (`SUM(quantity × unit_cost)` by store, needed by the accountant and otherwise uncomputable).
 
+From Current stock, a pharmacist may propose a corrected total for one medicine in one store, naming the batch that absorbs the difference and giving a reason. The visible balance does not change until a second person with stock approval permission approves it. Approval records a stock movement and rejects a count whose batch or store total changed while it was pending.
+
 ### 7.2 Restock form
 
 | Field | Required | Notes |

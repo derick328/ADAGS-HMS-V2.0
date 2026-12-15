@@ -49,7 +49,8 @@ public class StockAdjustmentController {
     }
 
     public record Request(@NotNull UUID batchId, @NotBlank String type, double quantityDelta,
-                          @NotBlank String reason, @NotBlank String idempotencyKey) {
+                          @NotBlank String reason, @NotBlank String idempotencyKey,
+                          Double expectedQuantity, Double expectedStoreTotal) {
     }
 
     public record Review(boolean approve, String reason) {
@@ -88,7 +89,8 @@ public class StockAdjustmentController {
                 .orElseThrow(() -> new NoSuchElementException("Batch not found"));
         require(actor, "STOCK_ADJUST_REQUEST", batch.storeId());
         return service.request(batch.id(), request.type(), request.quantityDelta(),
-                request.reason(), request.idempotencyKey(), actor.userId());
+                request.reason(), request.idempotencyKey(), actor.userId(),
+                request.expectedQuantity(), request.expectedStoreTotal());
     }
 
     @PostMapping("/{id}/review")
@@ -103,6 +105,18 @@ public class StockAdjustmentController {
     public List<Adjustment> list(@RequestParam UUID storeId, @AuthenticationPrincipal Actor actor) {
         require(actor, "STOCK_READ", storeId);
         return service.forStore(storeId);
+    }
+
+    @GetMapping("/pending")
+    public List<Adjustment> pending(@AuthenticationPrincipal Actor actor) {
+        if (!authorization.hasPermission(actor, "STOCK_WRITE_OFF_APPROVE")) {
+            throw new AccessDeniedException("STOCK_WRITE_OFF_APPROVE required");
+        }
+        List<UUID> authorizedStoreIds = stores.findAllActive().stream()
+                .filter(store -> authorization.hasPermission(actor, "STOCK_WRITE_OFF_APPROVE",
+                        ScopeRef.of(ScopeType.STORE, store.id())))
+                .map(store -> store.id()).toList();
+        return authorizedStoreIds.isEmpty() ? List.of() : service.pending(authorizedStoreIds);
     }
 
     private void require(Actor actor, String permission, UUID storeId) {

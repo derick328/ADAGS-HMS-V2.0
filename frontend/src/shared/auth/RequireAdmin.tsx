@@ -14,7 +14,8 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   }
 
   if (!me.scopes?.some((scope) => scope.roleCode === 'ADMIN') &&
-      !me.permissions?.includes('USER_MANAGE') && !me.permissions?.includes('PACKAGING_APPROVE')) {
+      !me.permissions?.includes('USER_MANAGE') && !me.permissions?.includes('PACKAGING_APPROVE') &&
+      !me.permissions?.includes('STOCK_WRITE_OFF_APPROVE')) {
     return <Navigate to="/" replace />;
   }
   return <>{children}</>;

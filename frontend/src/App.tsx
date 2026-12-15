@@ -23,6 +23,7 @@ import { TextareaStories } from './shared/components/Textarea/Textarea.stories';
 import { ToastStories } from './shared/components/Toast/Toast.stories';
 import { AdminDashboard } from './workspaces/admin/AdminDashboard';
 import { AdminShell } from './workspaces/admin/AdminShell';
+import { StockAdjustmentApprovalsPage } from './workspaces/admin/StockAdjustmentApprovalsPage';
 import { ComingSoon } from './workspaces/admin/ComingSoon';
 import { ExpenseAnalyticsPage } from './workspaces/admin/ExpenseAnalyticsPage';
 import { ExpensesCategoryPage } from './workspaces/admin/ExpensesCategoryPage';
@@ -130,6 +131,7 @@ export function App() {
         <Route index element={<AdminDashboard />} />
         <Route path="pricing" element={<PricingPage />} />
         <Route path="packaging-approvals" element={<PackagingApprovalsPage />} />
+        <Route path="stock-adjustments" element={<StockAdjustmentApprovalsPage />} />
         <Route path="revenue" element={<RevenuePage />} />
         <Route path="payment-bypass-waivers" element={<PaymentBypassWaiverPage />} />
         <Route path="patients" element={<PatientsPage />} />

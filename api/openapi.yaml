@@ -4488,6 +4488,20 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Alerts"
+  /api/stock-adjustments/pending:
+    get:
+      tags:
+      - stock-adjustment-controller
+      operationId: pending
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Adjustment"
   /api/stock-adjustments/batches:
     get:
       tags:
@@ -5025,7 +5039,7 @@ paths:
     get:
       tags:
       - pharmacy-item-proposal-controller
-      operationId: pending
+      operationId: pending_1
       responses:
         "200":
           description: OK
@@ -5357,7 +5371,7 @@ paths:
     get:
       tags:
       - medicine-packaging-controller
-      operationId: pending_1
+      operationId: pending_2
       responses:
         "200":
           description: OK
@@ -5504,7 +5518,7 @@ paths:
     get:
       tags:
       - lab-stock-request-controller
-      operationId: pending_2
+      operationId: pending_3
       responses:
         "200":
           description: OK
@@ -6423,7 +6437,7 @@ paths:
     get:
       tags:
       - invoice-write-off-controller
-      operationId: pending_3
+      operationId: pending_4
       responses:
         "200":
           description: OK
@@ -6456,7 +6470,7 @@ paths:
     get:
       tags:
       - refund-controller
-      operationId: pending_4
+      operationId: pending_5
       responses:
         "200":
           description: OK
@@ -6520,7 +6534,7 @@ paths:
     get:
       tags:
       - paid-line-refund-controller
-      operationId: pending_5
+      operationId: pending_6
       responses:
         "200":
           description: OK
@@ -6553,7 +6567,7 @@ paths:
     get:
       tags:
       - credit-note-controller
-      operationId: pending_6
+      operationId: pending_7
       responses:
         "200":
           description: OK
@@ -6586,7 +6600,7 @@ paths:
     get:
       tags:
       - invoice-cancellation-controller
-      operationId: pending_7
+      operationId: pending_8
       responses:
         "200":
           description: OK
@@ -8673,6 +8687,12 @@ components:
           type: string
         idempotencyKey:
           type: string
+        expectedQuantity:
+          type: number
+          format: double
+        expectedStoreTotal:
+          type: number
+          format: double
     Adjustment:
       type: object
       properties:
@@ -8711,6 +8731,12 @@ components:
           format: date-time
         reviewReason:
           type: string
+        expectedQuantity:
+          type: number
+          format: double
+        expectedStoreTotal:
+          type: number
+          format: double
     Review:
       type: object
       properties:

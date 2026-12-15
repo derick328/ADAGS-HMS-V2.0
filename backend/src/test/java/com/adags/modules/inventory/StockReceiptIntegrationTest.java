@@ -6,6 +6,7 @@ import com.adags.shared.authz.Actor;
 import com.adags.modules.inventory.application.StockReceiptService;
 import com.adags.modules.inventory.application.MedicinePackagingService;
 import com.adags.modules.inventory.application.StockAlertService;
+import com.adags.modules.inventory.application.StockAdjustmentService;
 import com.adags.modules.inventory.domain.MovementType;
 import com.adags.modules.inventory.domain.StockBalanceRepository;
 import com.adags.modules.inventory.domain.StockMovement;
@@ -39,6 +40,7 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
     @Autowired ItemRepository itemRepository;
     @Autowired NamedParameterJdbcTemplate jdbc;
     @Autowired StockAlertService stockAlerts;
+    @Autowired StockAdjustmentService adjustments;
     @Autowired StockBalanceRepository balances;
     @Autowired StockMovementRepository movements;
 
@@ -53,6 +55,29 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
                 WHERE facility_id IN (SELECT id FROM facility WHERE code LIKE 'STOCK-ALERT-TEST-%')
                 """, new MapSqlParameterSource());
         jdbc.update("DELETE FROM facility WHERE code LIKE 'STOCK-ALERT-TEST-%'", new MapSqlParameterSource());
+    }
+
+    @Test
+    void physicalCountRequestCanBeReadAndApprovedWithNumericBaselines() {
+        UUID requester = bootstrapAdminId();
+        UUID reviewer = secondUser();
+        UUID store = store();
+        UUID medicine = item("COUNT-BASELINE", "Count baseline tablets", "TABLET");
+        receipts.confirm(request(supplier(), store, "count-baseline", List.of(
+                line(medicine, "TABLET", 10, 10, 0, 100, "COUNT-1"))), requester);
+        UUID batch = stockViews.findCurrentStock(List.of(store)).stream()
+                .filter(row -> row.itemId().equals(medicine)).findFirst().orElseThrow().batchId();
+
+        var pending = adjustments.request(batch, "PHYSICAL_COUNT", -3, "Physical count",
+                UUID.randomUUID().toString(), requester, 10d, 10d);
+
+        assertThat(pending.status()).isEqualTo("PENDING");
+        assertThat(pending.expectedQuantity()).isEqualTo(10d);
+        assertThat(adjustments.findById(pending.id()).expectedStoreTotal()).isEqualTo(10d);
+        assertThat(balances.quantityOnHand(batch)).isEqualTo(10d);
+
+        assertThat(adjustments.review(pending.id(), true, null, reviewer).status()).isEqualTo("APPROVED");
+        assertThat(balances.quantityOnHand(batch)).isEqualTo(7d);
     }
 
     @Test
