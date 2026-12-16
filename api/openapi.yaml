@@ -228,6 +228,98 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/DraftResponse"
+  /api/lab-inventory/items/{itemId}/profile:
+    put:
+      tags:
+      - lab-inventory-controller
+      operationId: updateProfile
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemProfileUpdate"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ItemProfile"
+  /api/lab-inventory/items/{itemId}/associations:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: itemAssociations
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Association"
+    put:
+      tags:
+      - lab-inventory-controller
+      operationId: replaceAssociations
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/AssociationInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Association"
   /api/encounters/{encounterId}/triage-draft:
     get:
       tags:
@@ -2062,6 +2154,31 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/LabStockRequestResponse"
+  /api/lab-stock-requests/{id}/receive:
+    post:
+      tags:
+      - lab-stock-request-controller
+      operationId: receive
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReceiptConfirmation"
   /api/lab-stock-requests/{id}/close:
     post:
       tags:
@@ -2271,6 +2388,107 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/LabItemProposalResponse"
+  /api/lab-inventory/receipts:
+    post:
+      tags:
+      - lab-inventory-controller
+      operationId: receive_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Result"
+  /api/lab-inventory/items:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: items
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ItemProfile"
+    post:
+      tags:
+      - lab-inventory-controller
+      operationId: createItem
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ItemProfile"
+  /api/lab-inventory/consumption:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: history_1
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HistoryRow"
+    post:
+      tags:
+      - lab-inventory-controller
+      operationId: consume
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Result"
   /api/items:
     post:
       tags:
@@ -4047,7 +4265,7 @@ paths:
       - catalog-import-controller
       summary: Create a catalogue item with generated item and product codes
       description: Requires CATALOG_IMPORT.
-      operationId: createItem
+      operationId: createItem_1
       requestBody:
         content:
           application/json:
@@ -5784,6 +6002,202 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/LabOrderHistoryResponse"
+  /api/lab-inventory/stock:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: stock
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StockRow"
+  /api/lab-inventory/request-items:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: requestItems
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ""
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RequestItem"
+  /api/lab-inventory/consumption/attempt:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: attempt
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: specimenId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AttemptStatus"
+  /api/lab-inventory/associations:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: associations
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: testId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Association"
+  /api/lab-inventory/alerts:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: alerts
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Alerts"
+  /api/lab-inventory/admin/stores:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: adminStores
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LabStore"
+  /api/lab-inventory/admin/report:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: report
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Report"
+  /api/lab-inventory/admin/export:
+    get:
+      tags:
+      - lab-inventory-controller
+      operationId: export
+      parameters:
+      - name: storeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
   /api/items/{id}:
     get:
       tags:
@@ -7491,6 +7905,72 @@ components:
         updatedAt:
           type: string
           format: date-time
+    ItemProfileUpdate:
+      type: object
+      properties:
+        description:
+          type: string
+        receivingUnit:
+          type: string
+        baseUnitsPerPackage:
+          type: number
+          format: double
+        minimumStockLevel:
+          type: integer
+          format: int32
+        storageRequirements:
+          type: string
+    ItemProfile:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        baseUnit:
+          type: string
+        receivingUnit:
+          type: string
+        baseUnitsPerPackage:
+          type: number
+          format: double
+        minimumStockLevel:
+          type: integer
+          format: int32
+        storageRequirements:
+          type: string
+        active:
+          type: boolean
+    AssociationInput:
+      type: object
+      properties:
+        testId:
+          type: string
+          format: uuid
+        defaultQuantity:
+          type: number
+          format: double
+    Association:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        testId:
+          type: string
+          format: uuid
+        testName:
+          type: string
+        defaultQuantity:
+          type: number
+          format: double
     TriageAssessmentDraftRequest:
       type: object
       properties:
@@ -8593,17 +9073,17 @@ components:
           type: integer
           format: int32
         receivedQuantity:
-          type: integer
-          format: int32
+          type: number
+          format: double
         acceptedQuantity:
-          type: integer
-          format: int32
+          type: number
+          format: double
         rejectedQuantity:
-          type: integer
-          format: int32
+          type: number
+          format: double
         missingQuantity:
-          type: integer
-          format: int32
+          type: number
+          format: double
         acceptedBaseQuantity:
           type: number
           format: double
@@ -8622,8 +9102,8 @@ components:
           type: string
           format: date
         orderedQuantity:
-          type: integer
-          format: int32
+          type: number
+          format: double
         unitPurchaseCostMinor:
           type: integer
           format: int64
@@ -8779,6 +9259,9 @@ components:
         expectedStoreTotal:
           type: number
           format: double
+        storeId:
+          type: string
+          format: uuid
     Adjustment:
       type: object
       properties:
@@ -9846,6 +10329,9 @@ components:
           type: string
         requestNotes:
           type: string
+        receivedQuantity:
+          type: number
+          format: double
     ReleaseLabStockRequestRequest:
       required:
       - batchId
@@ -9863,6 +10349,33 @@ components:
       type: object
       properties:
         responseNotes:
+          type: string
+    ReceiptInput:
+      type: object
+      properties:
+        idempotencyKey:
+          type: string
+        quantity:
+          type: number
+          format: double
+        discrepancyNote:
+          type: string
+    ReceiptConfirmation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        quantity:
+          type: number
+          format: double
+        totalReceived:
+          type: number
+          format: double
+        discrepancyNote:
           type: string
     ParameterValueRequest:
       required:
@@ -10206,6 +10719,51 @@ components:
         unit:
           type: string
         method:
+          type: string
+    Command:
+      type: object
+      properties:
+        idempotencyKey:
+          type: string
+        storeId:
+          type: string
+          format: uuid
+        source:
+          type: string
+        sourceName:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        deliveryNoteNumber:
+          type: string
+        receivedDate:
+          type: string
+          format: date
+        notes:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Line"
+    Result:
+      type: object
+      properties:
+        receiptId:
+          type: string
+          format: uuid
+        receiptNumber:
+          type: string
+    ItemInput:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        baseUnit:
           type: string
     CreateItemRequest:
       required:
@@ -14060,6 +14618,9 @@ components:
         labOrderId:
           type: string
           format: uuid
+        labTestId:
+          type: string
+          format: uuid
         specimenId:
           type: string
           format: uuid
@@ -14207,6 +14768,263 @@ components:
           - ROUTINE
         status:
           type: string
+    StockRow:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        minimumLevel:
+          type: integer
+          format: int32
+        batchId:
+          type: string
+          format: uuid
+        batchNumber:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        batchStatus:
+          type: string
+        quantity:
+          type: number
+          format: double
+        receivedAt:
+          type: string
+          format: date-time
+    RequestItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+    HistoryRow:
+      type: object
+      properties:
+        occurredAt:
+          type: string
+          format: date-time
+        eventId:
+          type: string
+          format: uuid
+        category:
+          type: string
+        itemName:
+          type: string
+        itemCode:
+          type: string
+        batchNumber:
+          type: string
+        quantity:
+          type: number
+          format: double
+        unit:
+          type: string
+        testName:
+          type: string
+        labOrderId:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        note:
+          type: string
+        movementId:
+          type: string
+          format: uuid
+        remainingQuantity:
+          type: number
+          format: double
+    AttemptStatus:
+      type: object
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        category:
+          type: string
+    LabStore:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        facilityId:
+          type: string
+          format: uuid
+    AdjustmentRow:
+      type: object
+      properties:
+        requestedAt:
+          type: string
+        batchNumber:
+          type: string
+        itemName:
+          type: string
+        type:
+          type: string
+        quantityDelta:
+          type: number
+          format: double
+        reason:
+          type: string
+        status:
+          type: string
+    ConsumptionRow:
+      type: object
+      properties:
+        occurredAt:
+          type: string
+        itemName:
+          type: string
+        batchNumber:
+          type: string
+        quantity:
+          type: number
+          format: double
+        unit:
+          type: string
+        category:
+          type: string
+        testName:
+          type: string
+        technician:
+          type: string
+        orderReference:
+          type: string
+        reason:
+          type: string
+        estimatedCostMinor:
+          type: integer
+          format: int64
+    DiscrepancyRow:
+      type: object
+      properties:
+        receivedAt:
+          type: string
+        requestId:
+          type: string
+        releasedQuantity:
+          type: number
+          format: double
+        receivedQuantity:
+          type: number
+          format: double
+        note:
+          type: string
+    ReceiptRow:
+      type: object
+      properties:
+        receivedAt:
+          type: string
+        receiptNumber:
+          type: string
+        source:
+          type: string
+        itemName:
+          type: string
+        batchNumber:
+          type: string
+        quantity:
+          type: number
+          format: double
+        unit:
+          type: string
+        costMinor:
+          type: integer
+          format: int64
+    Report:
+      type: object
+      properties:
+        consumption:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsumptionRow"
+        receipts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceiptRow"
+        testCoverage:
+          type: array
+          items:
+            $ref: "#/components/schemas/TestCoverage"
+        discrepancies:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiscrepancyRow"
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestRow"
+        adjustmentRows:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdjustmentRow"
+        stockRequests:
+          type: integer
+          format: int64
+        adjustments:
+          type: integer
+          format: int64
+        totalReceiptCostMinor:
+          type: integer
+          format: int64
+        costsComplete:
+          type: boolean
+    RequestRow:
+      type: object
+      properties:
+        requestedAt:
+          type: string
+        requestId:
+          type: string
+        itemName:
+          type: string
+        requestedQuantity:
+          type: number
+          format: double
+        issuedQuantity:
+          type: number
+          format: double
+        receivedQuantity:
+          type: number
+          format: double
+        status:
+          type: string
+    TestCoverage:
+      type: object
+      properties:
+        testName:
+          type: string
+        recorded:
+          type: integer
+          format: int64
+        noneUsed:
+          type: integer
+          format: int64
+        unrecorded:
+          type: integer
+          format: int64
     ItemSearchResultResponse:
       type: object
       properties:

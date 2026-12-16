@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lab-inventory/items/{itemId}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/items/{itemId}/associations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["itemAssociations"];
+        put: operations["replaceAssociations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/encounters/{encounterId}/triage-draft": {
         parameters: {
             query?: never;
@@ -1184,6 +1216,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lab-stock-requests/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lab-stock-requests/{id}/close": {
         parameters: {
             query?: never;
@@ -1322,6 +1370,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["propose_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receive_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["items"];
+        put?: never;
+        post: operations["createItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/consumption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history_1"];
+        put?: never;
+        post: operations["consume"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2349,7 +2445,7 @@ export interface paths {
          * Create a catalogue item with generated item and product codes
          * @description Requires CATALOG_IMPORT.
          */
-        post: operations["createItem"];
+        post: operations["createItem_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3660,6 +3756,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lab-inventory/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/request-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["requestItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/consumption/attempt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["attempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/associations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["associations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/admin/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminStores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/admin/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lab-inventory/admin/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{id}": {
         parameters: {
             query?: never;
@@ -4923,6 +5147,46 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        ItemProfileUpdate: {
+            description?: string;
+            receivingUnit?: string;
+            /** Format: double */
+            baseUnitsPerPackage?: number;
+            /** Format: int32 */
+            minimumStockLevel?: number;
+            storageRequirements?: string;
+        };
+        ItemProfile: {
+            /** Format: uuid */
+            itemId?: string;
+            code?: string;
+            name?: string;
+            category?: string;
+            description?: string;
+            baseUnit?: string;
+            receivingUnit?: string;
+            /** Format: double */
+            baseUnitsPerPackage?: number;
+            /** Format: int32 */
+            minimumStockLevel?: number;
+            storageRequirements?: string;
+            active?: boolean;
+        };
+        AssociationInput: {
+            /** Format: uuid */
+            testId?: string;
+            /** Format: double */
+            defaultQuantity?: number;
+        };
+        Association: {
+            /** Format: uuid */
+            itemId?: string;
+            /** Format: uuid */
+            testId?: string;
+            testName?: string;
+            /** Format: double */
+            defaultQuantity?: number;
+        };
         TriageAssessmentDraftRequest: {
             /** @enum {string} */
             priority?: "IMMEDIATE" | "URGENT" | "LESS_URGENT" | "NON_URGENT";
@@ -5461,13 +5725,13 @@ export interface components {
             blistersPerPack?: number;
             /** Format: int32 */
             unitsPerBlister?: number;
-            /** Format: int32 */
+            /** Format: double */
             receivedQuantity?: number;
-            /** Format: int32 */
+            /** Format: double */
             acceptedQuantity?: number;
-            /** Format: int32 */
+            /** Format: double */
             rejectedQuantity?: number;
-            /** Format: int32 */
+            /** Format: double */
             missingQuantity?: number;
             /** Format: double */
             acceptedBaseQuantity?: number;
@@ -5480,7 +5744,7 @@ export interface components {
             batchNumber?: string;
             /** Format: date */
             expiryDate?: string;
-            /** Format: int32 */
+            /** Format: double */
             orderedQuantity?: number;
             /** Format: int64 */
             unitPurchaseCostMinor?: number;
@@ -5566,6 +5830,8 @@ export interface components {
             expectedQuantity?: number;
             /** Format: double */
             expectedStoreTotal?: number;
+            /** Format: uuid */
+            storeId?: string;
         };
         Adjustment: {
             /** Format: uuid */
@@ -6102,6 +6368,8 @@ export interface components {
             status?: "PENDING" | "PARTIALLY_RELEASED" | "RELEASED" | "REJECTED" | "CLOSED";
             responseNotes?: string;
             requestNotes?: string;
+            /** Format: double */
+            receivedQuantity?: number;
         };
         ReleaseLabStockRequestRequest: {
             /** Format: uuid */
@@ -6111,6 +6379,23 @@ export interface components {
         };
         RespondToLabStockRequestRequest: {
             responseNotes: string;
+        };
+        ReceiptInput: {
+            idempotencyKey?: string;
+            /** Format: double */
+            quantity?: number;
+            discrepancyNote?: string;
+        };
+        ReceiptConfirmation: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            requestId?: string;
+            /** Format: double */
+            quantity?: number;
+            /** Format: double */
+            totalReceived?: number;
+            discrepancyNote?: string;
         };
         ParameterValueRequest: {
             /** Format: uuid */
@@ -6274,6 +6559,31 @@ export interface components {
             name?: string;
             unit?: string;
             method?: string;
+        };
+        Command: {
+            idempotencyKey?: string;
+            /** Format: uuid */
+            storeId?: string;
+            source?: string;
+            sourceName?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            deliveryNoteNumber?: string;
+            /** Format: date */
+            receivedDate?: string;
+            notes?: string;
+            lines?: components["schemas"]["Line"][];
+        };
+        Result: {
+            /** Format: uuid */
+            receiptId?: string;
+            receiptNumber?: string;
+        };
+        ItemInput: {
+            code?: string;
+            name?: string;
+            category?: string;
+            baseUnit?: string;
         };
         CreateItemRequest: {
             code: string;
@@ -8312,6 +8622,8 @@ export interface components {
             /** Format: uuid */
             labOrderId?: string;
             /** Format: uuid */
+            labTestId?: string;
+            /** Format: uuid */
             specimenId?: string;
             accessionNo?: string;
             /** @enum {string} */
@@ -8383,6 +8695,151 @@ export interface components {
             /** @enum {string} */
             urgency?: "STAT" | "URGENT" | "ROUTINE";
             status?: string;
+        };
+        StockRow: {
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            category?: string;
+            unit?: string;
+            /** Format: int32 */
+            minimumLevel?: number;
+            /** Format: uuid */
+            batchId?: string;
+            batchNumber?: string;
+            /** Format: date */
+            expiryDate?: string;
+            batchStatus?: string;
+            /** Format: double */
+            quantity?: number;
+            /** Format: date-time */
+            receivedAt?: string;
+        };
+        RequestItem: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            unit?: string;
+        };
+        HistoryRow: {
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            eventId?: string;
+            category?: string;
+            itemName?: string;
+            itemCode?: string;
+            batchNumber?: string;
+            /** Format: double */
+            quantity?: number;
+            unit?: string;
+            testName?: string;
+            /** Format: uuid */
+            labOrderId?: string;
+            /** Format: uuid */
+            actorId?: string;
+            reason?: string;
+            note?: string;
+            /** Format: uuid */
+            movementId?: string;
+            /** Format: double */
+            remainingQuantity?: number;
+        };
+        AttemptStatus: {
+            /** Format: uuid */
+            eventId?: string;
+            category?: string;
+        };
+        LabStore: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: uuid */
+            facilityId?: string;
+        };
+        AdjustmentRow: {
+            requestedAt?: string;
+            batchNumber?: string;
+            itemName?: string;
+            type?: string;
+            /** Format: double */
+            quantityDelta?: number;
+            reason?: string;
+            status?: string;
+        };
+        ConsumptionRow: {
+            occurredAt?: string;
+            itemName?: string;
+            batchNumber?: string;
+            /** Format: double */
+            quantity?: number;
+            unit?: string;
+            category?: string;
+            testName?: string;
+            technician?: string;
+            orderReference?: string;
+            reason?: string;
+            /** Format: int64 */
+            estimatedCostMinor?: number;
+        };
+        DiscrepancyRow: {
+            receivedAt?: string;
+            requestId?: string;
+            /** Format: double */
+            releasedQuantity?: number;
+            /** Format: double */
+            receivedQuantity?: number;
+            note?: string;
+        };
+        ReceiptRow: {
+            receivedAt?: string;
+            receiptNumber?: string;
+            source?: string;
+            itemName?: string;
+            batchNumber?: string;
+            /** Format: double */
+            quantity?: number;
+            unit?: string;
+            /** Format: int64 */
+            costMinor?: number;
+        };
+        Report: {
+            consumption?: components["schemas"]["ConsumptionRow"][];
+            receipts?: components["schemas"]["ReceiptRow"][];
+            testCoverage?: components["schemas"]["TestCoverage"][];
+            discrepancies?: components["schemas"]["DiscrepancyRow"][];
+            requests?: components["schemas"]["RequestRow"][];
+            adjustmentRows?: components["schemas"]["AdjustmentRow"][];
+            /** Format: int64 */
+            stockRequests?: number;
+            /** Format: int64 */
+            adjustments?: number;
+            /** Format: int64 */
+            totalReceiptCostMinor?: number;
+            costsComplete?: boolean;
+        };
+        RequestRow: {
+            requestedAt?: string;
+            requestId?: string;
+            itemName?: string;
+            /** Format: double */
+            requestedQuantity?: number;
+            /** Format: double */
+            issuedQuantity?: number;
+            /** Format: double */
+            receivedQuantity?: number;
+            status?: string;
+        };
+        TestCoverage: {
+            testName?: string;
+            /** Format: int64 */
+            recorded?: number;
+            /** Format: int64 */
+            noneUsed?: number;
+            /** Format: int64 */
+            unrecorded?: number;
         };
         ItemSearchResultResponse: {
             /** Format: uuid */
@@ -9206,6 +9663,86 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DraftResponse"];
+                };
+            };
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query: {
+                storeId: string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ItemProfile"];
+                };
+            };
+        };
+    };
+    itemAssociations: {
+        parameters: {
+            query: {
+                storeId: string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Association"][];
+                };
+            };
+        };
+    };
+    replaceAssociations: {
+        parameters: {
+            query: {
+                storeId: string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssociationInput"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Association"][];
                 };
             };
         };
@@ -11343,6 +11880,32 @@ export interface operations {
             };
         };
     };
+    receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReceiptConfirmation"];
+                };
+            };
+        };
+    };
     close: {
         parameters: {
             query?: never;
@@ -11571,6 +12134,124 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LabItemProposalResponse"];
+                };
+            };
+        };
+    };
+    receive_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Result"];
+                };
+            };
+        };
+    };
+    items: {
+        parameters: {
+            query: {
+                storeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ItemProfile"][];
+                };
+            };
+        };
+    };
+    createItem: {
+        parameters: {
+            query: {
+                storeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ItemProfile"];
+                };
+            };
+        };
+    };
+    history_1: {
+        parameters: {
+            query: {
+                storeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HistoryRow"][];
+                };
+            };
+        };
+    };
+    consume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Result"];
                 };
             };
         };
@@ -13401,7 +14082,7 @@ export interface operations {
             };
         };
     };
-    createItem: {
+    createItem_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -15214,6 +15895,187 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LabOrderHistoryResponse"][];
+                };
+            };
+        };
+    };
+    stock: {
+        parameters: {
+            query: {
+                storeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockRow"][];
+                };
+            };
+        };
+    };
+    requestItems: {
+        parameters: {
+            query: {
+                storeId: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RequestItem"][];
+                };
+            };
+        };
+    };
+    attempt: {
+        parameters: {
+            query: {
+                storeId: string;
+                specimenId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttemptStatus"];
+                };
+            };
+        };
+    };
+    associations: {
+        parameters: {
+            query: {
+                storeId: string;
+                testId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Association"][];
+                };
+            };
+        };
+    };
+    alerts: {
+        parameters: {
+            query: {
+                storeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Alerts"];
+                };
+            };
+        };
+    };
+    adminStores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LabStore"][];
+                };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query: {
+                storeId: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Report"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query: {
+                storeId: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
         };
