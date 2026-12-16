@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within, waitFor } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import { PharmacyItemsPage } from './PharmacyItemsPage';
 import { searchItems } from '../../shared/api/items';
-import { fetchMedicinePackagingCatalogue, fetchPendingMedicinePackaging, proposeMedicinePackaging } from '../../shared/api/medicinePackaging';
+import { fetchMedicinePackagingCatalogue, proposeMedicinePackaging } from '../../shared/api/medicinePackaging';
 import { ApiError } from '../../shared/api/client';
 
 vi.mock('../../shared/auth/AuthProvider', () => ({ useAuth: () => ({ accessToken: 'test-token' }) }));
@@ -38,7 +38,7 @@ describe('pharmacy medicine packaging', () => {
       fireEvent.change(within(panel).getByLabelText('Package type'), { target: { value: packageType } });
       fireEvent.change(within(panel).getByLabelText('G per package'), { target: { value: '10' } });
       expect(within(panel).getByLabelText('Package name')).toHaveValue(`${packageType}_10`);
-      fireEvent.click(within(panel).getByRole('button', { name: 'Propose packaging' }));
+      fireEvent.click(within(panel).getByRole('button', { name: 'Save packaging' }));
       await waitFor(() => expect(proposeMedicinePackaging).toHaveBeenCalledWith('powder-1',
         expect.objectContaining({ unit: `${packageType}_10`, quantityInBaseUnits: 10 }), 'test-token'));
     },
@@ -57,29 +57,12 @@ describe('pharmacy medicine packaging', () => {
     expect(input).toHaveAttribute('step', 'any');
     fireEvent.change(within(panel).getByLabelText('Package name'), { target: { value: 'BOTTLE' } });
     fireEvent.change(input, { target: { value: amount } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Propose packaging' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save packaging' }));
     await waitFor(() => expect(proposeMedicinePackaging).toHaveBeenCalledWith('calamine',
       expect.objectContaining({ unit: 'BOTTLE', quantityInBaseUnits: Number(amount) }), 'test-token'));
   });
 
-  it('shows unapproved packaging awaiting Admin review', async () => {
-    vi.mocked(fetchPendingMedicinePackaging).mockResolvedValueOnce([{
-      packaging: { id: 'proposal-1', itemId: 'medicine-1', unit: 'PACK_50', factor: 50,
-        canSplit: true, version: 1, status: 'PROPOSED', blistersPerPack: 5, unitsPerBlister: 10 },
-      itemName: 'Amoxicillin', baseUnit: 'TABLET', reason: 'Packaging configuration',
-      proposedBy: 'pharmacist', proposedForm: null, proposedBaseUnit: null,
-    }]);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<QueryClientProvider client={client}><PharmacyItemsPage /></QueryClientProvider>);
-    fireEvent.click(screen.getByRole('tab', { name: 'Unapproved packaging' }));
-    const panel = screen.getByRole('tabpanel');
-    expect(await within(panel).findByText('Amoxicillin')).toBeInTheDocument();
-    expect(within(panel).getByText('PACK_50')).toBeInTheDocument();
-    expect(within(panel).getByText('Awaiting approval')).toBeInTheDocument();
-    expect(fetchPendingMedicinePackaging).toHaveBeenCalledWith('test-token');
-  });
-
-  it('submits dosage form and packaging together for one approval', async () => {
+  it('saves dosage form and packaging together without approval', async () => {
     vi.mocked(proposeMedicinePackaging).mockClear();
     vi.mocked(searchItems).mockResolvedValue([{ id: 'medicine-1', name: 'Amoxicillin', form: '—', unit: 'unit',
       regulatorySchedule: 'PRESCRIPTION_ONLY', selectable: false }]);
@@ -98,7 +81,7 @@ describe('pharmacy medicine packaging', () => {
     fireEvent.change(within(panel).getByLabelText('Blisters per pack'), { target: { value: '5' } });
     fireEvent.change(within(panel).getByLabelText('TABLET per blister'), { target: { value: '10' } });
     expect(within(panel).queryByLabelText('Reason and manufacturer specification')).not.toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Propose packaging' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save packaging' }));
     await waitFor(() => expect(proposeMedicinePackaging).toHaveBeenCalledWith('medicine-1',
       expect.objectContaining({ proposedForm: 'TABLET', proposedBaseUnit: 'TABLET',
         unit: 'PACK_50', quantityInBaseUnits: 50 }), 'test-token'));
@@ -150,7 +133,7 @@ describe('pharmacy medicine packaging', () => {
     await waitFor(() => expect(fetchMedicinePackagingCatalogue).toHaveBeenCalledWith('Amoxicillin', 'ALL', 50, 0, 'test-token'));
   });
 
-  it('prefills a configured package and proposes its replacement without changing the approved row', async () => {
+  it('prefills a configured package and saves its replacement', async () => {
     vi.mocked(fetchMedicinePackagingCatalogue).mockResolvedValue({ items: [{
       id: 'medicine-1', code: 'MED-1', name: 'Amoxicillin', form: 'tablet', strength: '500 mg',
       baseUnit: 'tablet', active: true, packages: [{ id: 'pack-1', itemId: 'medicine-1',
@@ -165,13 +148,13 @@ describe('pharmacy medicine packaging', () => {
     expect(within(panel).getByLabelText('Blisters per pack')).toHaveValue(5);
     expect(within(panel).getByLabelText('tablet per blister')).toHaveValue(10);
     fireEvent.change(within(panel).getByLabelText('Blisters per pack'), { target: { value: '6' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Submit edited packaging' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save edited packaging' }));
     await waitFor(() => expect(proposeMedicinePackaging).toHaveBeenCalledWith('medicine-1',
       expect.objectContaining({ unit: 'PACK_60', quantityInBaseUnits: 60,
         replacesPackagingId: 'pack-1', blistersPerPack: 6, unitsPerBlister: 10 }), 'test-token'));
-    expect(await screen.findByRole('status')).toHaveTextContent('Edited packaging submitted for Admin approval');
-    expect(screen.getByRole('tab', { name: 'Approved packaging' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('button', { name: 'Submit edited packaging' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('Packaging updated and ready to use.');
+    expect(screen.getByRole('tab', { name: 'Configured packaging' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('button', { name: 'Save edited packaging' })).not.toBeInTheDocument();
   });
 
   it('searches all medicines from the configured default', async () => {
@@ -215,7 +198,7 @@ describe('pharmacy medicine packaging', () => {
     expect(within(panel).getByLabelText('May dispense individual base units from this package')).not.toBeChecked();
     fireEvent.change(within(panel).getByLabelText('Package name'), { target: { value: 'BOTTLE_100' } });
     fireEvent.change(within(panel).getByLabelText('mL per package'), { target: { value: '100' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Propose packaging' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save packaging' }));
     await waitFor(() => expect(proposeMedicinePackaging).toHaveBeenCalledWith('medicine-syrup',
       expect.objectContaining({ unit: 'BOTTLE_100', quantityInBaseUnits: 100 }), 'test-token'));
   });
@@ -234,7 +217,7 @@ describe('pharmacy medicine packaging', () => {
     expect(within(panel).getByText(/Selected medicine:/)).toHaveTextContent('Amoxicillin');
     fireEvent.change(within(panel).getByLabelText('Blisters per pack'), { target: { value: String(blisters) } });
     fireEvent.change(within(panel).getByLabelText('tablet per blister'), { target: { value: String(units) } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Propose packaging' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save packaging' }));
     await waitFor(() => expect(proposeMedicinePackaging).toHaveBeenCalledWith('medicine-1',
       expect.objectContaining({ unit: `PACK_${blisters * units}`, quantityInBaseUnits: blisters * units,
         blistersPerPack: blisters, unitsPerBlister: units }), 'test-token'));
@@ -253,7 +236,7 @@ describe('pharmacy medicine packaging', () => {
     fireEvent.mouseDown(await within(panel).findByRole('option', { name: /Amoxicillin/ }));
     fireEvent.change(within(panel).getByLabelText('Blisters per pack'), { target: { value: '1' } });
     fireEvent.change(within(panel).getByLabelText('tablet per blister'), { target: { value: '1' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Propose packaging' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save packaging' }));
     expect(await within(panel).findByRole('alert')).toHaveTextContent('A proposal for PACK_1 is already awaiting approval');
   });
 });

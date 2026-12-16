@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { type LucideIcon, Activity, ChevronDown, ClipboardList, Clock3, CreditCard, Hospital, LayoutDashboard, LogOut, Menu, Package, Receipt, Settings, Tags, UserRound, UserRoundCog, Users, Wallet, X } from 'lucide-react';
+import { type LucideIcon, ChevronDown, ClipboardList, Clock3, CreditCard, Hospital, LayoutDashboard, LogOut, Menu, Package, Settings, Tags, UserRound, UserRoundCog, Users, X } from 'lucide-react';
 import { WorkspaceBrand } from '../../shared/components/WorkspaceBrand';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { useMe } from '../../shared/auth/useMe';
@@ -19,22 +19,11 @@ const NAV: NavGroup[] = [
     { to: '/admin/tat', label: 'Turnaround time', icon: Clock3, permission: 'TAT_ANALYTICS_READ' },
   ] },
   { title: 'Finance', items: [
-    { to: '/admin/revenue', label: 'Revenue & approvals', icon: Wallet, permission: 'INVOICE_CANCEL_APPROVE' },
-    { to: '/admin/pricing', label: 'Pricing & proposals', icon: Tags, permission: 'PHARMACY_ITEM_APPROVE' },
-    { to: '/admin/packaging-approvals', label: 'Packaging approvals', icon: Package, permission: 'PACKAGING_APPROVE' },
-    { to: '/admin/stock-adjustments', label: 'Stock approvals', icon: Package, permission: 'STOCK_WRITE_OFF_APPROVE' },
+    { to: '/admin/approvals-and-proposals', label: 'Approvals and proposals', icon: ClipboardList },
+    { to: '/admin/pricing', label: 'Catalogue and pricing', icon: Tags, permission: 'CATALOG_IMPORT' },
+    { to: '/admin/revenue', label: 'Revenue analytics', icon: CreditCard, permission: 'FINANCIAL_REPORT_READ' },
     { to: '/admin/laboratory-inventory', label: 'Laboratory Inventory', icon: Package, permission: 'LAB_INVENTORY_REPORT' },
     { to: '/admin/payment-bypass-waivers', label: 'Payment bypass waivers', icon: CreditCard, permission: 'PAYMENT_BYPASS_WAIVE' },
-    { to: '/admin/expense-analytics', label: 'Expense analytics', icon: Activity, permission: 'FINANCIAL_REPORT_READ' },
-  ], collapsible: true },
-  { title: 'Expense management', items: [
-    { to: '/admin/expenses/medication-pharmacy', label: 'Medication & pharmacy', icon: Package, permission: 'EXPENSE_CREATE' },
-    { to: '/admin/expenses/medications', label: 'Medications', icon: Receipt, permission: 'EXPENSE_CREATE' },
-    { to: '/admin/expenses/salaries', label: 'Salaries', icon: Receipt, permission: 'EXPENSE_CREATE' },
-    { to: '/admin/expenses/utilities', label: 'Utilities', icon: Receipt, permission: 'EXPENSE_CREATE' },
-    { to: '/admin/expenses/maintenance', label: 'Maintenance', icon: Receipt, permission: 'EXPENSE_CREATE' },
-    { to: '/admin/expenses/equipment', label: 'Equipment', icon: Receipt, permission: 'EXPENSE_CREATE' },
-    { to: '/admin/expenses/other', label: 'Other expenses', icon: Receipt, permission: 'EXPENSE_CREATE' },
   ], collapsible: true },
   { title: 'Hospital management', items: [
     { to: '/admin/users', label: 'Users & staff', icon: UserRoundCog, permission: 'USER_MANAGE' },

@@ -46,8 +46,8 @@ describe('workspace routing', () => {
   it('does not send an account without a role to the admin shell', () => {
     expect(landingRouteFor([], [])).toBe('/access-pending');
     expect(landingRouteFor(['ADMIN'], ['USER_MANAGE'])).toBe('/admin');
-    expect(landingRouteFor(['ACCOUNTANT'], ['PACKAGING_APPROVE'])).toBe('/admin/packaging-approvals');
-    expect(landingRouteFor(['ACCOUNTANT'], ['PACKAGING_APPROVE', 'PAYMENT_CREATE'])).toBe('/admin/packaging-approvals');
+    expect(landingRouteFor(['ACCOUNTANT'], ['PACKAGING_APPROVE'])).toBe('/admin/approvals-and-proposals');
+    expect(landingRouteFor(['ACCOUNTANT'], ['PACKAGING_APPROVE', 'PAYMENT_CREATE'])).toBe('/admin/approvals-and-proposals');
   });
 
   it('allows an authorized packaging reviewer into the admin shell', () => {

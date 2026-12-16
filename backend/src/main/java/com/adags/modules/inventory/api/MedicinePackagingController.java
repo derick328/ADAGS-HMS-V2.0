@@ -76,7 +76,7 @@ public class MedicinePackagingController {
         if (!authorization.hasPermission(actor, "PACKAGING_PROPOSE")) {
             throw new AccessDeniedException("PACKAGING_PROPOSE required");
         }
-        return service.propose(itemId, request.unit(), request.quantityInBaseUnits(), request.canSplit(),
+        return service.configure(itemId, request.unit(), request.quantityInBaseUnits(), request.canSplit(),
                 request.reason(), actor.userId(), request.blistersPerPack(), request.unitsPerBlister(),
                 request.replacesPackagingId(), request.proposedForm(), request.proposedBaseUnit());
     }

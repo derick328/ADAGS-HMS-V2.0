@@ -45,10 +45,9 @@ import {
 import { TrendAreaChart } from '../../shared/components/charts/TrendAreaChart';
 import { formatMoney } from '../../shared/format/money';
 
-// 18-admin.md §6 + §10. Two jobs on one screen, in this order: read the
-// period's money, then decide the cancellations waiting on an admin. The
-// analytics are deliberately deeper than /admin's overview rather than a
-// second copy of it — longer top-N lists, procedure revenue, a billed/
+// 18-admin.md §6 + §10. Revenue reports and approval queues share their
+// data hooks, but render on separate admin routes. The analytics are
+// deliberately deeper than /admin's overview — longer top-N lists, procedure revenue, a billed/
 // collected split per category with percentages, and a period the admin
 // chooses.
 //
@@ -63,7 +62,7 @@ import { formatMoney } from '../../shared/format/money';
 // adding it to one.
 const TOP_N = 10;
 
-export function RevenuePage() {
+export function RevenuePage({ approvalsOnly = false }: { approvalsOnly?: boolean }) {
   const { accessToken } = useAuth();
   const queryClient = useQueryClient();
   const canApprove = usePermission('INVOICE_CANCEL_APPROVE');
@@ -82,7 +81,7 @@ export function RevenuePage() {
   });
 
   const range = useMemo(() => resolveRange(preset, custom), [preset, custom]);
-  const reportsEnabled = accessToken != null && canReadReports && !!facilityId;
+  const reportsEnabled = !approvalsOnly && accessToken != null && canReadReports && !!facilityId;
   const rangeKey = [range.from, range.to, facilityId] as const;
 
   const summary = useQuery({
@@ -117,12 +116,12 @@ export function RevenuePage() {
   const requests = useQuery({
     queryKey: ['cancellation-requests', 'pending'],
     queryFn: () => fetchPendingCancellationRequests(accessToken as string),
-    enabled: accessToken != null,
+    enabled: approvalsOnly && accessToken != null && canApprove,
   });
   const refundRequests = useQuery({
     queryKey: ['paid-line-refund-requests', 'pending'],
     queryFn: () => fetchPendingPaidLineRefunds(accessToken as string),
-    enabled: accessToken != null && canReviewRefund,
+    enabled: approvalsOnly && accessToken != null && canReviewRefund,
   });
   const refundReview = useMutation({
     mutationFn: (approve: boolean) => reviewPaidLineRefund(refundReviewId as string, approve, refundReviewNote, accessToken as string),
@@ -169,16 +168,16 @@ export function RevenuePage() {
 
   return (
     <div className="analytics-page">
-      <PageHeader
+      {!approvalsOnly && <PageHeader
         title="Revenue analytics"
-        description="Billed versus collected for the period you choose, by service, procedure, medicine and test — then the cancellations waiting on you."
-      />
+        description="Billed versus collected for the period you choose, by service, procedure, medicine and test — across the hospital."
+      />}
 
-      {canReadReports && (
+      {!approvalsOnly && canReadReports && (
         <RangeFilter preset={preset} custom={custom} onPresetChange={setPreset} onCustomChange={setCustom} />
       )}
 
-      {!canReadReports ? null : !facilityId ? (
+      {approvalsOnly ? null : !canReadReports ? null : !facilityId ? (
         <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>
           Grant yourself a facility-scoped role to see revenue and receivables.
         </p>
@@ -452,7 +451,7 @@ export function RevenuePage() {
         </>
       )}
 
-      {canReviewRefund && <section>
+      {approvalsOnly && canReviewRefund && <section>
         <QueueShell headingLevel={2} title="Paid item refund requests" isLoading={refundRequests.isLoading}
           emptyMessage="No pending paid item refunds"
           rows={(refundRequests.data ?? []).map((request) => ({
@@ -478,8 +477,8 @@ export function RevenuePage() {
         </div>}
       </section>}
 
-      {/* Row 6 — cancellations, unchanged behaviour */}
-      <section>
+      {/* Invoice cancellation decisions */}
+      {approvalsOnly && canApprove && <section>
         <QueueShell
           headingLevel={2}
           title="Invoice cancellations"
@@ -501,7 +500,7 @@ export function RevenuePage() {
             isSubmitting={review.isPending}
           />
         )}
-      </section>
+      </section>}
     </div>
   );
 }

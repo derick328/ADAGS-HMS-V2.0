@@ -16,11 +16,10 @@ import {
   Receipt,
   Tags,
   Users,
-  Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { fetchPendingCancellationRequests } from '../../shared/api/billing';
-import { fetchExpensesByStatus, fetchReceivablesOverview } from '../../shared/api/finance';
+import { fetchReceivablesOverview } from '../../shared/api/finance';
 import {
   fetchRevenueByCategory,
   fetchRevenueTrend,
@@ -55,7 +54,6 @@ export function AdminDashboard() {
   const facilityId = useAdminFacilityId();
 
   const canApproveCancellations = usePermission('INVOICE_CANCEL_APPROVE');
-  const canApproveExpenses = usePermission('EXPENSE_APPROVE');
   const canReadReports = usePermission('FINANCIAL_REPORT_READ');
 
   // The overview is always month-to-date; /admin/revenue is where a period
@@ -68,12 +66,6 @@ export function AdminDashboard() {
     queryKey: ['cancellation-requests', 'pending'],
     queryFn: () => fetchPendingCancellationRequests(accessToken as string),
     enabled: accessToken != null && canApproveCancellations,
-  });
-
-  const expenses = useQuery({
-    queryKey: ['expenses', 'PENDING_APPROVAL'],
-    queryFn: () => fetchExpensesByStatus('PENDING_APPROVAL', accessToken as string),
-    enabled: accessToken != null && canApproveExpenses,
   });
 
   const byCategory = useQuery({
@@ -106,9 +98,8 @@ export function AdminDashboard() {
     enabled: reportsEnabled,
   });
 
-  const attentionVisible = canApproveCancellations || canApproveExpenses;
+  const attentionVisible = canApproveCancellations;
   const pendingCancellationCount = cancellations.data?.length ?? 0;
-  const pendingExpenseCount = expenses.data?.length ?? 0;
 
   return (
     <div className="analytics-page">
@@ -119,13 +110,12 @@ export function AdminDashboard() {
         <span className="dashboard-period">{formatMonthLabel(range.from)}</span>
       </PageHeader>
 
-      {(cancellations.isError || expenses.isError) && (
+      {cancellations.isError && (
         <QueryState
           title="Some pending work could not be loaded"
           description="Available figures remain visible below. Retry to refresh the missing information."
           onRetry={() => {
             if (cancellations.isError) void cancellations.refetch();
-            if (expenses.isError) void expenses.refetch();
           }}
         />
       )}
@@ -139,9 +129,9 @@ export function AdminDashboard() {
       {/* Row 1 — quick access */}
       <div className="dashboard-actions" aria-label="Administrative actions">
         <DashboardAction to="/admin/users" permission="USER_MANAGE" title="Staff & access" description="Accounts and role assignments" icon={Users} />
-        <DashboardAction to="/admin/pricing" permission="PHARMACY_ITEM_APPROVE" title="Catalogue & pricing" description="Items and price proposals" icon={Tags} />
+        <DashboardAction to="/admin/approvals-and-proposals" permission="PHARMACY_ITEM_APPROVE" title="Approvals and proposals" description="Review pending work" icon={Tags} />
         <DashboardAction to="/admin/theatres" permission="THEATRE_MANAGE" title="Operating theatres" description="Theatre availability" icon={Building2} />
-        <DashboardAction to="/admin/revenue" permission="INVOICE_CANCEL_APPROVE" title="Revenue & invoices" description="Analytics, cancellations and refunds" icon={Receipt} />
+        <DashboardAction to="/admin/revenue" permission="FINANCIAL_REPORT_READ" title="Revenue analytics" description="Hospital revenue reports" icon={Receipt} />
         <DashboardAction to="/admin/tat" permission="TAT_ANALYTICS_READ" title="Turnaround Time" description="Waiting and service monitoring" icon={Clock3} />
       </div>
 
@@ -160,17 +150,7 @@ export function AdminDashboard() {
                 basis={pendingCancellationCount > 0 ? 'Awaiting your review' : 'Nothing pending'}
                 icon={ClipboardList}
                 tone={pendingCancellationCount > 0 ? 'warning' : 'neutral'}
-                to="/admin/revenue"
-              />
-            )}
-            {canApproveExpenses && (
-              <KpiCard
-                label="Expenses awaiting approval"
-                value={expenses.isPending ? '…' : pendingExpenseCount}
-                basis={pendingExpenseCount > 0 ? 'Across all categories' : 'Nothing pending'}
-                icon={Wallet}
-                tone={pendingExpenseCount > 0 ? 'warning' : 'neutral'}
-                to="/admin/expense-analytics"
+                to="/admin/approvals-and-proposals"
               />
             )}
           </div>

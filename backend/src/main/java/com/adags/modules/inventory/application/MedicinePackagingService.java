@@ -276,12 +276,22 @@ public class MedicinePackagingService {
         return new Packaging(id, itemId, normalized, factor, canSplit, next, "PROPOSED", blistersPerPack, unitsPerBlister);
     }
 
+    /** A pharmacist's packaging configuration becomes available as soon as it is saved. */
     @Transactional
-    public Packaging approve(UUID id, UUID actorId) {
-        return approve(id, actorId, false);
+    public Packaging configure(UUID itemId, String unit, double factor, boolean canSplit,
+                               String reason, UUID actorId, Integer blistersPerPack, Integer unitsPerBlister,
+                               UUID replacesPackagingId, String proposedForm, String proposedBaseUnit) {
+        Packaging configuration = propose(itemId, unit, factor, canSplit, reason, actorId,
+                blistersPerPack, unitsPerBlister, replacesPackagingId, proposedForm, proposedBaseUnit);
+        return approve(configuration.id(), actorId, false, true);
     }
 
-    private Packaging approve(UUID id, UUID actorId, boolean linkedDecision) {
+    @Transactional
+    public Packaging approve(UUID id, UUID actorId) {
+        return approve(id, actorId, false, false);
+    }
+
+    private Packaging approve(UUID id, UUID actorId, boolean linkedDecision, boolean directConfiguration) {
         if (!linkedDecision && hasParent(id)) {
             throw new IllegalArgumentException("Review the parent packaging proposal instead");
         }
@@ -296,7 +306,7 @@ public class MedicinePackagingService {
         }
         UUID proposer = jdbc.queryForObject("SELECT proposed_by FROM medicine_packaging WHERE id = :id",
                 new MapSqlParameterSource("id", id), UUID.class);
-        if (actorId.equals(proposer)) {
+        if (!directConfiguration && actorId.equals(proposer)) {
             throw new IllegalArgumentException("A second person must approve packaging");
         }
         UUID replacesId = jdbc.queryForObject("SELECT replaces_packaging_id FROM medicine_packaging WHERE id = :id",
@@ -325,14 +335,17 @@ public class MedicinePackagingService {
                 """, new MapSqlParameterSource().addValue("itemId", proposal.itemId())
                 .addValue("unit", proposal.unit()).addValue("replacesId", replacesId));
         jdbc.update("""
-                UPDATE medicine_packaging SET status = 'APPROVED', approved_by = :actorId, approved_at = now()
+                UPDATE medicine_packaging SET status = 'APPROVED', approved_by = :actorId,
+                    approved_at = now(), configured_directly = :directConfiguration
                 WHERE id = :id
-                """, new MapSqlParameterSource().addValue("actorId", actorId).addValue("id", id));
-        audit.record(actorId, "PACKAGING_APPROVE", "MEDICINE_PACKAGING", id, null);
+                """, new MapSqlParameterSource().addValue("actorId", actorId).addValue("id", id)
+                .addValue("directConfiguration", directConfiguration));
+        audit.record(actorId, directConfiguration ? "PACKAGING_CONFIGURE" : "PACKAGING_APPROVE",
+                "MEDICINE_PACKAGING", id, null);
         events.publish("MedicinePackagingApproved", java.util.Map.of("packagingId", id.toString()));
         for (UUID childId : jdbc.query("SELECT id FROM medicine_packaging WHERE parent_proposal_id = :id AND status = 'PROPOSED'",
                 new MapSqlParameterSource("id", id), (rs, row) -> (UUID) rs.getObject("id"))) {
-            approve(childId, actorId, true);
+            approve(childId, actorId, true, directConfiguration);
         }
         return new Packaging(id, proposal.itemId(), proposal.unit(), proposal.factor(), proposal.canSplit(),
                 proposal.version(), "APPROVED", proposal.blistersPerPack(), proposal.unitsPerBlister());

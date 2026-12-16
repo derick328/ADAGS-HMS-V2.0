@@ -176,6 +176,27 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void pharmacistPackagingConfigurationIsAvailableImmediately() {
+        UUID pharmacist = bootstrapAdminId();
+        UUID item = item("DIRECT-PACK", "Direct packaging medicine", "TABLET");
+
+        var configured = packaging.configure(item, "PACK_50", 50, true,
+                "Five blisters of ten", pharmacist, 5, 10, null, null, null);
+
+        assertThat(configured.status()).isEqualTo("APPROVED");
+        assertThat(packaging.approvedForItem(item)).extracting(MedicinePackagingService.Packaging::unit)
+                .contains("PACK_50", "BLISTER_10");
+        assertThat(packaging.pendingReview()).extracting(row -> row.packaging().itemId())
+                .doesNotContain(item);
+
+        var updated = packaging.configure(item, "PACK_60", 60, true,
+                "Six blisters of ten", pharmacist, 6, 10, configured.id(), null, null);
+        assertThat(updated.status()).isEqualTo("APPROVED");
+        assertThat(packaging.approvedForItem(item)).extracting(MedicinePackagingService.Packaging::unit)
+                .contains("PACK_60").doesNotContain("PACK_50");
+    }
+
+    @Test
     void packagingProposalWithoutTypedReasonKeepsGeneratedAuditDetails() {
         UUID actor = bootstrapAdminId();
         UUID medicine = item("AUTO-DETAILS", "Package details medicine", "TABLET");

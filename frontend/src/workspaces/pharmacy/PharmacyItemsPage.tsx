@@ -15,12 +15,12 @@ import { proposeNewItem, proposePriceChange } from '../../shared/api/pharmacyIte
 import { baseUnitForForm, dosageForm, dosageFormLabel, dosageForms, isAutomaticForm, isLiquidOralForm } from '../doctor/prescriptionQuantity';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { usePermission } from '../../shared/auth/usePermission';
-import { fetchMedicinePackaging, fetchMedicinePackagingCatalogue, fetchPendingMedicinePackaging, proposeMedicinePackaging,
+import { fetchMedicinePackaging, fetchMedicinePackagingCatalogue, proposeMedicinePackaging,
   type PackagingConfigurationFilter, type MedicinePackaging, type MedicinePackagingCatalogueItem } from '../../shared/api/medicinePackaging';
 import { ApiError } from '../../shared/api/client';
 import './StockInPage.css';
 
-type Tab = 'overview' | 'unapproved' | 'newItem' | 'priceChange' | 'packaging';
+type Tab = 'overview' | 'newItem' | 'priceChange' | 'packaging';
 type PackagingEdit = { item: MedicinePackagingCatalogueItem; pack: MedicinePackaging };
 type PackageType = 'BLISTER_PACK' | 'BOTTLE' | 'VIAL' | 'AMPOULE' | 'TUBE' | 'SACHET' | 'OTHER';
 const namedPackageTypes = ['BOTTLE', 'VIAL', 'AMPOULE', 'TUBE', 'SACHET'] as const;
@@ -49,21 +49,20 @@ export function PharmacyItemsPage() {
 
   return (
     <div className="staff-page-stack pharmacy-items-page">
-      <PageHeader title={<>Pharmacy items</>} description={<>View medicine packaging and propose changes for Admin approval.</>} />
+      <PageHeader title={<>Pharmacy items</>} description={<>View and configure medicine packaging.</>} />
       {packagingNotice && <p role="status">{packagingNotice}</p>}
 
       <Tabs aria-label="Proposal type" variant="underline" value={tab} onChange={(value) => setTab(value as Tab)} items={[
-        { id: 'overview', label: 'Approved packaging', content: <PackagingOverview onEdit={(item, pack) => {
+        { id: 'overview', label: 'Configured packaging', content: <PackagingOverview onEdit={(item, pack) => {
           setPackagingNotice('');
           setPackagingEdit({ item, pack }); setTab('packaging');
         }} /> },
-        { id: 'unapproved', label: 'Unapproved packaging', content: <UnapprovedPackaging active={tab === 'unapproved'} /> },
         { id: 'newItem', label: 'New item', content: <NewItemForm /> },
         { id: 'priceChange', label: 'Price change', content: <PriceChangeForm /> },
         { id: 'packaging', label: 'Packaging', content: <PackagingProposalForm key={packagingEdit?.pack.id ?? 'new'}
           edit={packagingEdit} onCancelEdit={() => setPackagingEdit(null)} onEditedSubmitted={() => {
             setPackagingEdit(null);
-            setPackagingNotice('Edited packaging submitted for Admin approval. The approved package stays in use until approval.');
+            setPackagingNotice('Packaging updated and ready to use.');
             setTab('overview');
           }} /> },
       ]} />
@@ -141,36 +140,6 @@ function PackagingOverview({ onEdit }: { onEdit: (item: MedicinePackagingCatalog
   </section>;
 }
 
-function UnapprovedPackaging({ active }: { active: boolean }) {
-  const { accessToken } = useAuth();
-  const canPropose = usePermission('PACKAGING_PROPOSE');
-  const pending = useQuery({ queryKey: ['medicine-packaging', 'pending'],
-    queryFn: () => fetchPendingMedicinePackaging(accessToken as string),
-    enabled: !!accessToken && canPropose && active });
-  if (!canPropose) return <p>Packaging proposals require PACKAGING_PROPOSE permission.</p>;
-  return <section className="stock-in-card pharmacy-proposal-form">
-    <h3>Packaging awaiting approval</h3>
-    <p>These proposed packages are not available for stock receipts or dispensing until Admin approves them.</p>
-    {pending.isLoading && <p role="status">Loading packaging proposals…</p>}
-    {pending.isError && <p role="alert">Could not load packaging proposals. <button type="button" className="link-button" onClick={() => void pending.refetch()}>Retry</button></p>}
-    {pending.data && (pending.data.length === 0 ? <p>No packaging proposals are awaiting approval.</p> :
-      <TableRegion label="Unapproved packaging"><table className="table">
-        <thead><tr><th>Medicine</th><th>Package</th><th>Base units per package</th><th>Blisters per pack</th>
-          <th>Units per blister</th><th>Dispensing</th><th>Dosage form correction</th><th>Status</th></tr></thead>
-        <tbody>{pending.data.map((proposal) => <tr key={proposal.packaging.id}>
-          <td>{proposal.itemName}</td>
-          <td>{proposal.packaging.unit}</td>
-          <td>{proposal.packaging.factor} {proposal.proposedBaseUnit ?? proposal.baseUnit}</td>
-          <td>{proposal.packaging.blistersPerPack ?? '—'}</td>
-          <td>{proposal.packaging.unitsPerBlister ?? '—'}</td>
-          <td>{proposal.packaging.canSplit ? 'Can split' : 'Whole package only'}</td>
-          <td>{proposal.proposedForm ? `${dosageFormLabel(proposal.proposedForm)} · ${proposal.proposedBaseUnit}` : '—'}</td>
-          <td>Awaiting approval</td>
-        </tr>)}</tbody>
-      </table></TableRegion>)}
-  </section>;
-}
-
 function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
   edit: PackagingEdit | null;
   onCancelEdit: () => void;
@@ -219,7 +188,7 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
   if (!canPropose) return <p>Packaging proposals require PACKAGING_PROPOSE permission.</p>;
   return <div className="stock-in-card pharmacy-proposal-form">
     <h3>{edit ? `Edit ${edit.item.name} packaging` : 'Configure how this medicine is packaged'}</h3>
-    <p>Enter the package counts here. A second authorized person reviews the proposal in Admin → Packaging approvals before it appears in Stock In or dispensing.</p>
+    <p>Enter the package counts here. Saved packaging is available immediately in Stock In and dispensing.</p>
     {edit && <button type="button" className="btn btn-secondary" onClick={onCancelEdit}>Cancel edit</button>}
     {!edit && <Combobox<ItemSearchResultResponse> label="Medicine" placeholder="Search catalogue"
       search={(query) => searchItems(query, accessToken as string)} getKey={(option) => option.id as string}
@@ -293,7 +262,7 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
           : submit.error.body?.detail ?? `Could not submit packaging proposal (HTTP ${submit.error.status}).`
         : 'Could not submit packaging proposal. Check your connection and try again.'}
     </p>}
-    {submit.isSuccess && <p role="status">Packaging proposal submitted for approval with its dosage form and any blister conversion.</p>}
+    {submit.isSuccess && <p role="status">Packaging saved and ready to use.</p>}
     <button type="button" className="btn btn-primary" disabled={submit.isPending || !item?.id || !selectedForm} onClick={() => {
       const invalidBlister = presentation === 'BLISTER_PACK' &&
         (!Number.isSafeInteger(Number(blistersPerPack)) || Number(blistersPerPack) < 1 ||
@@ -317,7 +286,7 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
       }
       if (invalidOther) { setError('Enter a package name and a positive quantity with up to six decimal places per package.'); return; }
       setError(''); submit.mutate();
-    }}>{edit ? 'Submit edited packaging' : 'Propose packaging'}</button>
+    }}>{edit ? 'Save edited packaging' : 'Save packaging'}</button>
   </div>;
 }
 

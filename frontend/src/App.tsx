@@ -23,17 +23,13 @@ import { TextareaStories } from './shared/components/Textarea/Textarea.stories';
 import { ToastStories } from './shared/components/Toast/Toast.stories';
 import { AdminDashboard } from './workspaces/admin/AdminDashboard';
 import { AdminShell } from './workspaces/admin/AdminShell';
-import { StockAdjustmentApprovalsPage } from './workspaces/admin/StockAdjustmentApprovalsPage';
 import { ComingSoon } from './workspaces/admin/ComingSoon';
-import { ExpenseAnalyticsPage } from './workspaces/admin/ExpenseAnalyticsPage';
-import { ExpensesCategoryPage } from './workspaces/admin/ExpensesCategoryPage';
-import { MedicationPharmacyPage } from './workspaces/admin/MedicationPharmacyPage';
 import { PatientsPage } from './workspaces/admin/PatientsPage';
 import { PaymentBypassWaiverPage } from './workspaces/admin/PaymentBypassWaiverPage';
-import { PackagingApprovalsPage, PricingPage } from './workspaces/admin/PricingPage';
+import { PricingPage } from './workspaces/admin/PricingPage';
+import { ApprovalsAndProposalsPage } from './workspaces/admin/ApprovalsAndProposalsPage';
 import { ProfilePage } from './workspaces/admin/ProfilePage';
 import { RevenuePage } from './workspaces/admin/RevenuePage';
-import { SalariesPage } from './workspaces/admin/SalariesPage';
 import { TheatresPage } from './workspaces/admin/TheatresPage';
 import { TatPage } from './workspaces/admin/TatPage';
 import { UsersPage } from './workspaces/admin/UsersPage';
@@ -133,9 +129,10 @@ export function App() {
         }
       >
         <Route index element={<AdminDashboard />} />
+        <Route path="approvals-and-proposals" element={<ApprovalsAndProposalsPage />} />
         <Route path="pricing" element={<PricingPage />} />
-        <Route path="packaging-approvals" element={<PackagingApprovalsPage />} />
-        <Route path="stock-adjustments" element={<StockAdjustmentApprovalsPage />} />
+        <Route path="packaging-approvals" element={<Navigate to="/admin/approvals-and-proposals" replace />} />
+        <Route path="stock-adjustments" element={<Navigate to="/admin/approvals-and-proposals" replace />} />
         <Route path="laboratory-inventory" element={<LaboratoryInventoryPage />} />
         <Route path="revenue" element={<RevenuePage />} />
         <Route path="payment-bypass-waivers" element={<PaymentBypassWaiverPage />} />
@@ -145,14 +142,6 @@ export function App() {
         <Route path="users" element={<UsersPage />} />
         <Route path="departments" element={<DepartmentsPage />} />
         <Route path="theatres" element={<TheatresPage />} />
-        <Route path="expenses/medication-pharmacy" element={<MedicationPharmacyPage />} />
-        <Route path="expenses/medications" element={<ExpensesCategoryPage category="Medications" />} />
-        <Route path="expenses/salaries" element={<SalariesPage />} />
-        <Route path="expenses/utilities" element={<ExpensesCategoryPage category="Utilities" />} />
-        <Route path="expenses/maintenance" element={<ExpensesCategoryPage category="Maintenance" />} />
-        <Route path="expenses/equipment" element={<ExpensesCategoryPage category="Equipment" />} />
-        <Route path="expenses/other" element={<ExpensesCategoryPage category="Other" />} />
-        <Route path="expense-analytics" element={<ExpenseAnalyticsPage />} />
         <Route path="audit-log" element={<ComingSoon title="Audit log" />} />
         <Route path="facility-settings" element={<ComingSoon title="Facility & settings" />} />
         <Route path="profile" element={<ProfilePage />} />

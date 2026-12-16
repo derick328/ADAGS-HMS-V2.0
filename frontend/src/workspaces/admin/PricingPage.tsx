@@ -44,7 +44,7 @@ import { dosageFormLabel } from '../doctor/prescriptionQuantity';
 // Approving here creates the item / re-prices it through BillingFacade's
 // versioned pricing path (close the old entry, open a new one) — nobody
 // types a price directly on this screen either.
-export function PricingPage() {
+export function PricingPage({ approvalsOnly = false }: { approvalsOnly?: boolean }) {
   const { accessToken } = useAuth();
   const queryClient = useQueryClient();
   const canApprove = usePermission('PHARMACY_ITEM_APPROVE');
@@ -54,7 +54,7 @@ export function PricingPage() {
   const { data: proposals, isLoading, isError, refetch } = useQuery({
     queryKey: ['pharmacy-item-proposals', 'pending'],
     queryFn: () => fetchPendingPharmacyItemProposals(accessToken as string),
-    enabled: accessToken != null && canApprove,
+    enabled: accessToken != null && canApprove && approvalsOnly,
     refetchInterval: 15_000,
   });
 
@@ -85,21 +85,19 @@ export function PricingPage() {
 
   return (
     <div>
-      <CatalogueImportSection />
-      <CatalogueItemsBrowser />
+      {!approvalsOnly && <><CatalogueImportSection /><CatalogueItemsBrowser /></>}
+      {approvalsOnly && <PackagingApprovalSection />}
 
-      <PackagingApprovalSection />
-
-      {isError ? <p role="alert">Could not load medicine catalogue proposals. <button type="button" className="link-button" onClick={() => void refetch()}>Retry</button></p> :
+      {approvalsOnly && (isError ? <p role="alert">Could not load medicine catalogue proposals. <button type="button" className="link-button" onClick={() => void refetch()}>Retry</button></p> :
         <QueueShell
           title="Medicine catalogue proposals"
           description="Includes dosage form corrections, new medicines, and price changes."
           rows={rows}
           isLoading={isLoading}
           emptyMessage="No pending medicine catalogue proposals"
-        />}
+        />)}
 
-      {reviewingProposal && (
+      {approvalsOnly && reviewingProposal && (
         <ReviewPanel
           proposal={reviewingProposal}
           reviewNote={reviewNote}
