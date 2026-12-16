@@ -7110,6 +7110,35 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/InvoiceCancellationRequestResponse"
+  /api/approval-history:
+    get:
+      tags:
+      - approval-history-controller
+      operationId: mine_8
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HistoryEntry"
   /api/appointments/recent:
     get:
       tags:
@@ -7300,7 +7329,7 @@ paths:
     get:
       tags:
       - admission-controller
-      operationId: mine_8
+      operationId: mine_9
       responses:
         "200":
           description: OK
@@ -15608,6 +15637,23 @@ components:
           type: integer
           format: int64
         currencyCode:
+          type: string
+    HistoryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          type: string
+        item:
+          type: string
+        decision:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        note:
           type: string
     Plan:
       type: object

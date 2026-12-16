@@ -4652,6 +4652,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/approval-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mine_8"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/appointments/recent": {
         parameters: {
             query?: never;
@@ -4803,7 +4819,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_8"];
+        get: operations["mine_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9159,6 +9175,16 @@ export interface components {
             /** Format: int64 */
             totalOutstandingMinor?: number;
             currencyCode?: string;
+        };
+        HistoryEntry: {
+            /** Format: uuid */
+            id?: string;
+            category?: string;
+            item?: string;
+            decision?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            note?: string;
         };
         Plan: {
             /** Format: uuid */
@@ -17110,6 +17136,29 @@ export interface operations {
             };
         };
     };
+    mine_8: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HistoryEntry"][];
+                };
+            };
+        };
+    };
     recent_2: {
         parameters: {
             query?: {
@@ -17306,7 +17355,7 @@ export interface operations {
             };
         };
     };
-    mine_8: {
+    mine_9: {
         parameters: {
             query?: never;
             header?: never;
