@@ -21,6 +21,8 @@ import com.adags.modules.reporting.application.TopServiceItemLine;
 import com.adags.modules.reporting.application.TrendGranularity;
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuthorizationService;
+import com.adags.shared.authz.ScopeRef;
+import com.adags.shared.authz.ScopeType;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -73,7 +75,7 @@ public class ReportingController {
             @RequestParam UUID facilityId,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, facilityId);
         return revenueReportService.generate(from, to, facilityId);
     }
 
@@ -88,7 +90,7 @@ public class ReportingController {
             @RequestParam UUID facilityId,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, facilityId);
         return revenueAnalyticsService.summary(from, to, facilityId);
     }
 
@@ -101,7 +103,7 @@ public class ReportingController {
             @RequestParam UUID facilityId,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, facilityId);
         return revenueAnalyticsService.byCategory(from, to, facilityId);
     }
 
@@ -115,7 +117,7 @@ public class ReportingController {
             @RequestParam(required = false) TrendGranularity granularity,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, facilityId);
         TrendGranularity resolved = granularity != null ? granularity : TrendGranularity.forSpan(from, to);
         return revenueAnalyticsService.trend(from, to, facilityId, resolved);
     }
@@ -130,7 +132,7 @@ public class ReportingController {
             @RequestParam UUID facilityId,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, facilityId);
         return revenueAnalyticsService.adjustments(from, to, facilityId);
     }
 
@@ -146,7 +148,7 @@ public class ReportingController {
             @RequestParam(defaultValue = "5") int limit,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, facilityId);
         return revenueAnalyticsService.topItems(from, to, facilityId, category, limit);
     }
 
@@ -156,7 +158,7 @@ public class ReportingController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, null);
         return expenseReportService.byCategory(from, to);
     }
 
@@ -166,7 +168,7 @@ public class ReportingController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, null);
         return expenseReportService.monthlyTrend(from, to);
     }
 
@@ -177,7 +179,7 @@ public class ReportingController {
             @RequestParam UUID facilityId,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, facilityId);
         return departmentContributionService.generate(from, to, facilityId);
     }
 
@@ -188,7 +190,7 @@ public class ReportingController {
             @RequestParam UUID facilityId,
             @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor);
+        requirePermission(actor, facilityId);
         return claimsReportService.summarize(from, to, facilityId);
     }
 
@@ -198,12 +200,13 @@ public class ReportingController {
     // so nobody mistakes the two for the same kind of balance.
     @GetMapping("/receivables-overview")
     public ReceivablesOverview receivablesOverview(@RequestParam UUID facilityId, @AuthenticationPrincipal Actor actor) {
-        requirePermission(actor);
+        requirePermission(actor, facilityId);
         return receivablesOverviewService.generate(facilityId);
     }
 
-    private void requirePermission(Actor actor) {
-        if (!authorizationService.hasPermission(actor, "FINANCIAL_REPORT_READ")) {
+    private void requirePermission(Actor actor, UUID facilityId) {
+        ScopeRef scope = facilityId == null ? ScopeRef.global() : ScopeRef.of(ScopeType.FACILITY, facilityId);
+        if (!authorizationService.hasPermission(actor, "FINANCIAL_REPORT_READ", scope)) {
             throw new AccessDeniedException("Missing permission: FINANCIAL_REPORT_READ");
         }
     }

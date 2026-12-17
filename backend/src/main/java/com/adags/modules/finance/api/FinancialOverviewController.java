@@ -2,6 +2,8 @@ package com.adags.modules.finance.api;
 
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuthorizationService;
+import com.adags.shared.authz.ScopeRef;
+import com.adags.shared.authz.ScopeType;
 import com.adags.shared.authz.AuditRecorder;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -38,6 +40,21 @@ public class FinancialOverviewController {
     public record DepartmentCorrection(String department, String reason) {}
     public record InvoiceLineMapping(UUID invoiceLineId, String invoiceNumber, String itemName,
                                      String department, long billedMinor, Instant createdAt) {}
+    public record DepartmentChange(String previousDepartment,String correctedDepartment,String reason,
+                                   UUID correctedBy,Instant correctedAt) {}
+
+    @GetMapping("/invoice-lines/{id}/department-history")
+    public List<DepartmentChange> departmentHistory(@PathVariable UUID id,@AuthenticationPrincipal Actor actor) {
+        UUID facility=jdbc.queryForObject("SELECT i.facility_id FROM invoice_line l JOIN invoice i ON i.id=l.invoice_id WHERE l.id=:id",
+            new MapSqlParameterSource("id",id),UUID.class);
+        require(actor,"FINANCIAL_REPORT_READ",facility);
+        return jdbc.query("""
+            SELECT previous_department,corrected_department,reason,corrected_by,corrected_at
+            FROM financial_department_correction WHERE invoice_line_id=:id
+            ORDER BY corrected_at DESC,id DESC
+            """,new MapSqlParameterSource("id",id),(rs,n)->new DepartmentChange(rs.getString(1),
+                rs.getString(2),rs.getString(3),(UUID)rs.getObject(4),rs.getTimestamp(5).toInstant()));
+    }
 
     @GetMapping("/invoice-lines")
     public List<InvoiceLineMapping> invoiceLines(@RequestParam UUID facilityId,
@@ -46,7 +63,7 @@ public class FinancialOverviewController {
                @RequestParam(defaultValue="50") int limit,
                @RequestParam(defaultValue="0") int offset,
                @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         if (limit<1 || limit>200 || offset<0) throw new IllegalArgumentException("Invalid invoice line filter");
         return jdbc.query("""
             SELECT l.id,i.invoice_number,s.name,l.financial_department,l.gross_minor,l.created_at
@@ -70,7 +87,7 @@ public class FinancialOverviewController {
              @RequestParam(defaultValue="50") int limit,
              @RequestParam(defaultValue="0") int offset,
              @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",null);
         if (limit<1 || limit>200 || offset<0 ||
             department!=null && !DEPARTMENTS.contains(department))
             throw new IllegalArgumentException("Invalid catalogue mapping filter");
@@ -102,7 +119,7 @@ public class FinancialOverviewController {
 
     @GetMapping("/procurement/{id}/cost-history")
     public List<CostChange> costHistory(@PathVariable UUID id,@AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",procurementFacility(id));
         return jdbc.query("""
             SELECT previous_unit_cost_minor,corrected_unit_cost_minor,
                    previous_total_cost_minor,corrected_total_cost_minor,
@@ -118,7 +135,7 @@ public class FinancialOverviewController {
     @Transactional
     public CostCorrectionResult correctCost(@PathVariable UUID id, @RequestBody CostCorrection input,
                                             @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_COST_UPDATE");
+        require(actor,"FINANCIAL_COST_UPDATE",procurementFacility(id));
         if (input==null || input.unitPurchaseCostMinor()<0 || input.reason()==null || input.reason().trim().length()<5)
             throw new IllegalArgumentException("A nonnegative purchase cost and correction reason are required");
         var rows=jdbc.query("""
@@ -174,7 +191,7 @@ public class FinancialOverviewController {
                               @RequestParam(defaultValue="50") int limit,
                               @RequestParam(defaultValue="0") int offset,
                               @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         if (to.isBefore(from) || limit<1 || limit>200 || offset<0 ||
             department!=null && !DEPARTMENTS.contains(department) && !department.equals("GENERAL"))
             throw new IllegalArgumentException("Invalid financial transaction filter");
@@ -212,7 +229,7 @@ public class FinancialOverviewController {
                                            @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
                                            @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,
                                            @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         if (to.isBefore(from)) throw new IllegalArgumentException("Invalid reporting period");
         return jdbc.query("""
             WITH billed AS (
@@ -250,7 +267,7 @@ public class FinancialOverviewController {
                                    @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
                                    @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,
                                    @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         if (to.isBefore(from) || from.plusYears(10).isBefore(to)) throw new IllegalArgumentException("Invalid reporting period");
         return jdbc.query("""
             WITH flow AS (
@@ -282,7 +299,7 @@ public class FinancialOverviewController {
     @GetMapping("/recent")
     public List<RecentTransaction> recent(@RequestParam UUID facilityId,
                                           @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         return jdbc.query("""
             SELECT source,id,reference,department,amount,occurred FROM (
               SELECT fc.event_type source,fc.id,coalesce(i.invoice_number,'') reference,
@@ -310,7 +327,7 @@ public class FinancialOverviewController {
                                               @RequestParam(defaultValue="APPROVED") String status,
                                               @RequestParam(defaultValue="50") int limit,
                                               @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         if (!Set.of("DRAFT","PENDING_APPROVAL","APPROVED","VOID").contains(status) || limit<1 || limit>200)
             throw new IllegalArgumentException("Invalid expense filter");
         return jdbc.query("""
@@ -329,7 +346,7 @@ public class FinancialOverviewController {
                                          @RequestParam(defaultValue="0") int offset,
                                          @RequestParam(required=false) String status,
                                          @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         if (limit<1 || limit>200 || offset<0 || status!=null && !Set.of("COSTED","PENDING_COST").contains(status))
             throw new IllegalArgumentException("Invalid procurement filter");
         return jdbc.query("""
@@ -358,7 +375,7 @@ public class FinancialOverviewController {
     @Transactional
     public Mapping mapItem(@PathVariable UUID serviceItemId, @RequestBody Mapping input,
                            @AuthenticationPrincipal Actor actor) {
-        require(actor, "FINANCIAL_MAPPING_MANAGE");
+        require(actor, "FINANCIAL_MAPPING_MANAGE",null);
         if (input == null || !DEPARTMENTS.contains(input.department()) ||
             input.reason()==null || input.reason().trim().length()<5)
             throw new IllegalArgumentException("Financial department and change reason are required");
@@ -390,7 +407,9 @@ public class FinancialOverviewController {
     @Transactional
     public void correctHistoricalDepartment(@PathVariable UUID id,
                @RequestBody DepartmentCorrection input,@AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_MAPPING_MANAGE");
+        UUID facility=jdbc.queryForObject("SELECT i.facility_id FROM invoice_line l JOIN invoice i ON i.id=l.invoice_id WHERE l.id=:id",
+            new MapSqlParameterSource("id",id),UUID.class);
+        require(actor,"FINANCIAL_MAPPING_MANAGE",facility);
         if (input==null || !DEPARTMENTS.contains(input.department()) ||
             input.reason()==null || input.reason().trim().length()<5)
             throw new IllegalArgumentException("Financial department and correction reason are required");
@@ -433,7 +452,7 @@ public class FinancialOverviewController {
                          @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
                          @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,
                          @AuthenticationPrincipal Actor actor) {
-        require(actor, "FINANCIAL_REPORT_READ");
+        require(actor, "FINANCIAL_REPORT_READ",facilityId);
         if (to.isBefore(from) || from.plusYears(10).isBefore(to)) throw new IllegalArgumentException("Invalid reporting period");
         var params = new MapSqlParameterSource().addValue("facility", facilityId).addValue("from", from).addValue("to", to);
         Map<String,long[]> totals = new HashMap<>();
@@ -531,7 +550,20 @@ public class FinancialOverviewController {
                 collected-expenses,general,pending,unclassified,unassignedExpenses,status,finalized,departments);
     }
 
-    private void require(Actor actor,String permission) {
-        if (!authorization.hasPermission(actor,permission)) throw new AccessDeniedException("Missing permission: "+permission);
+    private UUID procurementFacility(UUID id) {
+        UUID facility=jdbc.queryForObject("""
+            SELECT r.facility_id FROM financial_procurement p
+            JOIN stock_receipt_line l ON l.id=p.receipt_line_id
+            JOIN stock_receipt r ON r.id=l.receipt_id WHERE p.id=:id
+            """,new MapSqlParameterSource("id",id),UUID.class);
+        if (facility==null) throw new NoSuchElementException("Procurement transaction not found");
+        return facility;
     }
+
+    private void require(Actor actor,String permission,UUID facilityId) {
+        ScopeRef scope=facilityId==null ? ScopeRef.global() : ScopeRef.of(ScopeType.FACILITY,facilityId);
+        if (!authorization.hasPermission(actor,permission,scope))
+            throw new AccessDeniedException("Missing facility permission: "+permission);
+    }
+
 }

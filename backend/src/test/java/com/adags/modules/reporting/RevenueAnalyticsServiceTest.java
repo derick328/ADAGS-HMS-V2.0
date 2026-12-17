@@ -15,6 +15,11 @@ import com.adags.modules.billing.domain.PaymentMethod;
 import com.adags.modules.reporting.application.CategoryRevenueLine;
 import com.adags.modules.reporting.application.FinancialAdjustments;
 import com.adags.modules.reporting.application.RevenueAnalyticsService;
+import com.adags.modules.reporting.application.RevenueReportService;
+import com.adags.modules.finance.api.FinancialOverviewController;
+import com.adags.modules.finance.api.FinancialMonthController;
+import com.adags.modules.finance.api.FinancialExportController;
+import com.adags.shared.authz.Actor;
 import com.adags.modules.reporting.application.RevenueCategory;
 import com.adags.modules.reporting.application.RevenueSummary;
 import com.adags.modules.reporting.application.RevenueTrendPoint;
@@ -28,6 +33,9 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.time.LocalDate;
+import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayInputStream;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -54,6 +62,10 @@ class RevenueAnalyticsServiceTest extends IntegrationTestSupport {
 
     @Autowired
     private RevenueAnalyticsService analytics;
+    @Autowired private RevenueReportService revenueReport;
+    @Autowired private FinancialOverviewController financialOverview;
+    @Autowired private FinancialMonthController financialMonths;
+    @Autowired private FinancialExportController financialExports;
     @Autowired
     private ChargePostingService chargePostingService;
     @Autowired
@@ -155,7 +167,7 @@ class RevenueAnalyticsServiceTest extends IntegrationTestSupport {
     }
 
     @Test
-    void laterRefundBelongsToItsOwnReportingMonth() {
+    void laterRefundBelongsToItsOwnReportingMonth() throws Exception {
         Fixture f = fixture();
         UUID line = postCharge(f, consultItem(100_000), 1);
         pay(f, line, 100_000);
@@ -176,6 +188,41 @@ class RevenueAnalyticsServiceTest extends IntegrationTestSupport {
                 LocalDate.of(2024, 2, 29), BOOTSTRAP_FACILITY_ID);
         assertThat(february.collectedCashMinor()).isEqualTo(-20_000);
         assertThat(february.refundedMinor()).isEqualTo(20_000);
+        Actor administrator=new Actor(f.admin);
+        LocalDate januaryStart=LocalDate.of(2024,1,1),januaryEnd=LocalDate.of(2024,1,31);
+        LocalDate februaryStart=LocalDate.of(2024,2,1),februaryEnd=LocalDate.of(2024,2,29);
+        assertThat(revenueReport.generate(januaryStart,januaryEnd,BOOTSTRAP_FACILITY_ID)
+                .collectedCashMinor()).isEqualTo(100_000);
+        assertThat(revenueReport.generate(februaryStart,februaryEnd,BOOTSTRAP_FACILITY_ID)
+                .collectedCashMinor()).isEqualTo(-20_000);
+        assertThat(financialOverview.read(BOOTSTRAP_FACILITY_ID,januaryStart,januaryEnd,administrator)
+                .collectedMinor()).isEqualTo(100_000);
+        assertThat(financialOverview.read(BOOTSTRAP_FACILITY_ID,februaryStart,februaryEnd,administrator)
+                .collectedMinor()).isEqualTo(-20_000);
+        assertThat(financialMonths.detail(BOOTSTRAP_FACILITY_ID,januaryStart,administrator)
+                .collectedRevenueMinor()).isEqualTo(100_000);
+        assertThat(financialMonths.detail(BOOTSTRAP_FACILITY_ID,februaryStart,administrator)
+                .collectedRevenueMinor()).isEqualTo(-20_000);
+        byte[] januaryCsv=financialExports.export(BOOTSTRAP_FACILITY_ID,januaryStart,januaryEnd,
+                "DEPARTMENT_REVENUE","csv",null,administrator).getBody();
+        byte[] februaryCsv=financialExports.export(BOOTSTRAP_FACILITY_ID,februaryStart,februaryEnd,
+                "DEPARTMENT_REVENUE","csv",null,administrator).getBody();
+        assertThat(new String(januaryCsv,StandardCharsets.UTF_8)).contains("\"Total collected\",\"100000\"");
+        assertThat(new String(februaryCsv,StandardCharsets.UTF_8)).contains("\"Total collected\",\"-20000\"");
+        byte[] februaryXlsx=financialExports.export(BOOTSTRAP_FACILITY_ID,februaryStart,februaryEnd,
+                "DEPARTMENT_REVENUE","xlsx",null,administrator).getBody();
+        try (var workbook=new XSSFWorkbook(new ByteArrayInputStream(februaryXlsx))) {
+            var sheet=workbook.getSheetAt(0);
+            boolean found=false;
+            for (var row:sheet) {
+                if (row.getCell(0)!=null && row.getCell(0).getCellType()==org.apache.poi.ss.usermodel.CellType.STRING
+                        && row.getCell(0).getStringCellValue().equals("Total collected")) {
+                    assertThat(row.getCell(1).getNumericCellValue()).isEqualTo(-20_000d);
+                    found=true;
+                }
+            }
+            assertThat(found).isTrue();
+        }
     }
 
     @Test

@@ -2,6 +2,8 @@ package com.adags.modules.finance.api;
 
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuthorizationService;
+import com.adags.shared.authz.ScopeRef;
+import com.adags.shared.authz.ScopeType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -52,7 +54,7 @@ public class FinancialExportController {
           @RequestParam String type,@RequestParam(defaultValue="csv") String format,
           @RequestParam(required=false) String department,
           @AuthenticationPrincipal Actor actor) throws IOException {
-        if (!authorization.hasPermission(actor,"FINANCIAL_REPORT_READ"))
+        if (!authorization.hasPermission(actor,"FINANCIAL_REPORT_READ",ScopeRef.of(ScopeType.FACILITY,facilityId)))
             throw new AccessDeniedException("Missing permission: FINANCIAL_REPORT_READ");
         if (!TYPES.contains(type) || !Set.of("csv","xlsx").contains(format) ||
             department!=null && !DEPARTMENTS.contains(department) ||
@@ -70,12 +72,20 @@ public class FinancialExportController {
         long total=0;
         if (type.equals("PROFIT_LOSS")) {
             var summary=overview.read(facilityId,from,to,actor);
+            var selected=department==null?null:summary.departments().stream()
+                .filter(line->line.department().equals(department)).findFirst().orElse(null);
+            long collected=department==null?summary.collectedMinor():
+                selected==null?0:selected.collectedMinor();
+            long expenses=department==null?summary.expensesMinor():
+                department.equals("GENERAL")?summary.generalExpensesMinor():selected==null?0:selected.expensesMinor();
             rows.add(List.of("Line","Amount TZS"));
-            rows.add(List.of("Collected revenue",summary.collectedMinor()));
-            for (var line:summary.departments()) rows.add(List.of(line.department()+" expenditure",line.expensesMinor()));
-            rows.add(List.of("General Hospital Expenses",summary.generalExpensesMinor()));
-            rows.add(List.of("Total expenditure",summary.expensesMinor()));
-            rows.add(List.of("Provisional profit before tax",summary.provisionalBalanceMinor()));
+            rows.add(List.of("Collected revenue",collected));
+            for (var line:summary.departments()) if (department==null || line.department().equals(department))
+                rows.add(List.of(line.department()+" expenditure",line.expensesMinor()));
+            if (department==null || department.equals("GENERAL"))
+                rows.add(List.of("General Hospital Expenses",summary.generalExpensesMinor()));
+            rows.add(List.of("Total expenditure",expenses));
+            rows.add(List.of("Provisional profit before tax",collected-expenses));
             rows.add(List.of("Income tax","Pending Tax Calculation"));
             rows.add(List.of("Finalized net profit","Pending financial closing"));
         } else if (type.equals("MONTHLY_REPORTS")) {
@@ -84,10 +94,21 @@ public class FinancialExportController {
             long revenueTotal=0,expenseTotal=0;
             while (!month.isAfter(to.withDayOfMonth(1)) && !month.isAfter(LocalDate.now(ZoneId.of("Africa/Dar_es_Salaam")))) {
                 var report=months.detail(facilityId,month,actor);
-                rows.add(List.of(month.toString(),report.collectedRevenueMinor(),report.expenditureMinor(),
-                    report.provisionalBalanceMinor(),"Pending Tax Calculation",report.status()));
-                revenueTotal=Math.addExact(revenueTotal,report.collectedRevenueMinor());
-                expenseTotal=Math.addExact(expenseTotal,report.expenditureMinor());
+                long monthCollected=report.collectedRevenueMinor(),monthExpense=report.expenditureMinor();
+                if (department!=null) {
+                    LocalDate end=month.plusMonths(1).minusDays(1);
+                    LocalDate today=LocalDate.now(ZoneId.of("Africa/Dar_es_Salaam"));
+                    var filtered=overview.read(facilityId,month,end.isAfter(today)?today:end,actor);
+                    var line=filtered.departments().stream().filter(d->d.department().equals(department))
+                        .findFirst().orElse(null);
+                    monthCollected=line==null?0:line.collectedMinor();
+                    monthExpense=department.equals("GENERAL")?filtered.generalExpensesMinor():
+                        line==null?0:line.expensesMinor();
+                }
+                rows.add(List.of(month.toString(),monthCollected,monthExpense,
+                    monthCollected-monthExpense,"Pending Tax Calculation",report.status()));
+                revenueTotal=Math.addExact(revenueTotal,monthCollected);
+                expenseTotal=Math.addExact(expenseTotal,monthExpense);
                 month=month.plusMonths(1);
             }
             rows.add(List.of("Total",revenueTotal,expenseTotal,Math.subtractExact(revenueTotal,expenseTotal),
@@ -157,7 +178,8 @@ public class FinancialExportController {
             for (int i=0;i<row.size();i++) {
                 if (i>0) out.append(',');
                 String value=String.valueOf(row.get(i));
-                if (!value.isEmpty() && "=+-@".indexOf(value.charAt(0))>=0) value="'"+value;
+                if (!(row.get(i) instanceof Number) && !value.isEmpty() &&
+                    "=+-@".indexOf(value.charAt(0))>=0) value="'"+value;
                 out.append('"').append(value.replace("\"","\"\"")).append('"');
             }
             out.append("\r\n");

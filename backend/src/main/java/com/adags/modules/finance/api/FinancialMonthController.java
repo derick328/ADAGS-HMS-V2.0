@@ -3,6 +3,8 @@ package com.adags.modules.finance.api;
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuditRecorder;
 import com.adags.shared.authz.AuthorizationService;
+import com.adags.shared.authz.ScopeRef;
+import com.adags.shared.authz.ScopeType;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -46,7 +48,7 @@ public class FinancialMonthController {
     public List<ReviewHistory> reviewHistory(@RequestParam UUID facilityId,
                   @PathVariable @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate month,
                   @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         validateMonth(month);
         return jdbc.query("""
             SELECT id,reviewed_by,reviewed_at,pending_cost_count,unclassified_revenue_count,
@@ -62,7 +64,7 @@ public class FinancialMonthController {
     @GetMapping
     public List<MonthReport> list(@RequestParam UUID facilityId, @RequestParam int year,
                                   @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         if (year<2000 || year>LocalDate.now(ZONE).getYear()) throw new IllegalArgumentException("Invalid reporting year");
         List<MonthReport> result=new ArrayList<>();
         LocalDate current=LocalDate.now(ZONE).withDayOfMonth(1);
@@ -78,7 +80,7 @@ public class FinancialMonthController {
     public MonthReport detail(@RequestParam UUID facilityId,
                               @PathVariable @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate month,
                               @AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_REPORT_READ");
+        require(actor,"FINANCIAL_REPORT_READ",facilityId);
         validateMonth(month);
         return report(facilityId,month,actor);
     }
@@ -87,10 +89,10 @@ public class FinancialMonthController {
     @Transactional
     public ReviewResult review(@PathVariable @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate month,
                                @RequestBody ReviewRequest input,@AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_MONTH_REVIEW");
-        validateMonth(month);
         if (input==null || input.facilityId()==null || input.note()==null || input.note().trim().length()<5)
             throw new IllegalArgumentException("Facility and review note are required");
+        require(actor,"FINANCIAL_MONTH_REVIEW",input.facilityId());
+        validateMonth(month);
         if (!month.isBefore(LocalDate.now(ZONE).withDayOfMonth(1)))
             throw new IllegalStateException("Only ended months can be reviewed");
         var params=new MapSqlParameterSource().addValue("facility",input.facilityId()).addValue("month",month)
@@ -121,7 +123,8 @@ public class FinancialMonthController {
     @PostMapping("/{month}/close")
     public void close(@PathVariable @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate month,
                       @RequestBody ReviewRequest input,@AuthenticationPrincipal Actor actor) {
-        require(actor,"FINANCIAL_MONTH_REVIEW");
+        if (input==null || input.facilityId()==null) throw new IllegalArgumentException("Facility is required");
+        require(actor,"FINANCIAL_MONTH_REVIEW",input.facilityId());
         validateMonth(month);
         // Tax calculation and reconciliation have no approved implementation.
         // A close endpoint exists as an explicit gate, never as a zero-tax shortcut.
@@ -166,7 +169,7 @@ public class FinancialMonthController {
     private static void validateMonth(LocalDate month) {
         if (month==null || month.getDayOfMonth()!=1) throw new IllegalArgumentException("Month must be its first day");
     }
-    private void require(Actor actor,String permission) {
-        if (!authorization.hasPermission(actor,permission)) throw new AccessDeniedException("Missing permission: "+permission);
+    private void require(Actor actor,String permission,UUID facilityId) {
+        if (!authorization.hasPermission(actor,permission,ScopeRef.of(ScopeType.FACILITY,facilityId))) throw new AccessDeniedException("Missing permission: "+permission);
     }
 }

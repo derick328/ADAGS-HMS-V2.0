@@ -3,6 +3,7 @@ package com.adags.modules.finance;
 import com.adags.modules.finance.api.FinancialExportController;
 import com.adags.modules.finance.api.FinancialMonthController;
 import com.adags.modules.finance.api.FinancialOverviewController;
+import com.adags.modules.finance.api.HistoricalReconciliationController;
 import com.adags.shared.authz.Actor;
 import com.adags.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,30 @@ class FinancialAccountingIntegrationTest extends IntegrationTestSupport {
     @Autowired FinancialOverviewController overview;
     @Autowired FinancialMonthController months;
     @Autowired FinancialExportController exports;
+    @Autowired HistoricalReconciliationController reconciliation;
+
+    @Test @Transactional
+    void unassignedHistoricalExpenseNeedsAnExplicitAuditedFacilityDecision() {
+        Actor admin=admin();
+        UUID expense=UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO expense(id,title,category,amount_minor,expense_date,payment_method,paid_to,
+                                created_by,financial_department,status)
+            VALUES (:id,'Historical supplies','OTHER_OPERATIONAL',25000,CURRENT_DATE,
+                    'CASH','Historical supplier',:actor,'GENERAL','DRAFT')
+            """,new MapSqlParameterSource().addValue("id",expense).addValue("actor",admin.userId()));
+        assertThat(reconciliation.list(null,"MISSING_FACILITY",50,0,admin))
+            .extracting(HistoricalReconciliationController.Issue::id).contains(expense);
+        var change=reconciliation.correctExpense(expense,
+            new HistoricalReconciliationController.ExpenseCorrection(FACILITY,"LABORATORY",
+                "Verified original supplier receipt"),admin);
+        assertThat(change.previousFacilityId()).isNull();
+        assertThat(change.correctedFacilityId()).isEqualTo(FACILITY);
+        assertThat(change.previousDepartment()).isEqualTo("GENERAL");
+        assertThat(reconciliation.history(expense,admin)).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT facility_id FROM expense WHERE id=:id",
+            new MapSqlParameterSource("id",expense),UUID.class)).isEqualTo(FACILITY);
+    }
 
     @Test @Transactional
     void externalReceiptsAreAtomicIdempotentAndKeepUnknownCostsDistinctFromZero() throws Exception {
@@ -49,6 +74,8 @@ class FinancialAccountingIntegrationTest extends IntegrationTestSupport {
         assertThat(rows.get(0)[2]).isEqualTo(100000L);
         assertThat(rows.get(1)[1]).isEqualTo("PENDING_COST");
         assertThat(rows.get(1)[2]).isNull();
+        assertThat(jdbc.queryForObject("SELECT accepted_base_quantity FROM stock_receipt_line WHERE id=:id",
+            new MapSqlParameterSource("id",pharmaLine),Integer.class)).isEqualTo(200);
         UUID procurement=jdbc.queryForObject("SELECT id FROM financial_procurement WHERE receipt_line_id=:line",
             new MapSqlParameterSource("line",pharmaLine),UUID.class);
         var corrected=overview.correctCost(procurement,new FinancialOverviewController.CostCorrection(15000,"Supplier invoice received"),admin);
@@ -57,6 +84,10 @@ class FinancialAccountingIntegrationTest extends IntegrationTestSupport {
             new MapSqlParameterSource("line",pharmaLine),Long.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM financial_procurement_cost_change WHERE procurement_id=:id",
             new MapSqlParameterSource("id",procurement),Long.class)).isEqualTo(1);
+        jdbc.update("UPDATE stock_receipt_line SET accepted_cost_minor=400000 WHERE id=:id",
+            new MapSqlParameterSource("id",pharmaLine));
+        assertThat(jdbc.queryForObject("SELECT cost_minor FROM financial_procurement WHERE id=:id",
+            new MapSqlParameterSource("id",procurement),Long.class)).isEqualTo(300000);
         var report=overview.read(FACILITY,LocalDate.now(ZONE),LocalDate.now(ZONE),admin);
         assertThat(report.expensesMinor()).isEqualTo(400000);
         assertThat(report.pendingCostReceipts()).isZero();

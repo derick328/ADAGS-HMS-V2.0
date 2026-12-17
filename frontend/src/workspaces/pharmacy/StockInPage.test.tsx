@@ -49,7 +49,10 @@ describe('pharmacy stock in pack counts', () => {
     draftFixture.rows = [];
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><StockInPage /></QueryClientProvider>);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save and start new' })).toBeEnabled());
+    // The button becomes available only after the receiving-store query resolves.
+    // A busy full-suite worker can exceed Testing Library's one-second default.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save and start new' })).toBeEnabled(),
+      { timeout: 5000 });
     fireEvent.change(screen.getByLabelText('Invoice number'), { target: { value: 'INV-DRAFT' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and start new' }));
     await waitFor(() => expect(screen.getByLabelText('Invoice number')).toHaveValue(''));

@@ -12,6 +12,8 @@ import com.adags.modules.finance.domain.ExpenseRepository;
 import com.adags.modules.finance.domain.ExpenseStatus;
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuthorizationService;
+import com.adags.shared.authz.ScopeRef;
+import com.adags.shared.authz.ScopeType;
 import com.adags.shared.authz.AuditRecorder;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -72,9 +74,9 @@ public class ExpenseController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public ExpenseResponse record(@Valid @RequestBody RecordExpenseRequest request, @AuthenticationPrincipal Actor actor) {
-        requirePermission(actor, "EXPENSE_CREATE");
-        String department = department(request.financialDepartment());
         if (request.facilityId() == null) throw new IllegalArgumentException("Facility is required for financial expenses");
+        requirePermission(actor, "EXPENSE_CREATE", request.facilityId());
+        String department = department(request.financialDepartment());
         if (request.receiptNumber() != null && !request.receiptNumber().isBlank()) {
             Long procurementMatch=jdbc.queryForObject("""
                 SELECT count(*) FROM stock_receipt r JOIN financial_procurement fp
@@ -98,7 +100,7 @@ public class ExpenseController {
 
     @GetMapping("/{id}")
     public ExpenseResponse findById(@PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
-        requirePermission(actor, "EXPENSE_CREATE");
+        requirePermission(actor, "EXPENSE_CREATE", expenseFacility(id));
         return expenseRepository.findById(id)
                 .map(ExpenseResponse::from)
                 .orElseThrow(() -> new NoSuchElementException("Expense not found: " + id));
@@ -107,12 +109,14 @@ public class ExpenseController {
     @GetMapping
     public List<ExpenseResponse> findByStatus(@RequestParam ExpenseStatus status, @AuthenticationPrincipal Actor actor) {
         requirePermission(actor, "EXPENSE_CREATE");
-        return expenseRepository.findByStatus(status).stream().map(ExpenseResponse::from).toList();
+        return expenseRepository.findByStatus(status).stream()
+                .filter(expense -> canAccess(actor, "EXPENSE_CREATE", expenseFacility(expense.id())))
+                .map(ExpenseResponse::from).toList();
     }
 
     @PostMapping("/{id}/submit")
     public ExpenseResponse submit(@PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
-        requirePermission(actor, "EXPENSE_CREATE");
+        requirePermission(actor, "EXPENSE_CREATE", expenseFacility(id));
         Expense submitted = expenseRepository.submitForApproval(id);
         audit.record(actor.userId(), "FINANCIAL_EXPENSE_SUBMITTED", "EXPENSE", id, null);
         return ExpenseResponse.from(submitted);
@@ -120,7 +124,7 @@ public class ExpenseController {
 
     @PostMapping("/{id}/withdraw")
     public ExpenseResponse withdraw(@PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
-        requirePermission(actor, "EXPENSE_CREATE");
+        requirePermission(actor, "EXPENSE_CREATE", expenseFacility(id));
         return ExpenseResponse.from(withdrawExpenseService.withdraw(id));
     }
 
@@ -128,7 +132,7 @@ public class ExpenseController {
     public ExpenseResponse approve(
             @PathVariable UUID id, @Valid @RequestBody ApproveExpenseRequest request, @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor, "EXPENSE_APPROVE");
+        requirePermission(actor, "EXPENSE_APPROVE", expenseFacility(id));
         Expense approved = approveExpenseService.approve(new ApproveExpenseCommand(id, actor.userId(), request.approvalNote()));
         audit.record(actor.userId(), "FINANCIAL_EXPENSE_APPROVED", "EXPENSE", id, null);
         return ExpenseResponse.from(approved);
@@ -138,7 +142,7 @@ public class ExpenseController {
     public ExpenseResponse voidExpense(
             @PathVariable UUID id, @Valid @RequestBody VoidExpenseRequest request, @AuthenticationPrincipal Actor actor
     ) {
-        requirePermission(actor, "EXPENSE_APPROVE");
+        requirePermission(actor, "EXPENSE_APPROVE", expenseFacility(id));
         Expense voided = voidExpenseService.voidExpense(new VoidExpenseCommand(id, actor.userId(), request.voidReason()));
         return ExpenseResponse.from(voided);
     }
@@ -147,6 +151,23 @@ public class ExpenseController {
         if (!authorizationService.hasPermission(actor, permissionCode)) {
             throw new AccessDeniedException("Missing permission: " + permissionCode);
         }
+    }
+
+    private UUID expenseFacility(UUID id) {
+        var rows=jdbc.query("SELECT facility_id FROM expense WHERE id=:id",
+                new MapSqlParameterSource("id",id), (rs,n)->(UUID)rs.getObject(1));
+        if (rows.isEmpty()) throw new NoSuchElementException("Expense not found: " + id);
+        return rows.getFirst();
+    }
+
+    private boolean canAccess(Actor actor,String permissionCode,UUID facilityId) {
+        ScopeRef scope=facilityId==null ? ScopeRef.global() : ScopeRef.of(ScopeType.FACILITY,facilityId);
+        return authorizationService.hasPermission(actor,permissionCode,scope);
+    }
+
+    private void requirePermission(Actor actor,String permissionCode,UUID facilityId) {
+        if (!canAccess(actor,permissionCode,facilityId))
+            throw new AccessDeniedException("Missing facility permission: "+permissionCode);
     }
 
     private static String department(String value) {

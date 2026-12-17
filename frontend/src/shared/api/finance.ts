@@ -154,6 +154,36 @@ export function correctInvoiceLineDepartment(id:string,department:string,reason:
  return authFetch<void>(`/api/finance/overview/invoice-lines/${id}/department`,token,
  {method:'PUT',body:JSON.stringify({department,reason})});
 }
+export type ReconciliationKind = 'MISSING_FACILITY'|'DEPARTMENT_REVIEW'|'UNCLASSIFIED_LINE'|'PENDING_COST'|'DISCREPANCY';
+export type ReconciliationIssue = {kind:ReconciliationKind;id:string;relatedId:string|null;facilityId:string|null;reference:string|null;description:string;department:string|null;amountMinor:number|null;financialDate:string};
+export type ExpenseCorrectionHistory = {id:string;expenseId:string;previousFacilityId:string|null;correctedFacilityId:string;previousDepartment:string|null;correctedDepartment:string;reason:string;correctedBy:string;correctedAt:string};
+export function fetchReconciliationCounts(facilityId:string,token:string){
+ return authFetch<Partial<Record<ReconciliationKind,number>>>(`/api/finance/reconciliation/counts?facilityId=${facilityId}`,token);
+}
+export function fetchReconciliationIssues(kind:ReconciliationKind,facilityId:string|null,offset:number,token:string){
+ const query=new URLSearchParams({kind,limit:'50',offset:String(offset)});
+ if(facilityId) query.set('facilityId',facilityId);
+ return authFetch<ReconciliationIssue[]>(`/api/finance/reconciliation?${query}`,token);
+}
+export function fetchExpenseCorrectionHistory(id:string,token:string){
+ return authFetch<ExpenseCorrectionHistory[]>(`/api/finance/reconciliation/expenses/${id}/history`,token);
+}
+export type DepartmentCorrectionHistory = {previousDepartment:string|null;correctedDepartment:string;reason:string;correctedBy:string;correctedAt:string};
+export function fetchDepartmentCorrectionHistory(id:string,token:string){
+ return authFetch<DepartmentCorrectionHistory[]>(`/api/finance/overview/invoice-lines/${id}/department-history`,token);
+}
+export function correctHistoricalExpense(id:string,facilityId:string,department:string,reason:string,token:string){
+ return authFetch<ExpenseCorrectionHistory>(`/api/finance/reconciliation/expenses/${id}`,token,
+  {method:'PUT',body:JSON.stringify({facilityId,department,reason})});
+}
+export function reviewFinancialDiscrepancy(expenseId:string,receiptId:string,decision:'FALSE_POSITIVE'|'CONFIRMED_DUPLICATE',reason:string,token:string){
+ return authFetch<void>(`/api/finance/reconciliation/discrepancies/${expenseId}/${receiptId}/review`,token,
+  {method:'POST',body:JSON.stringify({decision,reason})});
+}
+export type DiscrepancyReview = {decision:string;reason:string;reviewedBy:string;reviewedAt:string};
+export function fetchDiscrepancyHistory(expenseId:string,receiptId:string,token:string){
+ return authFetch<DiscrepancyReview[]>(`/api/finance/reconciliation/discrepancies/${expenseId}/${receiptId}/review`,token);
+}
 export type FinancialExportType = 'DEPARTMENT_REVENUE'|'DEPARTMENT_EXPENSE'|'PHARMACY_PROCUREMENT'|'LABORATORY_PROCUREMENT'|'GENERAL_EXPENSE'|'PROFIT_LOSS'|'MONTHLY_REPORTS';
 export async function downloadFinancialExport(facilityId:string,from:string,to:string,type:FinancialExportType,format:'csv'|'xlsx',department:string|null,token:string){
  const query=new URLSearchParams({facilityId,from,to,type,format});if(department)query.set('department',department);

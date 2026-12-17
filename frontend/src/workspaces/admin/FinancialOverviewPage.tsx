@@ -4,7 +4,7 @@ import { PageHeader } from '../../shared/components/PageHeader';
 import { FeedbackState } from '../../shared/components/FeedbackState';
 import { useAdminFacilityId } from '../../shared/auth/useFacilityScope';
 import { useAuth } from '../../shared/auth/AuthProvider';
-import { fetchFinancialOverview, fetchFinancialTrend, fetchRecentFinancialTransactions, fetchFinancialTransactions, fetchClinicPerformance, downloadFinancialExport, type FinancialExportType } from '../../shared/api/finance';
+import { fetchFinancialOverview, fetchFinancialTrend, fetchRecentFinancialTransactions, fetchFinancialTransactions, fetchClinicPerformance, fetchReconciliationCounts, downloadFinancialExport, type FinancialExportType } from '../../shared/api/finance';
 import { formatMoney } from '../../shared/format/money';
 import './FinancialOverviewPage.css';
 
@@ -26,6 +26,7 @@ export function FinancialOverviewPage({mode='overview'}:{mode?:'overview'|'expen
   const [exportType,setExportType]=useState<FinancialExportType>('DEPARTMENT_REVENUE'); const [exportError,setExportError]=useState(false);
   const range=useMemo(()=>dates(preset,customFrom,customTo),[preset,customFrom,customTo]);
   const report=useQuery({queryKey:['finance','overview',facilityId,range],queryFn:()=>fetchFinancialOverview(facilityId as string,range.from,range.to,accessToken as string),enabled:!!facilityId&&!!accessToken});
+  const reconciliation=useQuery({queryKey:['finance','reconciliation','counts',facilityId],queryFn:()=>fetchReconciliationCounts(facilityId as string,accessToken as string),enabled:!!facilityId&&!!accessToken});
   const trend=useQuery({queryKey:['finance','trend',facilityId,range],queryFn:()=>fetchFinancialTrend(facilityId as string,range.from,range.to,accessToken as string),enabled:!!facilityId&&!!accessToken});
   const recent=useQuery({queryKey:['finance','recent',facilityId],queryFn:()=>fetchRecentFinancialTransactions(facilityId as string,accessToken as string),enabled:!!facilityId&&!!accessToken});
   const transactions=useQuery({queryKey:['finance','transactions',facilityId,range,selected,transactionPage],queryFn:()=>fetchFinancialTransactions(facilityId as string,range.from,range.to,selected==='ALL'?null:selected,transactionPage*50,accessToken as string),enabled:!!facilityId&&!!accessToken});
@@ -44,6 +45,7 @@ export function FinancialOverviewPage({mode='overview'}:{mode?:'overview'|'expen
     {report.isLoading&&<FeedbackState loading>Loading financial report…</FeedbackState>}
     {report.isError&&<FeedbackState>Could not load the financial report.</FeedbackState>}
     {data&&<><p className="finance-basis">{range.from} to {range.to} · {data.monthlyStatus} · Provisional cash collections less recorded expenditure</p>
+      {reconciliation.data&&Object.values(reconciliation.data).some(count=>(count??0)>0)&&<p className="finance-warning" role="status">Historical reconciliation has unresolved records. This report may be incomplete; review the Historical Reconciliation tab under Expenses before financial closing.</p>}
       {data.pendingCostReceipts>0&&<p className="finance-warning" role="status">{data.pendingCostReceipts} stock receipt lines have pending purchase costs. Expenditure and balances are incomplete.</p>}
       {data.unclassifiedLines>0&&<p className="finance-warning" role="status">{data.unclassifiedLines} invoice lines need financial department review.</p>}
       {data.unassignedHistoricalExpenses>0&&<p className="finance-warning" role="status">{data.unassignedHistoricalExpenses} historical expenses have no confirmed facility and are excluded from this report.</p>}
