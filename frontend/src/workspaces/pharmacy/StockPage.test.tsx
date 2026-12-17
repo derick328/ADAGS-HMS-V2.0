@@ -9,7 +9,8 @@ vi.mock('../../shared/api/stockReports', () => ({
   fetchCurrentStock: async () => Array.from({ length: 16 }, (_, index) => ({
     itemId: `item-${index}`, itemCode: `DRG${index}`, itemName: `Medicine ${index + 1}`,
     batchId: `batch-${index}`, batchNumber: `B${index}`, expiryDate: '2030-12-01',
-    storeId: 'store-1', storeName: 'Main store', quantity: 10, availableQuantity: 10,
+    storeId: 'store-1', storeName: 'Main store', quantity: index === 0 ? 25 : 10, availableQuantity: index === 0 ? 25 : 10,
+    purchaseUnit: index === 0 ? 'PACK_10' : undefined, packageFactor: index === 0 ? 10 : undefined,
     baseUnit: 'TABLET', stockStatus: 'ACTIVE',
   })),
   fetchUnpricedStock: async () => [{ itemId: 'unpriced-1', itemCode: 'DRG42', itemName: 'Unpriced medicine',
@@ -23,9 +24,18 @@ describe('current stock pagination', () => {
     const table = await screen.findByRole('table', { name: 'Stock report' });
     await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(16));
     expect(within(table).queryByText('Medicine 16')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Current stock pages' })).getByRole('button', { name: 'Next' }));
     expect(within(table).getAllByRole('row')).toHaveLength(2);
     expect(within(table).getByText('Medicine 16')).toBeInTheDocument();
+  });
+
+  it('shows whole packages and loose units for an item in current stock', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><StockPage /></QueryClientProvider>);
+    const section = await screen.findByRole('region', { name: 'Item package totals' });
+    await waitFor(() => expect(within(section).getByText('PACK_10 = 10 TABLET')).toBeInTheDocument());
+    expect(within(section).getByText('5 TABLET')).toBeInTheDocument();
+    expect(within(section).getByText('25 TABLET')).toBeInTheDocument();
   });
 });
 

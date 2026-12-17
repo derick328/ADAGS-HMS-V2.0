@@ -24,7 +24,7 @@ import { formatDateTime } from '../../shared/format/date';
 import { StockInPage } from './StockInPage';
 import { StockDetailsEditor } from './StockDetailsEditor';
 import { StockAdjustmentsPage } from './StockAdjustmentsPage';
-import { stockTotalDisplay } from './stockDisplay';
+import { stockPackageTotals, stockTotalDisplay } from './stockDisplay';
 import { decimalQuantity } from '../../shared/quantity';
 import { ApiError } from '../../shared/api/client';
 import { requestStockAdjustment } from '../../shared/api/stockAdjustments';
@@ -182,6 +182,7 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
   const [storeFilter, setStoreFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(0);
+  const [packagePage, setPackagePage] = useState(0);
   const pageSize = 15;
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['stock-reports', 'current-stock'],
@@ -195,6 +196,10 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
   const pageRows = rows.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const packageTotals = stockPackageTotals(rows);
+  const packagePageCount = Math.max(1, Math.ceil(packageTotals.length / pageSize));
+  const currentPackagePage = Math.min(packagePage, packagePageCount - 1);
+  const visiblePackageTotals = packageTotals.slice(currentPackagePage * pageSize, (currentPackagePage + 1) * pageSize);
   const totalsByItem = new Map<string, CurrentStockResponse[]>();
   (data ?? []).filter((row) => !storeFilter || row.storeId === storeFilter).forEach((row) => {
     if (row.itemId) {
@@ -230,9 +235,9 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
   return (
     <>
     <div className="stock-toolbar">
-      <label>Search medicine <SearchField value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} onClear={() => { setSearch(''); setPage(0); }} placeholder="Name or code" /></label>
-      <DropdownSelect label="Store" value={storeFilter} onChange={(value) => { setStoreFilter(value); setPage(0); }} options={[{ value: '', label: 'All authorized stores' }, ...[...new Map((data ?? []).filter((row) => row.storeId).map((row) => [row.storeId, row.storeName])).entries()].map(([id, name]) => ({ value: id ?? '', label: name ?? id ?? 'Store' }))]} />
-      <DropdownSelect label="Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(0); }} options={[{ value: '', label: 'All statuses' }, ...[...new Set((data ?? []).map((row) => row.stockStatus).filter((status): status is string => Boolean(status)))].map((status) => ({ value: status, label: status }))]} />
+      <label>Search medicine <SearchField value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); setPackagePage(0); }} onClear={() => { setSearch(''); setPage(0); setPackagePage(0); }} placeholder="Name or code" /></label>
+      <DropdownSelect label="Store" value={storeFilter} onChange={(value) => { setStoreFilter(value); setPage(0); setPackagePage(0); }} options={[{ value: '', label: 'All authorized stores' }, ...[...new Map((data ?? []).filter((row) => row.storeId).map((row) => [row.storeId, row.storeName])).entries()].map(([id, name]) => ({ value: id ?? '', label: name ?? id ?? 'Store' }))]} />
+      <DropdownSelect label="Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(0); setPackagePage(0); }} options={[{ value: '', label: 'All statuses' }, ...[...new Set((data ?? []).map((row) => row.stockStatus).filter((status): status is string => Boolean(status)))].map((status) => ({ value: status, label: status }))]} />
     </div>
     {editing && !deleting && editing.batchId && <StockDetailsEditor key={editing.batchId} batchId={editing.batchId} />}
     {editing && <section className="stock-in-card" aria-label={deleting ? 'Request stock deletion' : 'Edit stock'}>
@@ -260,6 +265,28 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
         <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
       </div>
     </section>}
+    <section className="stock-in-card" aria-label="Item package totals">
+      <h3>Item package totals</h3>
+      <p>Packages on hand across matching batches. Different pack sizes and stores are listed separately; loose units are shown alongside whole packages.</p>
+      {isLoading ? <FeedbackState loading>Loading package totals…</FeedbackState> :
+        isError ? <FeedbackState>Could not load package totals.</FeedbackState> :
+        packageTotals.length > 0 ? <TableRegion label="Item package totals"><table className="table">
+        <thead><tr><th>Item</th><th>Store</th><th>Package</th><th>Whole packages</th><th>Loose units</th><th>Total base units</th></tr></thead>
+        <tbody>{visiblePackageTotals.map((total) => <tr key={`${total.itemId}-${total.storeId}-${total.purchaseUnit ?? ''}-${total.packageFactor ?? ''}`}>
+          <td>{total.itemName} <span style={{ color: 'var(--text-muted)' }}>· {total.itemCode}</span></td>
+          <td>{total.storeName}</td>
+          <td>{total.purchaseUnit ? `${total.purchaseUnit} = ${total.packageFactor} ${total.baseUnit}` : 'No package conversion recorded'}</td>
+          <td className="tabular">{total.wholePackages ?? '—'}</td>
+          <td className="tabular">{total.looseBase} {total.baseUnit}</td>
+          <td className="tabular">{total.totalBase} {total.baseUnit}</td>
+        </tr>)}</tbody>
+      </table></TableRegion> : <p>No stock packages match these filters.</p>}
+      {packageTotals.length > pageSize && <nav className="stock-in-actions" aria-label="Item package total pages">
+        <button type="button" className="btn btn-secondary" disabled={currentPackagePage === 0} onClick={() => setPackagePage(currentPackagePage - 1)}>Previous</button>
+        <span>Page {currentPackagePage + 1} of {packagePageCount}</span>
+        <button type="button" className="btn btn-secondary" disabled={currentPackagePage + 1 >= packagePageCount} onClick={() => setPackagePage(currentPackagePage + 1)}>Next</button>
+      </nav>}
+    </section>
     <TableShell isLoading={isLoading} isError={isError} onRetry={() => void refetch()} isEmpty={rows.length === 0} emptyMessage={search || storeFilter || statusFilter ? 'No stock matches these filters.' : 'No stock on hand.'} action={canRestock && !search && !storeFilter && !statusFilter ? <button type="button" className="btn btn-primary" onClick={onStockIn}>Stock in</button> : undefined}>
       <thead>
         <tr>

@@ -1,10 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { stockTotalDisplay } from './stockDisplay';
+import { stockPackageTotals, stockTotalDisplay } from './stockDisplay';
 import type { CurrentStockResponse } from '../../shared/api/stockReports';
 
 const row = (overrides: Partial<CurrentStockResponse>): CurrentStockResponse => ({
-  itemId: 'medicine-1', quantity: 0, baseUnit: 'mL', form: 'SYRUP',
+  itemId: 'medicine-1', itemName: 'Medicine', itemCode: 'MED', storeId: 'store-1',
+  storeName: 'Main pharmacy', quantity: 0, baseUnit: 'mL', form: 'SYRUP',
   purchaseUnit: 'BOTTLE_100', packageFactor: 100, ...overrides,
+});
+
+describe('item package totals', () => {
+  it('combines matching batches and keeps different package sizes separate', () => {
+    const totals = stockPackageTotals([
+      row({ quantity: 125 }), row({ quantity: 100 }),
+      row({ quantity: 30, purchaseUnit: 'BOTTLE_30', packageFactor: 30 }),
+    ]);
+    expect(totals).toEqual(expect.arrayContaining([
+      expect.objectContaining({ purchaseUnit: 'BOTTLE_100', totalBase: 225,
+        wholePackages: 2, looseBase: 25 }),
+      expect.objectContaining({ purchaseUnit: 'BOTTLE_30', totalBase: 30,
+        wholePackages: 1, looseBase: 0 }),
+    ]));
+  });
+
+  it('shows unpackaged stock as loose units and separates stores', () => {
+    const totals = stockPackageTotals([
+      row({ quantity: 40, purchaseUnit: undefined, packageFactor: undefined }),
+      row({ quantity: 100, storeId: 'store-2', storeName: 'Other store' }),
+    ]);
+    expect(totals).toHaveLength(2);
+    expect(totals).toContainEqual(expect.objectContaining({ storeId: 'store-1',
+      wholePackages: null, looseBase: 40 }));
+    expect(totals).toContainEqual(expect.objectContaining({ storeId: 'store-2',
+      wholePackages: 1, looseBase: 0 }));
+  });
 });
 
 describe('current stock totals', () => {
