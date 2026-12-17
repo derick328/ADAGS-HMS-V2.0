@@ -20,6 +20,7 @@ const NAV: NavGroup[] = [
   ] },
   { title: 'Accounting & Finance', items: [
     { to: '/admin/financial-overview', label: 'Financial Overview', icon: ChartNoAxesCombined, permission: 'FINANCIAL_REPORT_READ' },
+    { to: '/admin/financial-mappings', label: 'Department Mappings', icon: Tags, permission: 'FINANCIAL_MAPPING_MANAGE' },
     { to: '/admin/revenue', label: 'Revenue Analytics', icon: CreditCard, permission: 'FINANCIAL_REPORT_READ' },
     { to: '/admin/expenses', label: 'Expenses', icon: FileSpreadsheet, permission: 'FINANCIAL_REPORT_READ' },
     { to: '/admin/profit-and-loss', label: 'Profit & Loss', icon: ChartNoAxesCombined, permission: 'FINANCIAL_REPORT_READ' },

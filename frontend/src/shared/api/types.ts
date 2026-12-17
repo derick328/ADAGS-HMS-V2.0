@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-receipts/{id}/lines/{lineId}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["amend"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-receipts/drafts/{id}": {
         parameters: {
             query?: never;
@@ -194,7 +210,7 @@ export interface paths {
          */
         put: operations["updateItem"];
         post?: never;
-        delete?: never;
+        delete: operations["archiveItem"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1289,7 +1305,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["amend"];
+        post: operations["amend_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2780,6 +2796,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock-receipts/for-batch/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["forBatch"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5100,6 +5132,29 @@ export interface components {
             hodUnitId?: string;
             vacateHodUnitIds?: string[];
         };
+        Details: {
+            /** Format: uuid */
+            supplierId?: string;
+            invoiceNumber?: string;
+            deliveryNoteNumber?: string;
+            /** Format: date */
+            invoiceDate?: string;
+            /** Format: date */
+            deliveryDate?: string;
+            receiptNotes?: string;
+            batchNumber?: string;
+            /** Format: date */
+            expiryDate?: string;
+            discrepancyReason?: string;
+            lineNotes?: string;
+            /** Format: int32 */
+            orderedQuantity?: number;
+            /** Format: int64 */
+            unitPurchaseCostMinor?: number;
+            /** Format: int32 */
+            expectedRevision?: number;
+            amendmentReason?: string;
+        };
         JsonNode: Record<string, never>;
         SaveDraft: {
             /** Format: uuid */
@@ -5795,6 +5850,8 @@ export interface components {
             currencyCode?: string;
             /** Format: date-time */
             confirmedAt?: string;
+            /** Format: int32 */
+            revision?: number;
             lines?: components["schemas"]["LineResult"][];
         };
         RestockRequest: {
@@ -7864,6 +7921,11 @@ export interface components {
             /** Format: double */
             availableQuantity?: number;
         };
+        ReceiptForBatch: {
+            receipt?: components["schemas"]["Receipt"];
+            /** Format: uuid */
+            lineId?: string;
+        };
         Movement: {
             /** Format: uuid */
             id?: string;
@@ -9484,6 +9546,31 @@ export interface operations {
             };
         };
     };
+    amend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Details"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get: {
         parameters: {
             query?: never;
@@ -9929,6 +10016,26 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateCatalogItemRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    archiveItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -12006,7 +12113,7 @@ export interface operations {
             };
         };
     };
-    amend: {
+    amend_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -14585,6 +14692,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Receipt"];
+                };
+            };
+        };
+    };
+    forBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReceiptForBatch"];
                 };
             };
         };

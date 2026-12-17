@@ -98,3 +98,68 @@ export function fetchFinancialTrend(facilityId:string,from:string,to:string,toke
  const query=new URLSearchParams({facilityId,from,to});return authFetch<MonthlyTrend[]>(`/api/finance/overview/trend?${query}`,token);
 }
 export function fetchRecentFinancialTransactions(facilityId:string,token:string){return authFetch<RecentTransaction[]>(`/api/finance/overview/recent?facilityId=${facilityId}`,token);}
+export function fetchPendingProcurement(facilityId:string,offset:number,token:string,includeCosted=false) {
+  const query=new URLSearchParams({facilityId,limit:'50',offset:String(offset)});
+  if(!includeCosted) query.set('status','PENDING_COST');
+  return authFetch<Procurement[]>(`/api/finance/overview/procurement?${query}`,token);
+}
+export function correctProcurementCost(id:string,unitPurchaseCostMinor:number,reason:string,token:string) {
+  return authFetch<{procurementId:string;unitPurchaseCostMinor:number;totalCostMinor:number;costingStatus:string}>(
+    `/api/finance/overview/procurement/${id}/cost`,token,
+    {method:'PUT',body:JSON.stringify({unitPurchaseCostMinor,reason})});
+}
+export type CostChange = {previousUnitCostMinor:number|null;correctedUnitCostMinor:number;previousTotalCostMinor:number|null;correctedTotalCostMinor:number;reason:string;correctedBy:string;correctedAt:string};
+export function fetchCostHistory(id:string,token:string) {
+  return authFetch<CostChange[]>(`/api/finance/overview/procurement/${id}/cost-history`,token);
+}
+export type FinancialTransaction = {source:string;id:string;reference:string;title:string;department:string|null;amountMinor:number;occurredAt:string};
+export function fetchFinancialTransactions(facilityId:string,from:string,to:string,department:string|null,offset:number,token:string){
+  const query=new URLSearchParams({facilityId,from,to,limit:'50',offset:String(offset)});
+  if(department)query.set('department',department);
+  return authFetch<FinancialTransaction[]>(`/api/finance/overview/transactions?${query}`,token);
+}
+export type ClinicPerformance = {clinicalDepartmentId:string|null;clinicName:string;billedMinor:number;collectedMinor:number;revenueTransactions:number};
+export function fetchClinicPerformance(facilityId:string,from:string,to:string,token:string){
+  const query=new URLSearchParams({facilityId,from,to});
+  return authFetch<ClinicPerformance[]>(`/api/finance/overview/clinics?${query}`,token);
+}
+export type MonthReport = {month:string;collectedRevenueMinor:number;expenditureMinor:number;provisionalBalanceMinor:number;taxStatus:string;finalizedNetProfitMinor:number|null;status:string;pendingCosts:number;unclassifiedRevenue:number;unassignedHistoricalExpenses:number;pendingAdjustments:number;appliedRefundsMinor:number;reconciliationStatus:string};
+export type MonthReview = {id:string;reviewedBy:string;reviewedAt:string;pendingCosts:number;unclassifiedRevenue:number;unassignedExpenses:number;unresolvedAdjustments:number;note:string};
+export function fetchFinancialMonths(facilityId:string,year:number,token:string){
+ const query=new URLSearchParams({facilityId,year:String(year)});
+ return authFetch<MonthReport[]>(`/api/finance/months?${query}`,token);
+}
+export function fetchFinancialMonthReviews(facilityId:string,month:string,token:string){
+ return authFetch<MonthReview[]>(`/api/finance/months/${month}/reviews?facilityId=${facilityId}`,token);
+}
+export function reviewFinancialMonth(facilityId:string,month:string,note:string,token:string){
+ return authFetch<{reviewId:string;report:MonthReport}>(`/api/finance/months/${month}/reviews`,token,{method:'POST',body:JSON.stringify({facilityId,note})});
+}
+export type CatalogueMapping = {serviceItemId:string;code:string;name:string;category:string;department:string|null;override:boolean};
+export type InvoiceLineMapping = {invoiceLineId:string;invoiceNumber:string;itemName:string;department:string|null;billedMinor:number;createdAt:string};
+export function fetchFinancialMappings(search:string,department:string,unclassified:boolean,offset:number,token:string){
+ const query=new URLSearchParams({search,unclassified:String(unclassified),limit:'50',offset:String(offset)});
+ if(department)query.set('department',department);
+ return authFetch<CatalogueMapping[]>(`/api/finance/overview/mappings?${query}`,token);
+}
+export function saveFinancialMapping(serviceItemId:string,department:string,reason:string,token:string){
+ return authFetch<CatalogueMapping>(`/api/finance/overview/mappings/${serviceItemId}`,token,
+ {method:'PUT',body:JSON.stringify({serviceItemId,department,reason})});
+}
+export function fetchInvoiceLineMappings(facilityId:string,search:string,unclassified:boolean,offset:number,token:string){
+ const query=new URLSearchParams({facilityId,search,unclassified:String(unclassified),limit:'50',offset:String(offset)});
+ return authFetch<InvoiceLineMapping[]>(`/api/finance/overview/invoice-lines?${query}`,token);
+}
+export function correctInvoiceLineDepartment(id:string,department:string,reason:string,token:string){
+ return authFetch<void>(`/api/finance/overview/invoice-lines/${id}/department`,token,
+ {method:'PUT',body:JSON.stringify({department,reason})});
+}
+export type FinancialExportType = 'DEPARTMENT_REVENUE'|'DEPARTMENT_EXPENSE'|'PHARMACY_PROCUREMENT'|'LABORATORY_PROCUREMENT'|'GENERAL_EXPENSE'|'PROFIT_LOSS'|'MONTHLY_REPORTS';
+export async function downloadFinancialExport(facilityId:string,from:string,to:string,type:FinancialExportType,format:'csv'|'xlsx',department:string|null,token:string){
+ const query=new URLSearchParams({facilityId,from,to,type,format});if(department)query.set('department',department);
+ const response=await fetch(`/api/finance/exports?${query}`,{headers:{Authorization:`Bearer ${token}`},credentials:'include'});
+ if(!response.ok)throw new Error(`Export failed: ${response.status}`);
+ const blob=await response.blob();const url=URL.createObjectURL(blob);
+ const anchor=document.createElement('a');anchor.href=url;anchor.download=`adags-finance-${type.toLowerCase()}-${from}-${to}.${format}`;
+ document.body.append(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+}

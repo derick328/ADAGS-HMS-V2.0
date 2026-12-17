@@ -32,6 +32,9 @@ import { ProfilePage } from './workspaces/admin/ProfilePage';
 import { RevenuePage } from './workspaces/admin/RevenuePage';
 import { FinancialOverviewPage } from './workspaces/admin/FinancialOverviewPage';
 import { ExpensesPage } from './workspaces/admin/ExpensesPage';
+import {MonthlyFinancialReportsPage} from './workspaces/admin/MonthlyFinancialReportsPage';
+import {ProfitLossPage} from './workspaces/admin/ProfitLossPage';
+import {FinancialMappingsPage} from './workspaces/admin/FinancialMappingsPage';
 import { TheatresPage } from './workspaces/admin/TheatresPage';
 import { TatPage } from './workspaces/admin/TatPage';
 import { UsersPage } from './workspaces/admin/UsersPage';
@@ -138,9 +141,10 @@ export function App() {
         <Route path="laboratory-inventory" element={<LaboratoryInventoryPage />} />
         <Route path="revenue" element={<RevenuePage />} />
         <Route path="financial-overview" element={<FinancialOverviewPage />} />
+        <Route path="financial-mappings" element={<FinancialMappingsPage />} />
         <Route path="expenses" element={<ExpensesPage />} />
-        <Route path="profit-and-loss" element={<FinancialOverviewPage mode="profit" />} />
-        <Route path="monthly-financial-reports" element={<FinancialOverviewPage mode="monthly" />} />
+        <Route path="profit-and-loss" element={<ProfitLossPage />} />
+        <Route path="monthly-financial-reports" element={<MonthlyFinancialReportsPage />} />
         <Route path="taxes" element={<ComingSoon title="Taxes" />} />
         <Route path="payment-bypass-waivers" element={<PaymentBypassWaiverPage />} />
         <Route path="patients" element={<PatientsPage />} />

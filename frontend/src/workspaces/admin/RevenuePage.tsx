@@ -44,6 +44,7 @@ import {
 } from '../../shared/components/charts/dateRange';
 import { TrendAreaChart } from '../../shared/components/charts/TrendAreaChart';
 import { formatMoney } from '../../shared/format/money';
+import { FinancialOverviewPage } from './FinancialOverviewPage';
 
 // 18-admin.md §6 + §10. Revenue reports and approval queues share their
 // data hooks, but render on separate admin routes. The analytics are
@@ -501,6 +502,7 @@ export function RevenuePage({ approvalsOnly = false }: { approvalsOnly?: boolean
           />
         )}
       </section>}
+      {!approvalsOnly && canReadReports && <FinancialOverviewPage mode="revenue" />}
     </div>
   );
 }
