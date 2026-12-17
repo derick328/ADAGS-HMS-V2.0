@@ -47,6 +47,33 @@ paths:
       responses:
         "200":
           description: OK
+  /api/stock-receipts/{id}/lines/{lineId}/details:
+    put:
+      tags:
+      - stock-receipt-controller
+      operationId: amend
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Details"
+        required: true
+      responses:
+        "204":
+          description: No Content
   /api/stock-receipts/drafts/{id}:
     get:
       tags:
@@ -470,6 +497,20 @@ paths:
           description: No Content
       security:
       - bearerAuth: []
+    delete:
+      tags:
+      - catalog-import-controller
+      operationId: archiveItem
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/admin/catalog/items/{itemId}/price:
     put:
       tags:
@@ -2246,7 +2287,7 @@ paths:
     post:
       tags:
       - lab-result-controller
-      operationId: amend
+      operationId: amend_1
       parameters:
       - name: id
         in: path
@@ -4652,6 +4693,25 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Receipt"
+  /api/stock-receipts/for-batch/{batchId}:
+    get:
+      tags:
+      - stock-receipt-controller
+      operationId: forBatch
+      parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReceiptForBatch"
   /api/stock-receipts/drafts:
     get:
       tags:
@@ -7826,6 +7886,44 @@ components:
           items:
             type: string
             format: uuid
+    Details:
+      type: object
+      properties:
+        supplierId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        deliveryNoteNumber:
+          type: string
+        invoiceDate:
+          type: string
+          format: date
+        deliveryDate:
+          type: string
+          format: date
+        receiptNotes:
+          type: string
+        batchNumber:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        discrepancyReason:
+          type: string
+        lineNotes:
+          type: string
+        orderedQuantity:
+          type: integer
+          format: int32
+        unitPurchaseCostMinor:
+          type: integer
+          format: int64
+        expectedRevision:
+          type: integer
+          format: int32
+        amendmentReason:
+          type: string
     JsonNode:
       type: object
     SaveDraft:
@@ -9187,6 +9285,9 @@ components:
         confirmedAt:
           type: string
           format: date-time
+        revision:
+          type: integer
+          format: int32
         lines:
           type: array
           items:
@@ -13290,6 +13391,14 @@ components:
         availableQuantity:
           type: number
           format: double
+    ReceiptForBatch:
+      type: object
+      properties:
+        receipt:
+          $ref: "#/components/schemas/Receipt"
+        lineId:
+          type: string
+          format: uuid
     Movement:
       type: object
       properties:

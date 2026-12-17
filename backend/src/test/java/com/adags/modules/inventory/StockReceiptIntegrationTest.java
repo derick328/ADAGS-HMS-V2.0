@@ -94,6 +94,16 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
 
         var pending = adjustments.requestAtStore(batch, store, "DELETE_BATCH", -8,
                 "Duplicate stock entry", UUID.randomUUID().toString(), requester, 8d, 8d);
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO stock_adjustment
+                  (batch_id, item_id, store_id, adjustment_type, quantity_delta,
+                   reason, requested_by, idempotency_key)
+                VALUES (:batch, :item, :store, 'DELETE_BATCH', -8,
+                        'Missing count baseline', :actor, :key)
+                """, new MapSqlParameterSource().addValue("batch", batch).addValue("item", medicine)
+                .addValue("store", store).addValue("actor", requester)
+                .addValue("key", UUID.randomUUID().toString())))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThat(balances.quantityOnHand(batch)).isEqualTo(8);
         assertThatThrownBy(() -> adjustments.review(pending.id(), true, null, requester))
                 .hasMessageContaining("second person");

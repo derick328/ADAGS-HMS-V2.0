@@ -142,11 +142,15 @@ class WardChargeAccrualServiceTest extends IntegrationTestSupport {
         UUID generalBedId = bedRepository.insert(new Bed(null, generalWardId, "G1", "STANDARD", BedStatus.AVAILABLE, null)).id();
         UUID privateBedId = bedRepository.insert(new Bed(null, privateWardId, "P1", "STANDARD", BedStatus.AVAILABLE, null)).id();
 
-        // A single window entirely in the past: admitted 50h ago, moved
-        // from general to private 40h ago — both fall inside the first
-        // elapsed boundary window.
+        // Put the transfer inside the first actual 10:00 boundary window.
+        // Relative hour offsets can put it after that boundary, depending
+        // on the time this test runs.
         Instant admittedAt = Instant.now(clock).minus(Duration.ofHours(50));
-        Instant transferredAt = Instant.now(clock).minus(Duration.ofHours(40));
+        Instant effectiveStart = BedDayCalculator.effectiveStart(admittedAt, FACILITY_ZONE);
+        Instant firstBoundary = BedDayCalculator.boundariesToPost(
+                effectiveStart, Instant.now(clock), FACILITY_ZONE).getFirst();
+        Instant transferredAt = effectiveStart.plus(
+                Duration.between(effectiveStart, firstBoundary).dividedBy(2));
         UUID admissionId = insertFixtureAdmission(admittedAt);
         insertFixtureBedAssignment(admissionId, generalBedId, admittedAt, transferredAt);
         insertFixtureBedAssignment(admissionId, privateBedId, transferredAt, null);
