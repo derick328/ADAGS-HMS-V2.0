@@ -49,7 +49,8 @@ class ExpenseLifecycleTest extends IntegrationTestSupport {
 
     @AfterEach
     void cleanUp() {
-        jdbcTemplate.update("TRUNCATE expense", new MapSqlParameterSource());
+        jdbcTemplate.update("TRUNCATE financial_expense_correction, financial_discrepancy_review, expense",
+                new MapSqlParameterSource());
     }
 
     @Test

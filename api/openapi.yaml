@@ -347,6 +347,31 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Association"
+  /api/finance/reconciliation/expenses/{id}:
+    put:
+      tags:
+      - historical-reconciliation-controller
+      operationId: correctExpense
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseCorrection"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Change"
   /api/finance/overview/procurement/{id}/cost:
     put:
       tags:
@@ -2790,6 +2815,59 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/InvoiceResponse"
+  /api/finance/reconciliation/discrepancies/{expenseId}/{receiptId}/review:
+    get:
+      tags:
+      - historical-reconciliation-controller
+      operationId: discrepancyHistory
+      parameters:
+      - name: expenseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: receiptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DiscrepancyReview"
+    post:
+      tags:
+      - historical-reconciliation-controller
+      operationId: reviewDiscrepancy
+      parameters:
+      - name: expenseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: receiptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
   /api/finance/payroll/batches:
     post:
       tags:
@@ -4186,7 +4264,7 @@ paths:
     get:
       tags:
       - wound-care-controller
-      operationId: list_18
+      operationId: list_19
       parameters:
       - name: admissionId
         in: path
@@ -4257,7 +4335,7 @@ paths:
     get:
       tags:
       - shift-handover-controller
-      operationId: list_19
+      operationId: list_20
       parameters:
       - name: admissionId
         in: path
@@ -6539,6 +6617,89 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/InsuranceSchemeResponse"
+  /api/finance/reconciliation:
+    get:
+      tags:
+      - historical-reconciliation-controller
+      operationId: list_15
+      parameters:
+      - name: facilityId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Issue"
+  /api/finance/reconciliation/expenses/{id}/history:
+    get:
+      tags:
+      - historical-reconciliation-controller
+      operationId: history_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Change"
+  /api/finance/reconciliation/counts:
+    get:
+      tags:
+      - historical-reconciliation-controller
+      operationId: counts
+      parameters:
+      - name: facilityId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: integer
+                  format: int64
   /api/finance/payroll/preview:
     get:
       tags:
@@ -6908,6 +7069,27 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/InvoiceLineMapping"
+  /api/finance/overview/invoice-lines/{id}/department-history:
+    get:
+      tags:
+      - financial-overview-controller
+      operationId: departmentHistory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DepartmentChange"
   /api/finance/overview/clinics:
     get:
       tags:
@@ -6945,7 +7127,7 @@ paths:
     get:
       tags:
       - financial-month-controller
-      operationId: list_15
+      operationId: list_16
       parameters:
       - name: facilityId
         in: query
@@ -7399,7 +7581,7 @@ paths:
     get:
       tags:
       - department-controller
-      operationId: list_16
+      operationId: list_17
       responses:
         "200":
           description: OK
@@ -7645,7 +7827,7 @@ paths:
     get:
       tags:
       - receivables-controller
-      operationId: list_17
+      operationId: list_18
       parameters:
       - name: payerCategory
         in: query
@@ -7927,7 +8109,7 @@ paths:
     get:
       tags:
       - medication-administration-controller
-      operationId: list_20
+      operationId: list_21
       parameters:
       - name: admissionId
         in: path
@@ -7969,7 +8151,7 @@ paths:
     get:
       tags:
       - ward-alert-notification-controller
-      operationId: list_21
+      operationId: list_22
       parameters:
       - name: admissionId
         in: path
@@ -8416,7 +8598,7 @@ paths:
     get:
       tags:
       - catalog-import-controller
-      operationId: list_22
+      operationId: list_23
       responses:
         "200":
           description: OK
@@ -8699,6 +8881,43 @@ components:
         defaultQuantity:
           type: number
           format: double
+    ExpenseCorrection:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        department:
+          type: string
+        reason:
+          type: string
+    Change:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        expenseId:
+          type: string
+          format: uuid
+        previousFacilityId:
+          type: string
+          format: uuid
+        correctedFacilityId:
+          type: string
+          format: uuid
+        previousDepartment:
+          type: string
+        correctedDepartment:
+          type: string
+        reason:
+          type: string
+        correctedBy:
+          type: string
+          format: uuid
+        correctedAt:
+          type: string
+          format: date-time
     CostCorrection:
       type: object
       properties:
@@ -11716,6 +11935,13 @@ components:
         expectedVersion:
           type: integer
           format: int32
+    ReviewRequest:
+      type: object
+      properties:
+        decision:
+          type: string
+        reason:
+          type: string
     GeneratePayrollBatchRequest:
       type: object
       properties:
@@ -11803,14 +12029,6 @@ components:
           - MOBILE_MONEY
           - BANK_TRANSFER
           - CHEQUE
-    ReviewRequest:
-      type: object
-      properties:
-        facilityId:
-          type: string
-          format: uuid
-        note:
-          type: string
     MonthReport:
       type: object
       properties:
@@ -15996,6 +16214,45 @@ components:
           type: string
         name:
           type: string
+    Issue:
+      type: object
+      properties:
+        kind:
+          type: string
+        id:
+          type: string
+          format: uuid
+        relatedId:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        description:
+          type: string
+        department:
+          type: string
+        amountMinor:
+          type: integer
+          format: int64
+        financialDate:
+          type: string
+          format: date
+    DiscrepancyReview:
+      type: object
+      properties:
+        decision:
+          type: string
+        reason:
+          type: string
+        reviewedBy:
+          type: string
+          format: uuid
+        reviewedAt:
+          type: string
+          format: date-time
     PayrollBatchPreviewResponse:
       type: object
       properties:
@@ -16278,6 +16535,21 @@ components:
           type: integer
           format: int64
         createdAt:
+          type: string
+          format: date-time
+    DepartmentChange:
+      type: object
+      properties:
+        previousDepartment:
+          type: string
+        correctedDepartment:
+          type: string
+        reason:
+          type: string
+        correctedBy:
+          type: string
+          format: uuid
+        correctedAt:
           type: string
           format: date-time
     ClinicPerformance:
