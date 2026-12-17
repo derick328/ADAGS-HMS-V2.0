@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 public record RecordExpenseRequest(
         @NotBlank String title,
@@ -19,6 +20,8 @@ public record RecordExpenseRequest(
         String notes,
         String receiptFileKey,
         boolean recurring,
-        ExpenseFrequency frequency
+        ExpenseFrequency frequency,
+        String financialDepartment,
+        UUID facilityId
 ) {
 }

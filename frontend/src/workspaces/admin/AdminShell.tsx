@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { type LucideIcon, ChevronDown, ClipboardList, Clock3, CreditCard, Hospital, LayoutDashboard, LogOut, Menu, Package, Settings, Tags, UserRound, UserRoundCog, Users, X } from 'lucide-react';
+import { type LucideIcon, ChevronDown, ClipboardList, Clock3, CreditCard, ChartNoAxesCombined, FileSpreadsheet, Hospital, LayoutDashboard, LogOut, Menu, Package, Settings, Tags, UserRound, UserRoundCog, Users, X } from 'lucide-react';
 import { WorkspaceBrand } from '../../shared/components/WorkspaceBrand';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { useMe } from '../../shared/auth/useMe';
@@ -18,14 +18,19 @@ const NAV: NavGroup[] = [
     { to: '/admin/imported-patients', label: 'Imported patients', icon: Users, permission: 'PATIENT_SEARCH' },
     { to: '/admin/tat', label: 'Turnaround time', icon: Clock3, permission: 'TAT_ANALYTICS_READ' },
   ] },
-  { title: 'Finance', items: [
+  { title: 'Accounting & Finance', items: [
+    { to: '/admin/financial-overview', label: 'Financial Overview', icon: ChartNoAxesCombined, permission: 'FINANCIAL_REPORT_READ' },
+    { to: '/admin/revenue', label: 'Revenue Analytics', icon: CreditCard, permission: 'FINANCIAL_REPORT_READ' },
+    { to: '/admin/expenses', label: 'Expenses', icon: FileSpreadsheet, permission: 'FINANCIAL_REPORT_READ' },
+    { to: '/admin/profit-and-loss', label: 'Profit & Loss', icon: ChartNoAxesCombined, permission: 'FINANCIAL_REPORT_READ' },
+    { to: '/admin/taxes', label: 'Taxes', icon: FileSpreadsheet, permission: 'FINANCIAL_REPORT_READ' },
+    { to: '/admin/monthly-financial-reports', label: 'Monthly Financial Reports', icon: FileSpreadsheet, permission: 'FINANCIAL_REPORT_READ' },
     { to: '/admin/approvals-and-proposals', label: 'Approvals and proposals', icon: ClipboardList },
     { to: '/admin/pricing', label: 'Catalogue and pricing', icon: Tags, permission: 'CATALOG_IMPORT' },
-    { to: '/admin/revenue', label: 'Revenue analytics', icon: CreditCard, permission: 'FINANCIAL_REPORT_READ' },
-    { to: '/admin/laboratory-inventory', label: 'Laboratory Inventory', icon: Package, permission: 'LAB_INVENTORY_REPORT' },
     { to: '/admin/payment-bypass-waivers', label: 'Payment bypass waivers', icon: CreditCard, permission: 'PAYMENT_BYPASS_WAIVE' },
   ], collapsible: true },
   { title: 'Hospital management', items: [
+    { to: '/admin/laboratory-inventory', label: 'Laboratory Inventory', icon: Package, permission: 'LAB_INVENTORY_REPORT' },
     { to: '/admin/users', label: 'Users & staff', icon: UserRoundCog, permission: 'USER_MANAGE' },
     { to: '/admin/departments', label: 'Clinical departments', icon: Hospital, permission: 'USER_MANAGE' },
     { to: '/admin/theatres', label: 'Theatres', icon: Hospital, permission: 'THEATRE_MANAGE' },

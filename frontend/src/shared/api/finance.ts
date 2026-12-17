@@ -73,3 +73,28 @@ export function fetchReceivablesOverview(
 ): Promise<ReceivablesOverview> {
   return authFetch(`/api/reporting/receivables-overview?facilityId=${facilityId}`, accessToken);
 }
+
+export type DepartmentSummary = {department:string;billedMinor:number;collectedMinor:number;outstandingMinor:number;expensesMinor:number;balanceMinor:number;revenueTransactions:number;expenseTransactions:number};
+export type FinancialOverview = {from:string;to:string;currencyCode:string;billedMinor:number;collectedMinor:number;outstandingMinor:number;expensesMinor:number;provisionalBalanceMinor:number;generalExpensesMinor:number;pendingCostReceipts:number;unclassifiedLines:number;unassignedHistoricalExpenses:number;monthlyStatus:string;finalizedNetProfitMinor:number|null;departments:DepartmentSummary[]};
+export type Expense = {id:string;title:string;category:string;department:string;amountMinor:number;expenseDate:string;paidTo:string;status:string};
+export function fetchFinancialOverview(facilityId:string,from:string,to:string,token:string) {
+  const query=new URLSearchParams({facilityId,from,to});
+  return authFetch<FinancialOverview>(`/api/finance/overview?${query}`,token);
+}
+export function fetchExpenses(facilityId:string,status:string,token:string) {
+  const query=new URLSearchParams({facilityId,status});
+  return authFetch<Expense[]>(`/api/finance/overview/manual-expenses?${query}`,token);
+}
+export function createExpense(input:Record<string,unknown>,token:string) {
+  return authFetch<Expense>('/api/finance/expenses',token,{method:'POST',body:JSON.stringify(input)});
+}
+export type Procurement = {id:string;department:string;itemName:string;receiptNumber:string;batchNumber:string;supplier:string|null;quantity:number;purchaseUnit:string;unitPurchaseCostMinor:number|null;totalCostMinor:number|null;costingStatus:string;receivedAt:string;recordedBy:string};
+export function fetchProcurement(facilityId:string,token:string) {
+  return authFetch<Procurement[]>(`/api/finance/overview/procurement?facilityId=${facilityId}`,token);
+}
+export type MonthlyTrend = {month:string;collectedMinor:number;expensesMinor:number;balanceMinor:number};
+export type RecentTransaction = {source:string;id:string;reference:string;department:string|null;amountMinor:number;occurredAt:string};
+export function fetchFinancialTrend(facilityId:string,from:string,to:string,token:string){
+ const query=new URLSearchParams({facilityId,from,to});return authFetch<MonthlyTrend[]>(`/api/finance/overview/trend?${query}`,token);
+}
+export function fetchRecentFinancialTransactions(facilityId:string,token:string){return authFetch<RecentTransaction[]>(`/api/finance/overview/recent?facilityId=${facilityId}`,token);}

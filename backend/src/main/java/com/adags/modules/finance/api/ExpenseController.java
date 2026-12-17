@@ -12,6 +12,10 @@ import com.adags.modules.finance.domain.ExpenseRepository;
 import com.adags.modules.finance.domain.ExpenseStatus;
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuthorizationService;
+import com.adags.shared.authz.AuditRecorder;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.transaction.annotation.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -41,6 +45,8 @@ public class ExpenseController {
     private final WithdrawExpenseService withdrawExpenseService;
     private final ExpenseRepository expenseRepository;
     private final AuthorizationService authorizationService;
+    private final NamedParameterJdbcTemplate jdbc;
+    private final AuditRecorder audit;
 
     public ExpenseController(
             RecordExpenseService recordExpenseService,
@@ -48,7 +54,9 @@ public class ExpenseController {
             VoidExpenseService voidExpenseService,
             WithdrawExpenseService withdrawExpenseService,
             ExpenseRepository expenseRepository,
-            AuthorizationService authorizationService
+            AuthorizationService authorizationService,
+            NamedParameterJdbcTemplate jdbc,
+            AuditRecorder audit
     ) {
         this.recordExpenseService = recordExpenseService;
         this.approveExpenseService = approveExpenseService;
@@ -56,16 +64,35 @@ public class ExpenseController {
         this.withdrawExpenseService = withdrawExpenseService;
         this.expenseRepository = expenseRepository;
         this.authorizationService = authorizationService;
+        this.jdbc = jdbc;
+        this.audit = audit;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public ExpenseResponse record(@Valid @RequestBody RecordExpenseRequest request, @AuthenticationPrincipal Actor actor) {
         requirePermission(actor, "EXPENSE_CREATE");
+        String department = department(request.financialDepartment());
+        if (request.facilityId() == null) throw new IllegalArgumentException("Facility is required for financial expenses");
+        if (request.receiptNumber() != null && !request.receiptNumber().isBlank()) {
+            Long procurementMatch=jdbc.queryForObject("""
+                SELECT count(*) FROM stock_receipt r JOIN financial_procurement fp
+                  ON fp.receipt_line_id IN (SELECT id FROM stock_receipt_line WHERE receipt_id=r.id)
+                WHERE r.facility_id=:facility AND
+                  (r.receipt_number=:reference OR r.invoice_number=:reference OR r.delivery_note_number=:reference)
+                """,new MapSqlParameterSource().addValue("facility",request.facilityId())
+                    .addValue("reference",request.receiptNumber()),Long.class);
+            if (procurementMatch != null && procurementMatch>0)
+                throw new IllegalArgumentException("This stock receipt already created a procurement expense");
+        }
         Expense expense = recordExpenseService.record(new RecordExpenseCommand(request.title(), request.category(),
                 request.amountMinor(), request.expenseDate(), request.paymentMethod(), request.paidTo(),
                 request.receiptNumber(), request.notes(), request.receiptFileKey(), request.recurring(),
                 request.frequency(), actor.userId()));
+        jdbc.update("UPDATE expense SET financial_department=:department, facility_id=:facility WHERE id=:id",
+                new MapSqlParameterSource().addValue("department",department).addValue("facility",request.facilityId()).addValue("id",expense.id()));
+        audit.record(actor.userId(), "FINANCIAL_EXPENSE_CREATED", "EXPENSE", expense.id(), null);
         return ExpenseResponse.from(expense);
     }
 
@@ -86,7 +113,9 @@ public class ExpenseController {
     @PostMapping("/{id}/submit")
     public ExpenseResponse submit(@PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
         requirePermission(actor, "EXPENSE_CREATE");
-        return ExpenseResponse.from(expenseRepository.submitForApproval(id));
+        Expense submitted = expenseRepository.submitForApproval(id);
+        audit.record(actor.userId(), "FINANCIAL_EXPENSE_SUBMITTED", "EXPENSE", id, null);
+        return ExpenseResponse.from(submitted);
     }
 
     @PostMapping("/{id}/withdraw")
@@ -101,6 +130,7 @@ public class ExpenseController {
     ) {
         requirePermission(actor, "EXPENSE_APPROVE");
         Expense approved = approveExpenseService.approve(new ApproveExpenseCommand(id, actor.userId(), request.approvalNote()));
+        audit.record(actor.userId(), "FINANCIAL_EXPENSE_APPROVED", "EXPENSE", id, null);
         return ExpenseResponse.from(approved);
     }
 
@@ -117,5 +147,12 @@ public class ExpenseController {
         if (!authorizationService.hasPermission(actor, permissionCode)) {
             throw new AccessDeniedException("Missing permission: " + permissionCode);
         }
+    }
+
+    private static String department(String value) {
+        String result=value == null ? "GENERAL" : value;
+        if (!java.util.Set.of("PHARMACY","LABORATORY","SURGERY_PROCEDURES","WARDS","CONSULTATION_CLINICS","GENERAL").contains(result))
+            throw new IllegalArgumentException("Invalid financial department");
+        return result;
     }
 }

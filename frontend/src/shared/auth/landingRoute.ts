@@ -11,6 +11,7 @@ export function landingRouteFor(roleCodes: string[], permissions: string[]): str
   if (roles.has('RECEPTIONIST')) return '/receptionist';
   if (roles.has('ADMIN')) return '/admin';
   if (roles.has('ACCOUNTANT') && perms.has('PACKAGING_APPROVE')) return '/admin/approvals-and-proposals';
+  if (perms.has('FINANCIAL_REPORT_READ')) return '/admin/financial-overview';
 
   // Custom roles may carry workspace permissions without a standard role code.
   if (perms.has('LAB_QUEUE_READ') || perms.has('SPECIMEN_ACCEPT') || perms.has('LAB_RESULT_ENTER')) return '/lab';
