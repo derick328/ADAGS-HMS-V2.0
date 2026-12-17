@@ -95,7 +95,7 @@ public class FinancialExportController {
         } else if (type.equals("DEPARTMENT_REVENUE")) {
             rows.add(List.of("Date","Invoice","Service","Department","Collected TZS"));
             var lines=jdbc.query("""
-                SELECT (fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date day,
+                SELECT (fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date AS receipt_date,
                        i.invoice_number,s.name,coalesce(l.financial_department,'UNCLASSIFIED') department,
                        fc.signed_amount_minor amount
                 FROM financial_collection_event fc
@@ -103,7 +103,7 @@ public class FinancialExportController {
                 JOIN service_item s ON s.id=l.service_item_id
                 WHERE i.facility_id=:facility AND i.state<>'VOID'
                   AND (fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
-                  AND (:department IS NULL OR l.financial_department=:department)
+                  AND (CAST(:department AS text) IS NULL OR l.financial_department=:department)
                 ORDER BY fc.occurred_at,fc.id
                 """,params,(rs,n)->List.<Object>of(rs.getDate(1).toString(),rs.getString(2),rs.getString(3),
                     rs.getString(4),rs.getLong(5)));
@@ -119,13 +119,13 @@ public class FinancialExportController {
             params.addValue("forcedDepartment",forcedDepartment);
             if (!generalOnly) {
                 var procurement=jdbc.query("""
-                    SELECT (r.confirmed_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date day,
+                    SELECT (r.confirmed_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date AS receipt_date,
                            r.receipt_number,it.name,fp.department,fp.cost_minor
                     FROM financial_procurement fp JOIN stock_receipt_line l ON l.id=fp.receipt_line_id
                     JOIN stock_receipt r ON r.id=l.receipt_id JOIN item it ON it.id=l.item_id
                     WHERE r.facility_id=:facility AND fp.cost_minor IS NOT NULL
                       AND (r.confirmed_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
-                      AND (:forcedDepartment IS NULL OR fp.department=:forcedDepartment)
+                      AND (CAST(:forcedDepartment AS text) IS NULL OR fp.department=:forcedDepartment)
                     ORDER BY r.confirmed_at,l.line_number
                     """,params,(rs,n)->List.<Object>of(rs.getDate(1).toString(),rs.getString(2),rs.getString(3),
                         rs.getString(4),"PROCUREMENT",rs.getLong(5)));
@@ -136,7 +136,7 @@ public class FinancialExportController {
                     SELECT expense_date,coalesce(receipt_number,''),title,financial_department,amount_minor
                     FROM expense WHERE facility_id=:facility AND status='APPROVED'
                       AND expense_date BETWEEN :from AND :to
-                      AND (:forcedDepartment IS NULL OR financial_department=:forcedDepartment)
+                      AND (CAST(:forcedDepartment AS text) IS NULL OR financial_department=:forcedDepartment)
                     ORDER BY expense_date,id
                     """,params,(rs,n)->List.<Object>of(rs.getDate(1).toString(),rs.getString(2),rs.getString(3),
                         rs.getString(4),"MANUAL_EXPENSE",rs.getLong(5)));

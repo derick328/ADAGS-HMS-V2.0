@@ -132,6 +132,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/overview/procurement/{id}/cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["correctCost"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/mappings/{serviceItemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["mapItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/invoice-lines/{id}/department": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["correctHistoricalDepartment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/encounters/{encounterId}/triage-draft": {
         parameters: {
             query?: never;
@@ -1584,6 +1632,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/months/{month}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviewHistory"];
+        put?: never;
+        post: operations["review_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/months/{month}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["close_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/expenses": {
         parameters: {
             query?: never;
@@ -1817,7 +1897,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["close_1"];
+        post: operations["close_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1961,7 +2041,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["close_2"];
+        post: operations["close_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1977,7 +2057,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["review_3"];
+        post: operations["review_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1993,7 +2073,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["review_4"];
+        post: operations["review_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2025,7 +2105,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["review_5"];
+        post: operations["review_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2105,7 +2185,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["review_6"];
+        post: operations["review_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2121,7 +2201,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["review_7"];
+        post: operations["review_8"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2359,7 +2439,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_17"];
+        get: operations["list_18"];
         put?: never;
         post: operations["record_6"];
         delete?: never;
@@ -2391,7 +2471,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_18"];
+        get: operations["list_19"];
         put?: never;
         post: operations["record_8"];
         delete?: never;
@@ -4060,6 +4140,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recent_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/procurement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["procurement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/procurement/{id}/cost-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["costHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mappings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/manual-expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["manualExpenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/invoice-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["invoiceLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/overview/clinics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["clinics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_15"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/months/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detail_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/expenses/{id}": {
         parameters: {
             query?: never;
@@ -4339,7 +4627,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_15"];
+        get: operations["list_16"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4579,7 +4867,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_16"];
+        get: operations["list_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4707,7 +4995,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["recent_2"];
+        get: operations["recent_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4803,7 +5091,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_19"];
+        get: operations["list_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4835,7 +5123,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_20"];
+        get: operations["list_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4883,7 +5171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["trend"];
+        get: operations["trend_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5079,7 +5367,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_21"];
+        get: operations["list_22"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5257,6 +5545,30 @@ export interface components {
             testName?: string;
             /** Format: double */
             defaultQuantity?: number;
+        };
+        CostCorrection: {
+            /** Format: int64 */
+            unitPurchaseCostMinor?: number;
+            reason?: string;
+        };
+        CostCorrectionResult: {
+            /** Format: uuid */
+            procurementId?: string;
+            /** Format: int64 */
+            unitPurchaseCostMinor?: number;
+            /** Format: int64 */
+            totalCostMinor?: number;
+            costingStatus?: string;
+        };
+        Mapping: {
+            /** Format: uuid */
+            serviceItemId?: string;
+            department?: string;
+            reason?: string;
+        };
+        DepartmentCorrection: {
+            department?: string;
+            reason?: string;
         };
         TriageAssessmentDraftRequest: {
             /** @enum {string} */
@@ -6785,6 +7097,41 @@ export interface components {
             /** @enum {string} */
             paymentMethod: "CASH" | "DEBIT_CARD" | "CREDIT_CARD" | "MOBILE_MONEY" | "BANK_TRANSFER" | "CHEQUE";
         };
+        ReviewRequest: {
+            /** Format: uuid */
+            facilityId?: string;
+            note?: string;
+        };
+        MonthReport: {
+            /** Format: date */
+            month?: string;
+            /** Format: int64 */
+            collectedRevenueMinor?: number;
+            /** Format: int64 */
+            expenditureMinor?: number;
+            /** Format: int64 */
+            provisionalBalanceMinor?: number;
+            taxStatus?: string;
+            /** Format: int64 */
+            finalizedNetProfitMinor?: number;
+            status?: string;
+            /** Format: int64 */
+            pendingCosts?: number;
+            /** Format: int64 */
+            unclassifiedRevenue?: number;
+            /** Format: int64 */
+            unassignedHistoricalExpenses?: number;
+            /** Format: int64 */
+            pendingAdjustments?: number;
+            /** Format: int64 */
+            appliedRefundsMinor?: number;
+            reconciliationStatus?: string;
+        };
+        ReviewResult: {
+            /** Format: uuid */
+            reviewId?: string;
+            report?: components["schemas"]["MonthReport"];
+        };
         RecordExpenseRequest: {
             title: string;
             category: string;
@@ -6801,6 +7148,9 @@ export interface components {
             recurring?: boolean;
             /** @enum {string} */
             frequency?: "MONTHLY" | "QUARTERLY" | "ANNUALLY";
+            financialDepartment?: string;
+            /** Format: uuid */
+            facilityId?: string;
         };
         ExpenseResponse: {
             /** Format: uuid */
@@ -9014,6 +9364,182 @@ export interface components {
             /** Format: int64 */
             netMinor?: number;
         };
+        DepartmentSummary: {
+            department?: string;
+            /** Format: int64 */
+            billedMinor?: number;
+            /** Format: int64 */
+            collectedMinor?: number;
+            /** Format: int64 */
+            outstandingMinor?: number;
+            /** Format: int64 */
+            expensesMinor?: number;
+            /** Format: int64 */
+            balanceMinor?: number;
+            /** Format: int64 */
+            revenueTransactions?: number;
+            /** Format: int64 */
+            expenseTransactions?: number;
+        };
+        Overview: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            currencyCode?: string;
+            /** Format: int64 */
+            billedMinor?: number;
+            /** Format: int64 */
+            collectedMinor?: number;
+            /** Format: int64 */
+            outstandingMinor?: number;
+            /** Format: int64 */
+            expensesMinor?: number;
+            /** Format: int64 */
+            provisionalBalanceMinor?: number;
+            /** Format: int64 */
+            generalExpensesMinor?: number;
+            /** Format: int64 */
+            pendingCostReceipts?: number;
+            /** Format: int64 */
+            unclassifiedLines?: number;
+            /** Format: int64 */
+            unassignedHistoricalExpenses?: number;
+            monthlyStatus?: string;
+            /** Format: int64 */
+            finalizedNetProfitMinor?: number;
+            departments?: components["schemas"]["DepartmentSummary"][];
+        };
+        MonthlyTrend: {
+            /** Format: date */
+            month?: string;
+            /** Format: int64 */
+            collectedMinor?: number;
+            /** Format: int64 */
+            expensesMinor?: number;
+            /** Format: int64 */
+            balanceMinor?: number;
+        };
+        FinancialTransaction: {
+            source?: string;
+            /** Format: uuid */
+            id?: string;
+            reference?: string;
+            title?: string;
+            department?: string;
+            /** Format: int64 */
+            amountMinor?: number;
+            /** Format: date-time */
+            occurredAt?: string;
+        };
+        RecentTransaction: {
+            source?: string;
+            /** Format: uuid */
+            id?: string;
+            reference?: string;
+            department?: string;
+            /** Format: int64 */
+            amountMinor?: number;
+            /** Format: date-time */
+            occurredAt?: string;
+        };
+        Procurement: {
+            /** Format: uuid */
+            id?: string;
+            department?: string;
+            itemName?: string;
+            receiptNumber?: string;
+            batchNumber?: string;
+            supplier?: string;
+            /** Format: double */
+            quantity?: number;
+            purchaseUnit?: string;
+            /** Format: int64 */
+            unitPurchaseCostMinor?: number;
+            /** Format: int64 */
+            totalCostMinor?: number;
+            costingStatus?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: uuid */
+            recordedBy?: string;
+        };
+        CostChange: {
+            /** Format: int64 */
+            previousUnitCostMinor?: number;
+            /** Format: int64 */
+            correctedUnitCostMinor?: number;
+            /** Format: int64 */
+            previousTotalCostMinor?: number;
+            /** Format: int64 */
+            correctedTotalCostMinor?: number;
+            reason?: string;
+            /** Format: uuid */
+            correctedBy?: string;
+            /** Format: date-time */
+            correctedAt?: string;
+        };
+        CatalogueMapping: {
+            /** Format: uuid */
+            serviceItemId?: string;
+            code?: string;
+            name?: string;
+            category?: string;
+            department?: string;
+            override?: boolean;
+        };
+        ManualExpense: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            category?: string;
+            department?: string;
+            /** Format: int64 */
+            amountMinor?: number;
+            /** Format: date */
+            expenseDate?: string;
+            paidTo?: string;
+            status?: string;
+        };
+        InvoiceLineMapping: {
+            /** Format: uuid */
+            invoiceLineId?: string;
+            invoiceNumber?: string;
+            itemName?: string;
+            department?: string;
+            /** Format: int64 */
+            billedMinor?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ClinicPerformance: {
+            /** Format: uuid */
+            clinicalDepartmentId?: string;
+            clinicName?: string;
+            /** Format: int64 */
+            billedMinor?: number;
+            /** Format: int64 */
+            collectedMinor?: number;
+            /** Format: int64 */
+            revenueTransactions?: number;
+        };
+        ReviewHistory: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            reviewedBy?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            /** Format: int64 */
+            pendingCosts?: number;
+            /** Format: int64 */
+            unclassifiedRevenue?: number;
+            /** Format: int64 */
+            unassignedExpenses?: number;
+            /** Format: int64 */
+            unresolvedAdjustments?: number;
+            note?: string;
+        };
         Screening: {
             /** Format: uuid */
             sourceRecordId?: string;
@@ -9857,6 +10383,82 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["Association"][];
                 };
+            };
+        };
+    };
+    correctCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CostCorrection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostCorrectionResult"];
+                };
+            };
+        };
+    };
+    mapItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Mapping"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Mapping"];
+                };
+            };
+        };
+    };
+    correctHistoricalDepartment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentCorrection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -12640,6 +13242,80 @@ export interface operations {
             };
         };
     };
+    reviewHistory: {
+        parameters: {
+            query: {
+                facilityId: string;
+            };
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewHistory"][];
+                };
+            };
+        };
+    };
+    review_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewResult"];
+                };
+            };
+        };
+    };
+    close_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     findByStatus: {
         parameters: {
             query: {
@@ -13019,7 +13695,7 @@ export interface operations {
             };
         };
     };
-    close_1: {
+    close_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -13305,7 +13981,7 @@ export interface operations {
             };
         };
     };
-    close_2: {
+    close_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -13331,7 +14007,7 @@ export interface operations {
             };
         };
     };
-    review_3: {
+    review_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -13357,7 +14033,7 @@ export interface operations {
             };
         };
     };
-    review_4: {
+    review_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -13409,7 +14085,7 @@ export interface operations {
             };
         };
     };
-    review_5: {
+    review_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -13539,7 +14215,7 @@ export interface operations {
             };
         };
     };
-    review_6: {
+    review_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -13565,7 +14241,7 @@ export interface operations {
             };
         };
     };
-    review_7: {
+    review_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -13996,7 +14672,7 @@ export interface operations {
             };
         };
     };
-    list_17: {
+    list_18: {
         parameters: {
             query?: never;
             header?: never;
@@ -14070,7 +14746,7 @@ export interface operations {
             };
         };
     };
-    list_18: {
+    list_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -16432,6 +17108,324 @@ export interface operations {
             };
         };
     };
+    read: {
+        parameters: {
+            query: {
+                facilityId: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Overview"];
+                };
+            };
+        };
+    };
+    trend: {
+        parameters: {
+            query: {
+                facilityId: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MonthlyTrend"][];
+                };
+            };
+        };
+    };
+    transactions: {
+        parameters: {
+            query: {
+                facilityId: string;
+                from: string;
+                to: string;
+                department?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FinancialTransaction"][];
+                };
+            };
+        };
+    };
+    recent_2: {
+        parameters: {
+            query: {
+                facilityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecentTransaction"][];
+                };
+            };
+        };
+    };
+    procurement: {
+        parameters: {
+            query: {
+                facilityId: string;
+                limit?: number;
+                offset?: number;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Procurement"][];
+                };
+            };
+        };
+    };
+    costHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostChange"][];
+                };
+            };
+        };
+    };
+    mappings: {
+        parameters: {
+            query?: {
+                search?: string;
+                department?: string;
+                unclassified?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogueMapping"][];
+                };
+            };
+        };
+    };
+    manualExpenses: {
+        parameters: {
+            query: {
+                facilityId: string;
+                status?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManualExpense"][];
+                };
+            };
+        };
+    };
+    invoiceLines: {
+        parameters: {
+            query: {
+                facilityId: string;
+                search?: string;
+                unclassified?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceLineMapping"][];
+                };
+            };
+        };
+    };
+    clinics: {
+        parameters: {
+            query: {
+                facilityId: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClinicPerformance"][];
+                };
+            };
+        };
+    };
+    list_15: {
+        parameters: {
+            query: {
+                facilityId: string;
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MonthReport"][];
+                };
+            };
+        };
+    };
+    detail_1: {
+        parameters: {
+            query: {
+                facilityId: string;
+            };
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MonthReport"];
+                };
+            };
+        };
+    };
+    export_1: {
+        parameters: {
+            query: {
+                facilityId: string;
+                from: string;
+                to: string;
+                type: string;
+                format?: string;
+                department?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     findById_1: {
         parameters: {
             query?: never;
@@ -16806,7 +17800,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    list_16: {
         parameters: {
             query?: never;
             header?: never;
@@ -17118,7 +18112,7 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    list_17: {
         parameters: {
             query?: {
                 payerCategory?: "CASH" | "NHIF" | "PRIVATE_SCHEME" | "CORPORATE" | "STAFF";
@@ -17288,7 +18282,7 @@ export interface operations {
             };
         };
     };
-    recent_2: {
+    recent_3: {
         parameters: {
             query?: {
                 limit?: number;
@@ -17418,7 +18412,7 @@ export interface operations {
             };
         };
     };
-    list_19: {
+    list_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -17462,7 +18456,7 @@ export interface operations {
             };
         };
     };
-    list_20: {
+    list_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -17526,7 +18520,7 @@ export interface operations {
             };
         };
     };
-    trend: {
+    trend_1: {
         parameters: {
             query: {
                 facilityId: string;
@@ -17824,7 +18818,7 @@ export interface operations {
             };
         };
     };
-    list_21: {
+    list_22: {
         parameters: {
             query?: never;
             header?: never;

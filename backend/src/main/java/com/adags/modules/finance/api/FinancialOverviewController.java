@@ -79,7 +79,7 @@ public class FinancialOverviewController {
                    m.service_item_id IS NOT NULL override
             FROM service_item s LEFT JOIN financial_item_mapping m ON m.service_item_id=s.id
             WHERE (s.name ILIKE :search OR s.code ILIKE :search)
-              AND (:department IS NULL OR financial_department_for_item(s.id)=:department)
+              AND (CAST(:department AS text) IS NULL OR financial_department_for_item(s.id)=:department)
               AND (NOT :unclassified OR financial_department_for_item(s.id) IS NULL)
             ORDER BY s.name,s.code LIMIT :limit OFFSET :offset
             """,new MapSqlParameterSource().addValue("search","%"+search.trim()+"%")
@@ -197,7 +197,7 @@ public class FinancialOverviewController {
               SELECT 'MANUAL_EXPENSE',e.id,coalesce(e.receipt_number,''),e.title,e.financial_department,
                      e.amount_minor,e.expense_date::timestamp AT TIME ZONE 'Africa/Dar_es_Salaam'
               FROM expense e WHERE e.facility_id=:facility AND e.status='APPROVED'
-            ) t WHERE (:department IS NULL OR department=:department)
+            ) t WHERE (CAST(:department AS text) IS NULL OR department=:department)
                 AND (occurred AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
             ORDER BY occurred DESC,id LIMIT :limit OFFSET :offset
             """,new MapSqlParameterSource().addValue("facility",facilityId).addValue("from",from)
@@ -342,7 +342,7 @@ public class FinancialOverviewController {
             LEFT JOIN supplier s ON s.id=r.supplier_id
             LEFT JOIN LATERAL (SELECT corrected_unit_cost_minor FROM financial_procurement_cost_change
                  WHERE procurement_id=fp.id ORDER BY corrected_at DESC,id DESC LIMIT 1) c ON true
-            WHERE r.facility_id=:facility AND (:status IS NULL OR fp.costing_status=:status)
+            WHERE r.facility_id=:facility AND (CAST(:status AS text) IS NULL OR fp.costing_status=:status)
             ORDER BY r.confirmed_at DESC,l.line_number LIMIT :limit OFFSET :offset
             """,new MapSqlParameterSource().addValue("facility",facilityId).addValue("limit",limit)
                 .addValue("offset",offset).addValue("status",status),
