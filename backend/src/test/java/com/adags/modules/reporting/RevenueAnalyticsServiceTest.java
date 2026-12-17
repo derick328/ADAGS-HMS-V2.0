@@ -155,6 +155,30 @@ class RevenueAnalyticsServiceTest extends IntegrationTestSupport {
     }
 
     @Test
+    void laterRefundBelongsToItsOwnReportingMonth() {
+        Fixture f = fixture();
+        UUID line = postCharge(f, consultItem(100_000), 1);
+        pay(f, line, 100_000);
+        refundAllocation(line, 20_000);
+        MapSqlParameterSource params = new MapSqlParameterSource("line", line);
+        jdbcTemplate.update("""
+                UPDATE payment SET received_at='2024-01-15T12:00:00+03:00'
+                WHERE id IN (SELECT payment_id FROM payment_allocation WHERE invoice_line_id=:line)
+                """, params);
+        jdbcTemplate.update("""
+                UPDATE refund SET decided_at='2024-02-15T12:00:00+03:00'
+                WHERE payment_allocation_id IN (SELECT id FROM payment_allocation WHERE invoice_line_id=:line)
+                """, params);
+
+        assertThat(analytics.summary(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 31),
+                BOOTSTRAP_FACILITY_ID).collectedCashMinor()).isEqualTo(100_000);
+        RevenueSummary february = analytics.summary(LocalDate.of(2024, 2, 1),
+                LocalDate.of(2024, 2, 29), BOOTSTRAP_FACILITY_ID);
+        assertThat(february.collectedCashMinor()).isEqualTo(-20_000);
+        assertThat(february.refundedMinor()).isEqualTo(20_000);
+    }
+
+    @Test
     void voidedInvoiceIsExcludedFromBilled() {
         Fixture f = fixture();
         postCharge(f, consultItem(40_000), 1);
@@ -746,8 +770,18 @@ class RevenueAnalyticsServiceTest extends IntegrationTestSupport {
                 List.of(new PostPaymentCommand.LineAllocationRequest(invoiceLineId, amountMinor)), f.admin));
     }
 
-    /** An approved refund's only ledger effect: refunded_minor on the allocation. */
+    /** Record both the allocation balance and its dated cash event. */
     private void refundAllocation(UUID invoiceLineId, long amountMinor) {
+        UUID administrator = jdbcTemplate.queryForObject(
+                "SELECT id FROM app_user WHERE username='admin'", new MapSqlParameterSource(), UUID.class);
+        jdbcTemplate.update("""
+                        INSERT INTO refund (payment_allocation_id, amount_minor, reason, requested_by,
+                                            requires_second_signature, status, decided_by, decided_at)
+                        SELECT id, :amountMinor, 'Fixture refund', :administrator, false,
+                               'APPLIED', :administrator, now()
+                        FROM payment_allocation WHERE invoice_line_id = :invoiceLineId
+                        """, new MapSqlParameterSource().addValue("amountMinor", amountMinor)
+                        .addValue("administrator", administrator).addValue("invoiceLineId", invoiceLineId));
         jdbcTemplate.update("""
                         UPDATE payment_allocation SET refunded_minor = refunded_minor + :amountMinor
                         WHERE invoice_line_id = :invoiceLineId

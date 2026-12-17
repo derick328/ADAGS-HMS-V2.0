@@ -30,14 +30,13 @@ public class RevenueReportService {
         // received") — every settled allocation here is, by construction,
         // money actually collected, whatever the specific method.
         long collectedCashMinor = jdbcTemplate.queryForObject("""
-                SELECT COALESCE(SUM(pa.amount_minor - pa.refunded_minor), 0)
-                FROM payment_allocation pa
-                JOIN payment p ON p.id = pa.payment_id
-                JOIN invoice_line il ON il.id = pa.invoice_line_id
+                SELECT COALESCE(SUM(fc.signed_amount_minor), 0)
+                FROM financial_collection_event fc
+                JOIN invoice_line il ON il.id = fc.invoice_line_id
                 JOIN invoice i ON i.id = il.invoice_id
-                WHERE p.status = 'SETTLED'
-                  AND p.received_at::date BETWEEN :from AND :to
+                WHERE (fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                   AND i.facility_id = :facilityId
+                  AND i.state <> 'VOID'
                 """, params, Long.class);
 
         // "Billed", not "collected" — the accrual event is the claim

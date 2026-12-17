@@ -23,13 +23,8 @@ import java.util.UUID;
 //   i.state NOT IN ('DRAFT','VOID')   billed. A DRAFT invoice was never
 //                                     issued; a VOID one was cancelled and
 //                                     was never earned.
-//   p.status = 'SETTLED'              collected. A cheque sitting in
-//                                     PENDING_CLEARANCE is not money.
-//   pa.amount_minor - pa.refunded_minor
-//                                     collected, net of refunds. An
-//                                     approved refund increments
-//                                     refunded_minor, so this one
-//                                     expression handles reversals.
+//   financial_collection_event        settled collections and applied refunds,
+//                                     dated when each cash event occurred.
 //
 // Why collected needs no VOID filter to be correct: InvoiceRepository
 // .voidUnpaid only moves an invoice to VOID when nothing has been paid
@@ -83,14 +78,12 @@ public class RevenueAnalyticsService {
                 """, params);
 
         Map<String, Object> collected = jdbcTemplate.queryForMap("""
-                SELECT COALESCE(SUM(pa.amount_minor - pa.refunded_minor), 0) AS net_minor,
-                       COALESCE(SUM(pa.refunded_minor), 0)                   AS refunded_minor
-                FROM payment_allocation pa
-                JOIN payment p      ON p.id = pa.payment_id
-                JOIN invoice_line il ON il.id = pa.invoice_line_id
+                SELECT COALESCE(SUM(fc.signed_amount_minor), 0) AS net_minor,
+                       COALESCE(-SUM(fc.signed_amount_minor) FILTER (WHERE fc.event_type='REFUND'), 0) AS refunded_minor
+                FROM financial_collection_event fc
+                JOIN invoice_line il ON il.id = fc.invoice_line_id
                 JOIN invoice i       ON i.id = il.invoice_id
-                WHERE p.status = 'SETTLED'
-                  AND p.received_at::date BETWEEN :from AND :to
+                WHERE (fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                   AND i.facility_id = :facilityId
                   AND i.state <> 'VOID'
                 """, params);
@@ -188,16 +181,15 @@ public class RevenueAnalyticsService {
                 """, params);
 
         // Refunds are already deducted from collectedCashMinor via
-        // payment_allocation.refunded_minor; this is the same money shown
+        // negative collection events; this is the same money shown
         // on its own so the gross/net gap is visible rather than implied.
         long refundsMinor = scalar("""
-                SELECT COALESCE(SUM(pa.refunded_minor), 0)
-                FROM payment_allocation pa
-                JOIN payment p       ON p.id = pa.payment_id
-                JOIN invoice_line il ON il.id = pa.invoice_line_id
+                SELECT COALESCE(-SUM(fc.signed_amount_minor), 0)
+                FROM financial_collection_event fc
+                JOIN invoice_line il ON il.id = fc.invoice_line_id
                 JOIN invoice i       ON i.id = il.invoice_id
-                WHERE p.status = 'SETTLED'
-                  AND p.received_at::date BETWEEN :from AND :to
+                WHERE fc.event_type='REFUND'
+                  AND (fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                   AND i.facility_id = :facilityId
                 """, params);
 
@@ -245,14 +237,12 @@ public class RevenueAnalyticsService {
         Map<RevenueCategory, Long> collected = new EnumMap<>(RevenueCategory.class);
         jdbcTemplate.query("""
                 SELECT %s AS category,
-                       COALESCE(SUM(pa.amount_minor - pa.refunded_minor), 0) AS collected_minor
-                FROM payment_allocation pa
-                JOIN payment p        ON p.id = pa.payment_id
-                JOIN invoice_line il  ON il.id = pa.invoice_line_id
+                       COALESCE(SUM(fc.signed_amount_minor), 0) AS collected_minor
+                FROM financial_collection_event fc
+                JOIN invoice_line il  ON il.id = fc.invoice_line_id
                 JOIN invoice i        ON i.id = il.invoice_id
                 JOIN service_item si  ON si.id = il.service_item_id
-                WHERE p.status = 'SETTLED'
-                  AND p.received_at::date BETWEEN :from AND :to
+                WHERE (fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                   AND i.facility_id = :facilityId
                   AND i.state <> 'VOID'
                 GROUP BY 1
@@ -309,14 +299,12 @@ public class RevenueAnalyticsService {
         });
 
         jdbcTemplate.query("""
-                SELECT date_trunc(:granularity, p.received_at)::date AS bucket_start,
-                       COALESCE(SUM(pa.amount_minor - pa.refunded_minor), 0) AS collected_minor
-                FROM payment_allocation pa
-                JOIN payment p       ON p.id = pa.payment_id
-                JOIN invoice_line il ON il.id = pa.invoice_line_id
+                SELECT date_trunc(:granularity, fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date AS bucket_start,
+                       COALESCE(SUM(fc.signed_amount_minor), 0) AS collected_minor
+                FROM financial_collection_event fc
+                JOIN invoice_line il ON il.id = fc.invoice_line_id
                 JOIN invoice i       ON i.id = il.invoice_id
-                WHERE p.status = 'SETTLED'
-                  AND p.received_at::date BETWEEN :from AND :to
+                WHERE (fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                   AND i.facility_id = :facilityId
                   AND i.state <> 'VOID'
                 GROUP BY 1
@@ -374,15 +362,13 @@ public class RevenueAnalyticsService {
         // before it appears here with billed 0, which is accurate, not a gap.
         jdbcTemplate.query("""
                 SELECT si.id, si.code, si.name, it.strength, it.form,
-                       COALESCE(SUM(pa.amount_minor - pa.refunded_minor), 0) AS collected_minor
-                FROM payment_allocation pa
-                JOIN payment p       ON p.id = pa.payment_id
-                JOIN invoice_line il ON il.id = pa.invoice_line_id
+                       COALESCE(SUM(fc.signed_amount_minor), 0) AS collected_minor
+                FROM financial_collection_event fc
+                JOIN invoice_line il ON il.id = fc.invoice_line_id
                 JOIN invoice i       ON i.id = il.invoice_id
                 JOIN service_item si ON si.id = il.service_item_id
                 LEFT JOIN item it    ON it.code = si.code
-                WHERE p.status = 'SETTLED'
-                  AND p.received_at::date BETWEEN :from AND :to
+                WHERE (fc.occurred_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                   AND i.facility_id = :facilityId
                   AND i.state <> 'VOID'
                   AND %s = :category
@@ -423,12 +409,10 @@ public class RevenueAnalyticsService {
 
     /** Net settled amount per invoice line, as of now. Refunds already deducted. */
     private static final String SETTLED_PER_LINE = """
-            SELECT pa2.invoice_line_id,
-                   SUM(pa2.amount_minor - pa2.refunded_minor) AS settled_minor
-            FROM payment_allocation pa2
-            JOIN payment p2 ON p2.id = pa2.payment_id
-            WHERE p2.status = 'SETTLED'
-            GROUP BY pa2.invoice_line_id""";
+            SELECT fc2.invoice_line_id,
+                   SUM(fc2.signed_amount_minor) AS settled_minor
+            FROM financial_collection_event fc2
+            GROUP BY fc2.invoice_line_id""";
 
     private MapSqlParameterSource periodParams(LocalDate from, LocalDate to, UUID facilityId) {
         return new MapSqlParameterSource()
