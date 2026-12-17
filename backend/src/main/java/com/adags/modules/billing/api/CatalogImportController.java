@@ -62,6 +62,7 @@ public class CatalogImportController {
     private final CatalogWorkbookExporter workbookExporter;
     private final CreateCatalogItemService createItemService;
     private final UpdateCatalogItemService updateItemService;
+    private final com.adags.modules.billing.application.ArchiveCatalogItemService archiveItemService;
 
     public CatalogImportController(
             PreviewCatalogImportService previewService,
@@ -73,7 +74,8 @@ public class CatalogImportController {
             CatalogPriceManagementService priceManagement,
             CatalogWorkbookExporter workbookExporter,
             CreateCatalogItemService createItemService,
-            UpdateCatalogItemService updateItemService
+            UpdateCatalogItemService updateItemService,
+            com.adags.modules.billing.application.ArchiveCatalogItemService archiveItemService
     ) {
         this.previewService = previewService;
         this.applyService = applyService;
@@ -85,6 +87,7 @@ public class CatalogImportController {
         this.workbookExporter = workbookExporter;
         this.createItemService = createItemService;
         this.updateItemService = updateItemService;
+        this.archiveItemService = archiveItemService;
     }
 
     @PostMapping(path = "/import/preview", consumes = { "multipart/form-data" })
@@ -167,6 +170,13 @@ public class CatalogImportController {
             @RequestBody UpdateCatalogItemService.Command request, @AuthenticationPrincipal Actor actor) {
         requirePermission(actor);
         updateItemService.update(itemId, request, actor.userId());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/items/{itemId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void archiveItem(@PathVariable UUID itemId, @AuthenticationPrincipal Actor actor) {
+        requirePermission(actor);
+        archiveItemService.archive(itemId, actor.userId());
     }
 
     @PutMapping("/items/{itemId}/price")

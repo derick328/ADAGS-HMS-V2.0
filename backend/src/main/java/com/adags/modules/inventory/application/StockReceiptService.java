@@ -81,6 +81,7 @@ public class StockReceiptService {
                           LocalDate invoiceDate, LocalDate deliveryDate, String notes,
                           Long totalReceivedCostMinor,
                           Long totalAcceptedCostMinor, String currencyCode, Instant confirmedAt,
+                          int revision,
                           List<LineResult> lines) {
     }
 
@@ -323,7 +324,7 @@ public class StockReceiptService {
                        coalesce(s.name,r.source_name) AS supplier_name, r.received_by, u.username AS received_by_name,
                        r.invoice_number, r.delivery_note_number,
                        r.invoice_date, r.delivery_date, r.notes, r.total_received_cost_minor,
-                       r.total_accepted_cost_minor, r.currency_code, r.confirmed_at
+                       r.total_accepted_cost_minor, r.currency_code, r.confirmed_at, r.revision
                 FROM stock_receipt r LEFT JOIN supplier s ON s.id = r.supplier_id
                 JOIN app_user u ON u.id = r.received_by WHERE r.id = :id
                 """, new MapSqlParameterSource("id", id), (rs, row) -> new Receipt(
@@ -336,7 +337,7 @@ public class StockReceiptService {
                 rs.getDate("delivery_date").toLocalDate(), rs.getString("notes"),
                 rs.getObject("total_received_cost_minor", Long.class),
                 rs.getObject("total_accepted_cost_minor", Long.class), rs.getString("currency_code"),
-                rs.getTimestamp("confirmed_at").toInstant(), findLines(id)));
+                rs.getTimestamp("confirmed_at").toInstant(), rs.getInt("revision"), findLines(id)));
         return rows.stream().findFirst().orElseThrow(() -> new NoSuchElementException("Receipt not found"));
     }
 

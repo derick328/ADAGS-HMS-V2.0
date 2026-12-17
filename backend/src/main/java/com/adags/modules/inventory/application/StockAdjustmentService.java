@@ -72,12 +72,16 @@ public class StockAdjustmentService {
             throw new IllegalArgumentException("Reason and idempotency key are required");
         }
         if (type == null || !List.of("DAMAGED", "EXPIRED", "LOST", "PHYSICAL_COUNT",
-                "RECEIPT_CORRECTION", "QUARANTINE").contains(type)) {
+                "RECEIPT_CORRECTION", "QUARANTINE", "DELETE_BATCH").contains(type)) {
             throw new IllegalArgumentException("Unsupported adjustment type");
         }
         if (type.equals("QUARANTINE") && delta != 0 || !type.equals("QUARANTINE") && delta == 0 ||
-                List.of("DAMAGED", "EXPIRED", "LOST").contains(type) && delta >= 0) {
+                List.of("DAMAGED", "EXPIRED", "LOST", "DELETE_BATCH").contains(type) && delta >= 0) {
             throw new IllegalArgumentException("Invalid quantity change for adjustment type");
+        }
+        if (type.equals("DELETE_BATCH") && (expectedQuantity == null || expectedStoreTotal == null
+                || Double.compare(delta, -expectedQuantity) != 0)) {
+            throw new IllegalArgumentException("Deleting stock requires a current batch and store count");
         }
         var batch = batches.findById(batchId).orElseThrow(() -> new NoSuchElementException("Batch not found"));
         UUID targetStoreId=requestedStoreId==null?batch.storeId():requestedStoreId;
@@ -96,7 +100,7 @@ public class StockAdjustmentService {
         if (prior != null) return sameRequest(prior, batchId, targetStoreId, type, delta, reason, expectedQuantity, expectedStoreTotal);
         if (expectedQuantity != null) {
             com.adags.shared.kernel.DecimalQuantity.require(expectedQuantity);
-            if (!"PHYSICAL_COUNT".equals(type) || expectedQuantity < 0
+            if (!List.of("PHYSICAL_COUNT", "DELETE_BATCH").contains(type) || expectedQuantity < 0
                     || Double.compare(quantityAtStore(batchId,targetStoreId), expectedQuantity) != 0) {
                 throw new IllegalArgumentException("Stock changed since the count was opened. Refresh and try again.");
             }
@@ -184,7 +188,7 @@ public class StockAdjustmentService {
                 balances.applyDelta(adjustment.itemId(), adjustment.batchId(),
                         adjustment.storeId(), adjustment.quantityDelta());
                 MovementType movementType = adjustment.quantityDelta() < 0
-                        && List.of("DAMAGED", "EXPIRED", "LOST").contains(adjustment.type())
+                        && List.of("DAMAGED", "EXPIRED", "LOST", "DELETE_BATCH").contains(adjustment.type())
                         ? MovementType.WRITE_OFF : MovementType.ADJUSTMENT;
                 movements.insert(StockMovement.record(adjustment.itemId(), adjustment.batchId(),
                         adjustment.storeId(), adjustment.quantityDelta(), movementType,

@@ -4,6 +4,48 @@ import { isAutomaticForm } from '../doctor/prescriptionQuantity';
 
 type PackageGroup = { unit: string; factor: number; quantity: number };
 
+export type StockPackageTotal = {
+  itemId: string;
+  itemName: string;
+  itemCode: string;
+  storeId: string;
+  storeName: string;
+  baseUnit: string;
+  purchaseUnit: string | null;
+  packageFactor: number | null;
+  totalBase: number;
+  wholePackages: number | null;
+  looseBase: number;
+};
+
+/** A package count is meaningful only within one item, store, purchase unit and conversion factor. */
+export function stockPackageTotals(rows: CurrentStockResponse[]): StockPackageTotal[] {
+  const groups = new Map<string, StockPackageTotal>();
+  for (const row of rows) {
+    if (!row.itemId || !row.storeId) continue;
+    const baseUnit = row.baseUnit ?? 'units';
+    const purchaseUnit = row.purchaseUnit && row.packageFactor && row.packageFactor > 0
+      && row.purchaseUnit.toUpperCase() !== baseUnit.toUpperCase() ? row.purchaseUnit : null;
+    const packageFactor = purchaseUnit ? row.packageFactor ?? null : null;
+    const key = [row.itemId, row.storeId, purchaseUnit ?? '', packageFactor ?? ''].join('|');
+    const group = groups.get(key) ?? {
+      itemId: row.itemId, itemName: row.itemName ?? 'Item', itemCode: row.itemCode ?? '',
+      storeId: row.storeId, storeName: row.storeName ?? 'Store', baseUnit,
+      purchaseUnit, packageFactor, totalBase: 0, wholePackages: null, looseBase: 0,
+    };
+    group.totalBase = decimalQuantity(group.totalBase + (row.quantity ?? 0)) ?? group.totalBase + (row.quantity ?? 0);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map((group) => {
+    if (!group.packageFactor) return { ...group, looseBase: group.totalBase };
+    const wholePackages = Math.floor(group.totalBase / group.packageFactor);
+    const looseBase = decimalQuantity(group.totalBase - wholePackages * group.packageFactor)
+      ?? group.totalBase - wholePackages * group.packageFactor;
+    return { ...group, wholePackages, looseBase };
+  }).sort((a, b) => a.itemName.localeCompare(b.itemName) || a.storeName.localeCompare(b.storeName)
+    || (a.purchaseUnit ?? '').localeCompare(b.purchaseUnit ?? ''));
+}
+
 function packageName(unit: string, count: number): string {
   const kind = unit.split('_')[0]?.toLowerCase() ?? 'package';
   const name = ['bottle', 'vial', 'ampoule', 'tube', 'pack'].includes(kind) ? kind : 'package';

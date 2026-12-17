@@ -11,6 +11,7 @@ import {
   DEACTIVATE_ALL_CONFIRMATION,
   deactivateAllCatalogItems,
   deactivateSelectedCatalogItems,
+  archiveCatalogItem,
   listCatalogImports,
   previewCatalogImport,
   searchCatalogItems,
@@ -602,6 +603,16 @@ function CatalogueItemsBrowser() {
     },
     onError: (error) => setPriceError(error instanceof ApiError ? error.message : 'Could not deactivate selected items.'),
   });
+  const archiveItem = useMutation({
+    mutationFn: (item: CatalogItem) => archiveCatalogItem(item.id, accessToken as string),
+    onSuccess: () => {
+      setSuccess('Inactive catalogue item deleted from the catalogue. Its history is retained.');
+      void queryClient.invalidateQueries({ queryKey: ['catalog-items'] });
+      void queryClient.invalidateQueries({ queryKey: ['price-catalog'] });
+      void queryClient.invalidateQueries({ queryKey: ['items'] });
+    },
+    onError: (error) => setPriceError(error instanceof ApiError ? error.message : 'Could not delete item.'),
+  });
   const confirmDeactivate = (ids: string[]) => {
     if (ids.length > 0 && window.confirm(`Deactivate ${ids.length} catalogue item${ids.length === 1 ? '' : 's'}? They will no longer be available for new charges.`)) {
       setPriceError(null);
@@ -856,6 +867,8 @@ function CatalogueItemsBrowser() {
                     <button type="button" className="btn btn-ghost" onClick={() => setHistoryId(item.id)}>History</button>
                     {canDeactivate(item) && <button type="button" className="btn btn-ghost" disabled={deactivateSelection.isPending}
                       onClick={() => confirmDeactivate([item.id])}>Deactivate</button>}
+                    {!item.isActive && <button type="button" className="btn btn-danger" disabled={archiveItem.isPending}
+                      onClick={() => { if (window.confirm(`Delete ${item.name} from the catalogue? Its historical records will be retained.`)) archiveItem.mutate(item); }}>Delete</button>}
                     {(item.type === 'PHARMACY' || item.billingCategory === 'MEDICINES_AND_CONSUMABLES') &&
                       <button type="button" className="btn btn-secondary" onClick={() => setMedicationSettings(item)}>Packaging & costs</button>}
                   </td>

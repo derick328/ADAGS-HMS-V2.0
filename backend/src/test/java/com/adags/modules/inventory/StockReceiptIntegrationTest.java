@@ -7,6 +7,7 @@ import com.adags.modules.inventory.application.StockReceiptService;
 import com.adags.modules.inventory.application.MedicinePackagingService;
 import com.adags.modules.inventory.application.StockAlertService;
 import com.adags.modules.inventory.application.StockAdjustmentService;
+import com.adags.modules.inventory.application.AmendStockReceiptService;
 import com.adags.modules.inventory.domain.MovementType;
 import com.adags.modules.inventory.domain.StockBalanceRepository;
 import com.adags.modules.inventory.domain.StockMovement;
@@ -41,6 +42,7 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
     @Autowired NamedParameterJdbcTemplate jdbc;
     @Autowired StockAlertService stockAlerts;
     @Autowired StockAdjustmentService adjustments;
+    @Autowired AmendStockReceiptService amendments;
     @Autowired StockBalanceRepository balances;
     @Autowired StockMovementRepository movements;
 
@@ -78,6 +80,61 @@ class StockReceiptIntegrationTest extends IntegrationTestSupport {
 
         assertThat(adjustments.review(pending.id(), true, null, reviewer).status()).isEqualTo("APPROVED");
         assertThat(balances.quantityOnHand(batch)).isEqualTo(7d);
+    }
+
+    @Test
+    void deletingCurrentStockRequiresSecondPersonAndRetainsTheMovementHistory() {
+        UUID requester = bootstrapAdminId();
+        UUID reviewer = secondUser();
+        UUID store = store();
+        UUID medicine = item("DELETE-BATCH", "Delete batch tablets", "TABLET");
+        receipts.confirm(request(supplier(), store, "delete-batch", List.of(
+                line(medicine, "TABLET", 8, 8, 0, 100, "DEL-1"))), requester);
+        UUID batch = stockViews.findCurrentStock(List.of(store)).getFirst().batchId();
+
+        var pending = adjustments.requestAtStore(batch, store, "DELETE_BATCH", -8,
+                "Duplicate stock entry", UUID.randomUUID().toString(), requester, 8d, 8d);
+        assertThat(balances.quantityOnHand(batch)).isEqualTo(8);
+        assertThatThrownBy(() -> adjustments.review(pending.id(), true, null, requester))
+                .hasMessageContaining("second person");
+
+        adjustments.review(pending.id(), true, null, reviewer);
+        assertThat(stockViews.findCurrentStock(List.of(store))).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM stock_movement WHERE batch_id = :id",
+                new MapSqlParameterSource("id", batch), Long.class)).isEqualTo(2);
+    }
+
+    @Test
+    void receivingDetailsAmendmentPreservesTheOriginalSnapshot() {
+        UUID actor = bootstrapAdminId();
+        UUID store = store();
+        UUID supplier = supplier();
+        UUID medicine = item("AMEND-RECEIPT", "Amended tablets", "TABLET");
+        var receipt = receipts.confirm(request(supplier, store, "amend-receipt", List.of(
+                line(medicine, "TABLET", 5, 5, 0, 100, "OLD-BATCH"))), actor);
+        UUID lineId = receipt.lines().getFirst().id();
+
+        amendments.amend(receipt.id(), lineId, new AmendStockReceiptService.Details(
+                supplier, "INV-UPDATED", "DN-UPDATED", receipt.invoiceDate(), receipt.deliveryDate(),
+                "Corrected delivery", "NEW-BATCH", receipt.lines().getFirst().expiryDate(),
+                "Paperwork corrected", "Corrected line", 5, 200L, 0,
+                "Supplier corrected the paperwork"), actor);
+
+        var updated = receipts.findById(receipt.id());
+        assertThat(updated.revision()).isEqualTo(1);
+        assertThat(updated.invoiceNumber()).isEqualTo("INV-UPDATED");
+        assertThat(updated.lines().getFirst().batchNumber()).isEqualTo("NEW-BATCH");
+        assertThat(updated.lines().getFirst().unitPurchaseCostMinor()).isEqualTo(200);
+        assertThat(stockViews.findCurrentStock(List.of(store)).getFirst().batchNumber()).isEqualTo("NEW-BATCH");
+        assertThat(jdbc.queryForObject("SELECT previous_line->>'batch_number' FROM stock_receipt_amendment "
+                + "WHERE receipt_id = :id", new MapSqlParameterSource("id", receipt.id()), String.class))
+                .isEqualTo("OLD-BATCH");
+        assertThatThrownBy(() -> amendments.amend(receipt.id(), lineId,
+                new AmendStockReceiptService.Details(supplier, "STALE", "DN-UPDATED",
+                        receipt.invoiceDate(), receipt.deliveryDate(), null, "STALE-BATCH",
+                        receipt.lines().getFirst().expiryDate(), null, null, 5, 200L, 0,
+                        "Stale correction"), actor))
+                .hasMessageContaining("changed since it was opened");
     }
 
     @Test

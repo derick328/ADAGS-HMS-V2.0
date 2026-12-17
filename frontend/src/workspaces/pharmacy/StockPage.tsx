@@ -22,6 +22,7 @@ import { formatDate } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
 import { formatDateTime } from '../../shared/format/date';
 import { StockInPage } from './StockInPage';
+import { StockDetailsEditor } from './StockDetailsEditor';
 import { StockAdjustmentsPage } from './StockAdjustmentsPage';
 import { stockTotalDisplay } from './stockDisplay';
 import { decimalQuantity } from '../../shared/quantity';
@@ -172,6 +173,7 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
   const canRequest = usePermission('STOCK_ADJUST_REQUEST');
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<CurrentStockResponse | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [newTotal, setNewTotal] = useState('');
   const [reason, setReason] = useState('');
   const [requestError, setRequestError] = useState('');
@@ -206,19 +208,19 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
   const currentTotal = editingRows.reduce((sum, row) =>
     decimalQuantity(sum + (row.quantity ?? 0)) ?? sum + (row.quantity ?? 0), 0);
   const requestedTotal = Number(newTotal);
-  const delta = decimalQuantity(requestedTotal - currentTotal);
+  const delta = decimalQuantity(deleting ? -(editing?.quantity ?? 0) : requestedTotal - currentTotal);
   const submitCount = useMutation({ mutationFn: () => requestStockAdjustment({
-    batchId: editing!.batchId!, type: 'PHYSICAL_COUNT', quantityDelta: delta!,
+    batchId: editing!.batchId!, type: deleting ? 'DELETE_BATCH' : 'PHYSICAL_COUNT', quantityDelta: delta!,
     reason: reason.trim(), idempotencyKey: requestKey, expectedQuantity: editing!.quantity!,
-    expectedStoreTotal: currentTotal,
+    expectedStoreTotal: currentTotal, storeId: editing!.storeId!,
   }, accessToken as string), onSuccess: () => {
-    setEditing(null); setNewTotal(''); setReason(''); setRequestError('');
+    setEditing(null); setDeleting(false); setNewTotal(''); setReason(''); setRequestError('');
     setRequestKey(crypto.randomUUID());
     void queryClient.invalidateQueries({ queryKey: ['stock-adjustments'] });
     void queryClient.invalidateQueries({ queryKey: ['stock-reports'] });
   } });
-  const openCount = (row: CurrentStockResponse) => {
-    setEditing(row); setNewTotal(String((totalsByItem.get(row.itemId ?? '') ?? [])
+  const openCount = (row: CurrentStockResponse, deleteBatch = false) => {
+    setEditing(row); setDeleting(deleteBatch); setNewTotal(String((totalsByItem.get(row.itemId ?? '') ?? [])
       .filter((itemRow) => itemRow.storeId === row.storeId)
       .reduce((sum, itemRow) => decimalQuantity(sum + (itemRow.quantity ?? 0)) ??
         sum + (itemRow.quantity ?? 0), 0)));
@@ -232,14 +234,15 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
       <DropdownSelect label="Store" value={storeFilter} onChange={(value) => { setStoreFilter(value); setPage(0); }} options={[{ value: '', label: 'All authorized stores' }, ...[...new Map((data ?? []).filter((row) => row.storeId).map((row) => [row.storeId, row.storeName])).entries()].map(([id, name]) => ({ value: id ?? '', label: name ?? id ?? 'Store' }))]} />
       <DropdownSelect label="Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(0); }} options={[{ value: '', label: 'All statuses' }, ...[...new Set((data ?? []).map((row) => row.stockStatus).filter((status): status is string => Boolean(status)))].map((status) => ({ value: status, label: status }))]} />
     </div>
-    {editing && <section className="stock-in-card" aria-label="Request total in stock change">
-      <h3>Request total in stock change</h3>
+    {editing && !deleting && editing.batchId && <StockDetailsEditor key={editing.batchId} batchId={editing.batchId} />}
+    {editing && <section className="stock-in-card" aria-label={deleting ? 'Request stock deletion' : 'Edit stock'}>
+      <h3>{deleting ? 'Request stock deletion' : 'Edit stock'}</h3>
       <p>{editing.itemName} · {editing.storeName}. Current total: {stockTotalDisplay(editingRows)}.
-        {' '}This correction will be assigned to batch {editing.batchNumber} ({editing.quantity} {editing.baseUnit}).</p>
+        {' '}{deleting ? 'The selected batch will be removed from current stock after approval.' : 'This correction will be assigned to'} batch {editing.batchNumber} ({editing.quantity} {editing.baseUnit}).</p>
       <div className="stock-in-grid">
-        <label>New total ({editing.baseUnit})
+        {!deleting && <label>New total ({editing.baseUnit})
           <input className="clinical-control" type="number" min="0" step="any" value={newTotal}
-            onChange={(event) => setNewTotal(event.target.value)} /></label>
+            onChange={(event) => setNewTotal(event.target.value)} /></label>}
         <label>Reason for change
           <textarea className="clinical-control" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
       </div>
@@ -248,9 +251,9 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
         (submitCount.error instanceof ApiError ? submitCount.error.message : 'Could not submit the request.')}</p>}
       <div className="stock-in-actions">
         <button type="button" className="btn btn-primary" disabled={submitCount.isPending} onClick={() => {
-          if (!newTotal.trim() || !reason.trim() || decimalQuantity(requestedTotal) == null || requestedTotal < 0 ||
+          if ((!deleting && (!newTotal.trim() || decimalQuantity(requestedTotal) == null || requestedTotal < 0)) || !reason.trim() ||
               delta == null || delta === 0 || (editing.quantity ?? 0) + delta < 0) {
-            setRequestError('Enter a different valid total and reason. The selected batch must hold enough stock for a decrease.'); return;
+            setRequestError('Enter a valid change and reason. The selected batch must hold enough stock for a decrease.'); return;
           }
           setRequestError(''); submitCount.mutate();
         }}>Submit for admin approval</button>
@@ -286,7 +289,9 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
             <td><span className={r.stockStatus === 'ACTIVE' ? 'badge badge-success' : r.stockStatus === 'EXPIRED' ? 'badge badge-critical' : 'badge badge-warning'}>
               {r.stockStatus === 'ACTIVE' ? 'Available' : r.stockStatus}</span></td>
             {canRequest && <td><button type="button" className="btn btn-secondary" onClick={() => openCount(r)}
-              aria-label={`Edit total in stock for ${r.itemName}, batch ${r.batchNumber}`}>Edit total</button></td>}
+              aria-label={`Edit stock for ${r.itemName}, batch ${r.batchNumber}`}>Edit</button>{' '}
+              <button type="button" className="btn btn-danger" onClick={() => openCount(r, true)}
+                aria-label={`Delete stock for ${r.itemName}, batch ${r.batchNumber}`}>Delete</button></td>}
           </tr>
         ))}
       </tbody>

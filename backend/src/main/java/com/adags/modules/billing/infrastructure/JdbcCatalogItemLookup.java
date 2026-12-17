@@ -99,7 +99,9 @@ public class JdbcCatalogItemLookup implements CatalogItemLookupPort {
                        billing_category = :billingCategory,
                        classification = :classification,
                        external_ref_id = :externalRefId,
-                       is_active = TRUE
+                       is_active = TRUE,
+                       archived_at = NULL,
+                       archived_by = NULL
                  WHERE id = :id
                 """;
         MapSqlParameterSource params = new MapSqlParameterSource()
@@ -127,7 +129,7 @@ public class JdbcCatalogItemLookup implements CatalogItemLookupPort {
     @Override
     public List<CatalogItemView> listItemsForExport(int page, int pageSize) {
         return jdbcTemplate.query(SELECT_COLS +
-                " ORDER BY si.billing_category NULLS LAST, si.name, si.code LIMIT :limit OFFSET :offset",
+                " WHERE si.archived_at IS NULL ORDER BY si.billing_category NULLS LAST, si.name, si.code LIMIT :limit OFFSET :offset",
                 new MapSqlParameterSource().addValue("limit", pageSize).addValue("offset", page * pageSize),
                 JdbcCatalogItemLookup::mapRow);
     }
@@ -194,7 +196,7 @@ public class JdbcCatalogItemLookup implements CatalogItemLookupPort {
     // this readable and lets the trigram threshold stay a future tuning
     // via protocol_setting rather than an ad-hoc constant here.
     private static String buildWhere(CatalogItemQuery query, MapSqlParameterSource params) {
-        StringBuilder where = new StringBuilder(" WHERE 1=1 ");
+        StringBuilder where = new StringBuilder(" WHERE si.archived_at IS NULL ");
         if (query.activeOnly()) {
             where.append(" AND si.is_active = TRUE ");
         }

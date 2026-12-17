@@ -231,3 +231,7 @@ export function deactivateSelectedCatalogItems(itemIds: string[], accessToken: s
     method: 'POST', body: JSON.stringify({ itemIds }),
   });
 }
+
+export function archiveCatalogItem(itemId: string, accessToken: string): Promise<void> {
+  return authFetchVoid(`/api/admin/catalog/items/${itemId}`, accessToken, { method: 'DELETE' });
+}

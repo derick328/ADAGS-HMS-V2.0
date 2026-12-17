@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { PricingPage } from './PricingPage';
-import { createCatalogItem, deactivateSelectedCatalogItems, searchCatalogItems, updateCatalogItem } from '../../shared/api/catalogImport';
+import { archiveCatalogItem, createCatalogItem, deactivateSelectedCatalogItems, searchCatalogItems, updateCatalogItem } from '../../shared/api/catalogImport';
 
 vi.mock('../../shared/auth/AuthProvider', () => ({ useAuth: () => ({ accessToken: 'test-token' }) }));
 vi.mock('../../shared/auth/usePermission', () => ({ usePermission: () => true }));
@@ -20,6 +20,7 @@ vi.mock('../../shared/api/catalogImport', async importOriginal => ({
   createCatalogItem: vi.fn().mockResolvedValue({ id: 'new', itemCode: 123, productCode: 'LAB0123' }),
   updateCatalogItem: vi.fn().mockResolvedValue(undefined),
   deactivateSelectedCatalogItems: vi.fn().mockResolvedValue({ deactivatedCount: 2 }),
+  archiveCatalogItem: vi.fn().mockResolvedValue(undefined),
 }));
 
 function renderPage() {
@@ -81,6 +82,16 @@ describe('admin catalogue items', () => {
     fireEvent.click(await screen.findByLabelText('Select all active items on this page'));
     fireEvent.click(screen.getByRole('button', { name: 'Deactivate selected (2)' }));
     await waitFor(() => expect(deactivateSelectedCatalogItems).toHaveBeenCalledWith(['item-1', 'item-2'], 'test-token'));
+    confirm.mockRestore();
+  });
+  it('deletes an inactive item from the catalogue after confirmation', async () => {
+    vi.mocked(searchCatalogItems).mockResolvedValue({ page: 0, pageSize: 50, totalCount: 1,
+      items: [{ ...item, isActive: false }] });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderPage();
+    fireEvent.click(await screen.findByLabelText('Active only'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(archiveCatalogItem).toHaveBeenCalledWith('item-1', 'test-token'));
     confirm.mockRestore();
   });
 });

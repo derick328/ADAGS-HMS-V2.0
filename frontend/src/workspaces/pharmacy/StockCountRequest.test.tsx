@@ -18,13 +18,25 @@ describe('current stock count request', () => {
   it('submits a desired total for admin approval without changing the displayed balance', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><StockPage /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit total in stock for Amoxicillin, batch B1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit stock for Amoxicillin, batch B1' }));
     fireEvent.change(screen.getByLabelText('New total (TABLET)'), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('Reason for change'), { target: { value: 'Physical count' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit for admin approval' }));
     await waitFor(() => expect(requestAdjustment).toHaveBeenCalledWith(expect.objectContaining({
       batchId: 'batch-1', type: 'PHYSICAL_COUNT', quantityDelta: -3,
       expectedQuantity: 10, expectedStoreTotal: 15, reason: 'Physical count',
+    }), 'token'));
+    expect(screen.getAllByText('15 TABLET').length).toBeGreaterThan(0);
+  });
+  it('requests admin approval before removing a batch from current stock', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><StockPage /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete stock for Amoxicillin, batch B1' }));
+    fireEvent.change(screen.getByLabelText('Reason for change'), { target: { value: 'Duplicate entry' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for admin approval' }));
+    await waitFor(() => expect(requestAdjustment).toHaveBeenCalledWith(expect.objectContaining({
+      batchId: 'batch-1', storeId: 'store-1', type: 'DELETE_BATCH', quantityDelta: -10,
+      expectedQuantity: 10, expectedStoreTotal: 15, reason: 'Duplicate entry',
     }), 'token'));
     expect(screen.getAllByText('15 TABLET').length).toBeGreaterThan(0);
   });

@@ -47,7 +47,7 @@ export function StockAdjustmentApprovalsPage() {
             <td>{formatDateTime(item.requestedAt)}</td>
             <td>{batch ? `${batch.itemName} · ${batch.batchNumber}` : item.batchId}</td>
             <td>{batch?.storeName ?? item.storeId}</td>
-            <td>{item.expectedStoreTotal != null ? `${item.expectedStoreTotal} → ${item.expectedStoreTotal + item.quantityDelta}` :
+            <td>{item.type === 'DELETE_BATCH' && <strong>Delete batch · </strong>}{item.expectedStoreTotal != null ? `${item.expectedStoreTotal} → ${item.expectedStoreTotal + item.quantityDelta}` :
               item.expectedQuantity != null ? `${item.expectedQuantity} → ${item.expectedQuantity + item.quantityDelta}` :
               `${item.quantityDelta > 0 ? '+' : ''}${item.quantityDelta}`} {batch?.baseUnit ?? 'units'}</td>
             <td>{item.reason}</td>

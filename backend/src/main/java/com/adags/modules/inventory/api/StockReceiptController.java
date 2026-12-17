@@ -1,6 +1,7 @@
 package com.adags.modules.inventory.api;
 
 import com.adags.modules.inventory.application.StockReceiptService;
+import com.adags.modules.inventory.application.AmendStockReceiptService;
 import com.adags.modules.inventory.application.StockReceiptService.Receipt;
 import com.adags.modules.inventory.domain.Store;
 import com.adags.modules.inventory.domain.StoreRepository;
@@ -31,12 +32,14 @@ public class StockReceiptController {
     private final StockReceiptService service;
     private final StoreRepository stores;
     private final AuthorizationService authorization;
+    private final AmendStockReceiptService amendments;
 
     public StockReceiptController(StockReceiptService service, StoreRepository stores,
-                                  AuthorizationService authorization) {
+                                  AuthorizationService authorization, AmendStockReceiptService amendments) {
         this.service = service;
         this.stores = stores;
         this.authorization = authorization;
+        this.amendments = amendments;
     }
 
     @PostMapping
@@ -62,6 +65,25 @@ public class StockReceiptController {
         Receipt receipt = service.findById(id);
         require(actor, "STOCK_READ", receipt.storeId());
         return receipt;
+    }
+
+    @GetMapping("/for-batch/{batchId}")
+    public ReceiptForBatch forBatch(@PathVariable UUID batchId, @AuthenticationPrincipal Actor actor) {
+        Receipt receipt = service.findById(amendments.receiptIdForBatch(batchId));
+        require(actor, "STOCK_READ", receipt.storeId());
+        return new ReceiptForBatch(receipt, amendments.lineIdForBatch(batchId));
+    }
+
+    public record ReceiptForBatch(Receipt receipt, UUID lineId) {}
+
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/lines/{lineId}/details")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void amend(@PathVariable UUID id, @PathVariable UUID lineId,
+                      @RequestBody AmendStockReceiptService.Details details,
+                      @AuthenticationPrincipal Actor actor) {
+        Receipt receipt = service.findById(id);
+        require(actor, "STOCK_RESTOCK", receipt.storeId());
+        amendments.amend(id, lineId, details, actor.userId());
     }
 
     private void require(Actor actor, String code, UUID storeId) {

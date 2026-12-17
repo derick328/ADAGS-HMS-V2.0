@@ -98,6 +98,7 @@ export interface StockReceipt {
   totalAcceptedCostMinor: number | null;
   currencyCode: string;
   confirmedAt: string;
+  revision: number;
   lines: StockReceiptLine[];
 }
 
@@ -111,4 +112,23 @@ export function fetchStockReceipts(storeId: string, token: string): Promise<Stoc
 
 export function fetchStockReceipt(id: string, token: string): Promise<StockReceipt> {
   return authFetch(`/api/stock-receipts/${id}`, token);
+}
+
+export function fetchStockReceiptForBatch(batchId: string, token: string): Promise<{ receipt: StockReceipt; lineId: string }> {
+  return authFetch(`/api/stock-receipts/for-batch/${batchId}`, token);
+}
+
+export interface StockReceiptDetails {
+  supplierId: string; invoiceNumber: string; deliveryNoteNumber: string;
+  invoiceDate: string; deliveryDate: string; receiptNotes: string;
+  batchNumber: string; expiryDate: string; discrepancyReason: string; lineNotes: string;
+  orderedQuantity: number | null; unitPurchaseCostMinor: number | null;
+  expectedRevision: number;
+  amendmentReason: string;
+}
+
+export function amendStockReceiptDetails(receiptId: string, lineId: string,
+  details: StockReceiptDetails, token: string): Promise<void> {
+  return authFetchVoid(`/api/stock-receipts/${receiptId}/lines/${lineId}/details`, token,
+    { method: 'PUT', body: JSON.stringify(details) });
 }
