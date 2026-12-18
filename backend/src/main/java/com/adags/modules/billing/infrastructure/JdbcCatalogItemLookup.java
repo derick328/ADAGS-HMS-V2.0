@@ -150,7 +150,7 @@ public class JdbcCatalogItemLookup implements CatalogItemLookupPort {
                 .addValue("type", type.name())
                 .addValue("limit", Math.max(1, limit));
         StringBuilder sql = new StringBuilder(SELECT_COLS);
-        sql.append(" WHERE si.is_active = TRUE AND si.type = :type");
+        sql.append(" WHERE si.is_active = TRUE AND si.archived_at IS NULL AND si.type = :type");
         if (excludeCodes != null && !excludeCodes.isEmpty()) {
             sql.append(" AND si.code NOT IN (:excludeCodes)");
             params.addValue("excludeCodes", excludeCodes);

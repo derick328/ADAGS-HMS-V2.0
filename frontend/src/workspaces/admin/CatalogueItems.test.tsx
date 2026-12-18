@@ -85,13 +85,17 @@ describe('admin catalogue items', () => {
     confirm.mockRestore();
   });
   it('deletes an inactive item from the catalogue after confirmation', async () => {
-    vi.mocked(searchCatalogItems).mockResolvedValue({ page: 0, pageSize: 50, totalCount: 1,
-      items: [{ ...item, isActive: false }] });
+    let archived = false;
+    vi.mocked(searchCatalogItems).mockImplementation(async () => archived
+      ? { page: 0, pageSize: 50, totalCount: 0, items: [] }
+      : { page: 0, pageSize: 50, totalCount: 1, items: [{ ...item, isActive: false }] });
+    vi.mocked(archiveCatalogItem).mockImplementationOnce(async () => { archived = true; });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage();
     fireEvent.click(await screen.findByLabelText('Active only'));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(archiveCatalogItem).toHaveBeenCalledWith('item-1', 'test-token'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument());
     confirm.mockRestore();
   });
 });

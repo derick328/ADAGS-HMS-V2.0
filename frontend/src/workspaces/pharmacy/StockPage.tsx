@@ -8,7 +8,7 @@ import { DropdownSelect } from '../../shared/components/DropdownSelect';
 import { QueryState } from '../../shared/components/WorkspacePage';
 import { TableRegion } from '../../shared/components/TableRegion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { fetchCurrentStock, fetchStockValuation, fetchUnpricedStock, type CurrentStockResponse } from '../../shared/api/stockReports';
 import { fetchStockAlerts, fetchStockMinimum, setStockMinimum } from '../../shared/api/stockAlerts';
 import { searchItems, type ItemSearchResultResponse } from '../../shared/api/items';
@@ -183,19 +183,27 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(0);
   const [packagePage, setPackagePage] = useState(0);
+  const [expandedBatch, setExpandedBatch] = useState<string | null>(null);
   const pageSize = 15;
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['stock-reports', 'current-stock'],
     queryFn: () => fetchCurrentStock(accessToken as string),
     enabled: accessToken != null,
   });
+  const searchTerm = search.trim().toLocaleLowerCase();
   const rows = (data ?? []).filter((row) =>
     (!storeFilter || row.storeId === storeFilter) &&
     (!statusFilter || row.stockStatus === statusFilter) &&
-    (!search || `${row.itemName} ${row.itemCode}`.toLowerCase().includes(search.toLowerCase())));
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+    (!searchTerm || `${row.itemName} ${row.itemCode}`.toLocaleLowerCase().includes(searchTerm)));
+  const batchGroups = new Map<string, CurrentStockResponse[]>();
+  rows.forEach((row) => {
+    const key = JSON.stringify([row.itemId, row.storeId, row.batchNumber, row.expiryDate, row.stockStatus]);
+    batchGroups.set(key, [...(batchGroups.get(key) ?? []), row]);
+  });
+  const groupedRows = [...batchGroups.entries()];
+  const pageCount = Math.max(1, Math.ceil(groupedRows.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
-  const pageRows = rows.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const pageRows = groupedRows.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const packageTotals = stockPackageTotals(rows);
   const packagePageCount = Math.max(1, Math.ceil(packageTotals.length / pageSize));
   const currentPackagePage = Math.min(packagePage, packagePageCount - 1);
@@ -287,7 +295,7 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
         <button type="button" className="btn btn-secondary" disabled={currentPackagePage + 1 >= packagePageCount} onClick={() => setPackagePage(currentPackagePage + 1)}>Next</button>
       </nav>}
     </section>
-    <TableShell isLoading={isLoading} isError={isError} onRetry={() => void refetch()} isEmpty={rows.length === 0} emptyMessage={search || storeFilter || statusFilter ? 'No stock matches these filters.' : 'No stock on hand.'} action={canRestock && !search && !storeFilter && !statusFilter ? <button type="button" className="btn btn-primary" onClick={onStockIn}>Stock in</button> : undefined}>
+    <TableShell isLoading={isLoading} isError={isError} onRetry={() => void refetch()} isEmpty={groupedRows.length === 0} emptyMessage={search || storeFilter || statusFilter ? 'No stock matches these filters.' : 'No stock on hand.'} action={canRestock && !search && !storeFilter && !statusFilter ? <button type="button" className="btn btn-primary" onClick={onStockIn}>Stock in</button> : undefined}>
       <thead>
         <tr>
           <th>Item</th>
@@ -303,29 +311,42 @@ function CurrentStockView({ onStockIn, canRestock }: { onStockIn: () => void; ca
         </tr>
       </thead>
       <tbody>
-        {pageRows.map((r) => (
-          <tr key={`${r.itemId}-${r.batchNumber}-${r.storeId}`}>
+        {pageRows.map(([groupKey, entries]) => {
+          const r = entries[0];
+          const physical = entries.reduce((sum, entry) => sum + (entry.quantity ?? 0), 0);
+          const available = entries.reduce((sum, entry) => sum + (entry.availableQuantity ?? (entry.stockStatus === 'ACTIVE' ? entry.quantity ?? 0 : 0)), 0);
+          return <Fragment key={groupKey}><tr>
             <td>{r.itemName} <span style={{ color: 'var(--text-muted)' }}>· {r.itemCode}</span></td>
             <td className="tabular">{stockTotalDisplay(totalsByItem.get(r.itemId ?? '') ?? [])}</td>
             <td>{r.strength ?? '—'}</td>
-            <td style={{ fontFamily: 'var(--font-mono)' }}>{r.batchNumber}</td>
+            <td style={{ fontFamily: 'var(--font-mono)' }}>{r.batchNumber}
+              {entries.length > 1 && <button type="button" className="btn btn-ghost" style={{ display: 'block' }}
+                aria-expanded={expandedBatch === groupKey} onClick={() => setExpandedBatch(expandedBatch === groupKey ? null : groupKey)}>
+                {expandedBatch === groupKey ? 'Hide entries' : `Show ${entries.length} entries`}</button>}</td>
             <td className="tabular">{formatDate(r.expiryDate)}</td>
             <td>{r.storeName}</td>
-            <td className="tabular">{r.quantity} {r.baseUnit}</td>
-            <td className="tabular">{r.availableQuantity ?? (r.stockStatus === 'ACTIVE' ? r.quantity : 0)} {r.baseUnit}</td>
+            <td className="tabular">{physical} {r.baseUnit}</td>
+            <td className="tabular">{available} {r.baseUnit}</td>
             <td><span className={r.stockStatus === 'ACTIVE' ? 'badge badge-success' : r.stockStatus === 'EXPIRED' ? 'badge badge-critical' : 'badge badge-warning'}>
               {r.stockStatus === 'ACTIVE' ? 'Available' : r.stockStatus}</span></td>
-            {canRequest && <td><button type="button" className="btn btn-secondary" onClick={() => openCount(r)}
+            {canRequest && <td>{entries.length === 1 && <><button type="button" className="btn btn-secondary" onClick={() => openCount(r)}
               aria-label={`Edit stock for ${r.itemName}, batch ${r.batchNumber}`}>Edit</button>{' '}
               <button type="button" className="btn btn-danger" onClick={() => openCount(r, true)}
-                aria-label={`Delete stock for ${r.itemName}, batch ${r.batchNumber}`}>Delete</button></td>}
+                aria-label={`Delete stock for ${r.itemName}, batch ${r.batchNumber}`}>Delete</button></>}</td>}
           </tr>
-        ))}
+          {entries.length > 1 && expandedBatch === groupKey && <tr><td colSpan={canRequest ? 10 : 9}>
+            {entries.map((entry, index) => <div key={entry.batchId ?? index}>
+              Entry {index + 1} · {entry.quantity} {entry.baseUnit} · ID {entry.batchId?.slice(0, 8)}
+              {canRequest && <> <button type="button" className="btn btn-secondary" onClick={() => openCount(entry)}>Edit</button>{' '}
+                <button type="button" className="btn btn-danger" onClick={() => openCount(entry, true)}>Delete</button></>}
+            </div>)}
+          </td></tr>}</Fragment>;
+        })}
       </tbody>
     </TableShell>
-    {rows.length > pageSize && <nav className="stock-in-actions" aria-label="Current stock pages">
+    {groupedRows.length > pageSize && <nav className="stock-in-actions" aria-label="Current stock pages">
       <button type="button" className="btn btn-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
-      <span>Showing {currentPage * pageSize + 1}–{Math.min(rows.length, (currentPage + 1) * pageSize)} of {rows.length} · Page {currentPage + 1} of {pageCount}</span>
+      <span>Showing {currentPage * pageSize + 1}–{Math.min(groupedRows.length, (currentPage + 1) * pageSize)} of {groupedRows.length} · Page {currentPage + 1} of {pageCount}</span>
       <button type="button" className="btn btn-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
     </nav>}
     </>

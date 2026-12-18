@@ -23,6 +23,7 @@ import {
   type CatalogImportBatch,
   type CatalogImportPreview,
   type CatalogItem,
+  type CatalogItemPage,
 } from '../../shared/api/catalogImport';
 import {
   fetchPendingPharmacyItemProposals,
@@ -605,7 +606,12 @@ function CatalogueItemsBrowser() {
   });
   const archiveItem = useMutation({
     mutationFn: (item: CatalogItem) => archiveCatalogItem(item.id, accessToken as string),
-    onSuccess: () => {
+    onSuccess: (_, item) => {
+      queryClient.setQueriesData<CatalogItemPage>({ queryKey: ['catalog-items'] }, (old) => old && ({
+        ...old,
+        items: old.items.filter((row) => row.id !== item.id),
+        totalCount: Math.max(0, old.totalCount - Number(old.items.some((row) => row.id === item.id))),
+      }));
       setSuccess('Inactive catalogue item deleted from the catalogue. Its history is retained.');
       void queryClient.invalidateQueries({ queryKey: ['catalog-items'] });
       void queryClient.invalidateQueries({ queryKey: ['price-catalog'] });

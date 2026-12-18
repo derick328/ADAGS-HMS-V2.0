@@ -22,6 +22,8 @@ public class JdbcItemRepository implements ItemRepository {
                    reorder_level, active, requires_administration_witness, created_by, created_at
             FROM item
             """;
+    private static final String NOT_ARCHIVED = " NOT EXISTS (SELECT 1 FROM service_item si "
+            + "WHERE si.code = item.code AND si.archived_at IS NOT NULL)";
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
@@ -136,20 +138,21 @@ public class JdbcItemRepository implements ItemRepository {
 
     @Override
     public List<Item> listPage(String query, int limit, int offset) {
-        return jdbcTemplate.query(SELECT_COLUMNS + " WHERE lower(name) LIKE :query ORDER BY name, id LIMIT :limit OFFSET :offset",
+        return jdbcTemplate.query(SELECT_COLUMNS + " WHERE lower(name) LIKE :query AND" + NOT_ARCHIVED
+                        + " ORDER BY name, id LIMIT :limit OFFSET :offset",
                 new MapSqlParameterSource().addValue("query", "%" + query.toLowerCase() + "%")
                         .addValue("limit", limit).addValue("offset", offset), this::mapRow);
     }
 
     @Override
     public long countMatching(String query) {
-        return jdbcTemplate.queryForObject("SELECT count(*) FROM item WHERE lower(name) LIKE :query",
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM item WHERE lower(name) LIKE :query AND" + NOT_ARCHIVED,
                 new MapSqlParameterSource().addValue("query", "%" + query.toLowerCase() + "%"), Long.class);
     }
 
     @Override
     public List<Item> searchByName(String query, int limit) {
-        String sql = SELECT_COLUMNS + " WHERE name ILIKE :query OR code ILIKE :query "
+        String sql = SELECT_COLUMNS + " WHERE (name ILIKE :query OR code ILIKE :query) AND" + NOT_ARCHIVED + " "
                 + "ORDER BY CASE WHEN code = :exact THEN 0 ELSE 1 END, name LIMIT :limit";
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("query", "%" + query + "%")

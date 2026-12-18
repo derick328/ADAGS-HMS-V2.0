@@ -45,6 +45,15 @@ vi.mock('../../shared/components/Combobox', () => ({
 }));
 
 describe('pharmacy stock in pack counts', () => {
+  it('requires a purchase unit for tablets so a pack count is not saved as loose tablets', async () => {
+    selection.current = { id: 'medicine-1', name: 'Medicine 1', strength: '500 mg', form: 'tablet', unit: 'TABLET' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><StockInPage /></QueryClientProvider>);
+    const medicine = screen.getByRole('heading', { name: 'Medicine 1' }).closest('.stock-in-line') as HTMLElement;
+    fireEvent.click(within(medicine).getByRole('button', { name: 'Medicine' }));
+    expect(within(medicine).getByLabelText('Purchase unit')).toHaveValue('');
+    await waitFor(() => expect(within(medicine).getByLabelText('Purchase unit')).toHaveTextContent('PACK_50'));
+  });
   it('saves an incomplete delivery and resumes it after starting another', async () => {
     draftFixture.rows = [];
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -121,7 +130,7 @@ describe('pharmacy stock in pack counts', () => {
     const medicine = screen.getByRole('heading', { name: 'Medicine 1' }).closest('.stock-in-line') as HTMLElement;
     fireEvent.click(within(medicine).getByRole('button', { name: 'Medicine' }));
     expect(within(medicine).getByLabelText('Purchase unit')).toHaveValue('');
-    expect(within(medicine).getByText('Select the approved bottle package to count this stock as bottles.')).toBeInTheDocument();
+    expect(within(medicine).getByText('Select the approved bottle unit for bottles, or the base unit for loose stock.')).toBeInTheDocument();
     await waitFor(() => expect(within(medicine).getByLabelText('Purchase unit')).toHaveTextContent('BOTTLE_100'));
     fireEvent.change(within(medicine).getByLabelText('Purchase unit'), { target: { value: 'BOTTLE_100' } });
     expect(within(medicine).getByLabelText('Purchase unit')).toHaveValue('BOTTLE_100');

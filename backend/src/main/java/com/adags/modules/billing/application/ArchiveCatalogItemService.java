@@ -39,6 +39,8 @@ public class ArchiveCatalogItemService {
             throw new IllegalArgumentException("Core consultation items cannot be deleted");
         }
         jdbc.update("UPDATE service_item SET archived_at = now(), archived_by = :actor WHERE id = :id", params);
+        jdbc.update("UPDATE item SET active = FALSE WHERE code = :code",
+                new MapSqlParameterSource("code", state.code()));
         audit.record(actorId, "CATALOG_ITEM_ARCHIVE", "SERVICE_ITEM", itemId, null);
         events.publish("CatalogItemArchived", Map.of("itemId", itemId.toString()));
     }
