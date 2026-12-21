@@ -60,7 +60,7 @@ class PrescriptionQueuePaymentTest {
 
         var controller = new PrescriptionController(mock(PlacePrescriptionService.class), orders, lines,
                 inventory, billing, mock(EncounterFacade.class), inpatient, patients,
-                authorization, mock(AuditRecorder.class));
+                authorization, mock(AuditRecorder.class), mock(com.adags.modules.clinical.ClinicalFacade.class));
 
         var beforePayment = controller.queue(actor);
         assertThat(beforePayment).extracting(PrescriptionQueueRowResponse::itemId)

@@ -66,6 +66,7 @@ import { MyScheduledSurgeriesPage } from './workspaces/doctor/MyScheduledSurgeri
 import { PatientPage } from './workspaces/doctor/PatientPage';
 import { ProfilePage as DoctorProfilePage } from './workspaces/triage/ProfilePage';
 import { RequestHistoryPage } from './workspaces/doctor/RequestHistoryPage';
+import { HodCorrectionRequestsPage } from './workspaces/doctor/HodCorrectionRequestsPage';
 import { ScheduleSurgeryPage } from './workspaces/doctor/ScheduleSurgeryPage';
 import { AcceptSamplePage } from './workspaces/lab/AcceptSamplePage';
 import { LabCataloguePage } from './workspaces/lab/LabCataloguePage';
@@ -207,6 +208,7 @@ export function App() {
         <Route path="patients/:patientId/encounters/:encounterId" element={<EncounterDetailPage />} />
         <Route path="catalogue" element={<HospitalCataloguePage />} />
         <Route path="request-history" element={<RequestHistoryPage />} />
+        <Route path="correction-approvals" element={<HodCorrectionRequestsPage />} />
         <Route path="profile" element={<DoctorProfilePage />} />
       </Route>
       <Route

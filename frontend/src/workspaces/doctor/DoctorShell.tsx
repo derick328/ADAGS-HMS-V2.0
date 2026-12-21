@@ -12,6 +12,8 @@ import { useAuth } from '../../shared/auth/AuthProvider';
 import { useMe } from '../../shared/auth/useMe';
 import { usePermission } from '../../shared/auth/usePermission';
 import { IncompleteConsultationPrompt } from './IncompleteConsultationPrompt';
+import { fetchHodCorrectionRequests } from '../../shared/api/consultationCorrections';
+import { fetchHodEncounterChanges } from '../../shared/api/encounterChanges';
 import './DoctorShell.css';
 
 // docs/spec/08-doctor-navigation.md §1. Admitted Patients and Surgery
@@ -40,6 +42,7 @@ export function DoctorShell() {
             <MyScheduledSurgeriesLink />
             <HospitalCatalogueLink />
             <RequestHistoryLink />
+            <HodApprovalsLink />
 
             <div className="nav-divider" role="separator" />
 
@@ -61,6 +64,27 @@ export function DoctorShell() {
       <IncompleteConsultationPrompt />
     </div>
   );
+}
+
+function HodApprovalsLink() {
+  const { accessToken } = useAuth();
+  const { data: me } = useMe();
+  const { data } = useQuery({
+    queryKey: ['consultation-corrections', 'hod'],
+    queryFn: () => fetchHodCorrectionRequests(accessToken as string),
+    enabled: !!accessToken,
+    refetchInterval: 30_000,
+  });
+  const { data: encounterChanges } = useQuery({
+    queryKey: ['encounter-changes', 'hod'], queryFn: () => fetchHodEncounterChanges(accessToken as string),
+    enabled: !!accessToken, refetchInterval: 30_000,
+  });
+  const count = (data ?? []).filter(r => r.status === 'PENDING' && r.requestedBy !== me?.userId).length
+    + (encounterChanges ?? []).filter(r => r.status === 'PENDING' && r.requestedBy !== me?.userId).length;
+  if (!count) return null;
+  return <NavLink to="/doctor/correction-approvals" className={({ isActive }) => isActive ? 'nav-item nav-item-active' : 'nav-item'}>
+    <span className="nav-item-label"><span className="nav-item-label-text"><WorkspaceNavIcon path="/doctor/correction-approvals" />Clinical approvals</span><span className="badge badge-neutral">{count}</span></span>
+  </NavLink>;
 }
 
 // §2's ordering rule (EMERGENCY always first) is also exactly the badge
@@ -222,7 +246,7 @@ function RequestHistoryLink() {
   return (
     <NavLink to="/doctor/request-history" className={({ isActive }) => (isActive ? 'nav-item nav-item-active' : 'nav-item')}>
       <span className="nav-item-label">
-        <span className="nav-item-label-text"><WorkspaceNavIcon path="/doctor/request-history" />Request History</span>
+        <span className="nav-item-label-text"><WorkspaceNavIcon path="/doctor/request-history" />Requests and History</span>
         {actionable > 0 && <span className="badge badge-neutral">{actionable}</span>}
       </span>
     </NavLink>

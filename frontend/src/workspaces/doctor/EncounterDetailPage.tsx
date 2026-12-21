@@ -31,6 +31,8 @@ import { useMe } from '../../shared/auth/useMe';
 import { usePermission } from '../../shared/auth/usePermission';
 import { formatDate, formatDateTime } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
+import { ConsultationCorrectionPanel } from './ConsultationCorrectionPanel';
+import { EncounterChangePanel } from './EncounterChangePanel';
 
 // Redesign brief §2-§12: the doctor's professional clinical record view
 // for one encounter. Prioritized order: identity → status → clinical
@@ -128,6 +130,8 @@ export function EncounterDetailPage() {
   const isMine = encounter.assignedProviderId === me?.userId;
   const providerLabel = isMine ? 'You' : encounter.assignedProviderId ? 'Assigned to another provider' : 'Unassigned';
   const latestNote = pickLatestNote(notes ?? []);
+  const ownFinalizedNote = (notes ?? []).filter(n => n.authorId === me?.userId && n.status === 'FINALIZED')
+    .sort((a, b) => new Date(b.completedAt ?? 0).getTime() - new Date(a.completedAt ?? 0).getTime())[0];
   const triageVitals = (vitals ?? []).find((v) => v.context === 'TRIAGE');
   const consultVitals = (vitals ?? []).find((v) => v.context === 'CONSULTATION');
   const encounterInvoices = invoices ?? [];
@@ -216,12 +220,24 @@ export function EncounterDetailPage() {
         </SectionCard>
         <SectionCard title="Consultation">
           <ConsultationBlock note={latestNote} triage={triage} />
+          {(notes ?? []).filter(n => n.status === 'FINALIZED').length > 1 &&
+            <details style={{ marginTop: 'var(--space-3)' }}><summary>Previous consultation versions</summary>
+              {(notes ?? []).filter(n => n.status === 'FINALIZED' && n.id !== latestNote?.id).map(n =>
+                <div key={n.id} style={{ padding: 'var(--space-3)', borderBottom: '1px solid var(--border)' }}>
+                  <p><strong>{formatDateTime(n.completedAt)}</strong> · {n.amendsId ? `Correction: ${n.amendmentReason ?? ''}` : 'Original consultation'}</p>
+                  <ConsultationBlock note={n} />
+                </div>)}
+            </details>}
+          {ownFinalizedNote && <ConsultationCorrectionPanel key={ownFinalizedNote.id} record={ownFinalizedNote} />}
         </SectionCard>
       </div>
 
       <SectionCard title="Diagnosis">
         <DiagnosisBlock diagnoses={diagnoses ?? []} />
       </SectionCard>
+
+      {(notes ?? []).some(n => n.authorId === me?.userId && n.status !== 'ABANDONED') &&
+        <EncounterChangePanel encounter={encounter} />}
 
       <SectionCard title="Prescription & Medications">
         <PrescriptionBlock prescriptions={prescriptions ?? []} />
@@ -678,6 +694,7 @@ function ConsultationBlock({
       {note && (
         <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: 'var(--space-1)' }}>
           Status: {note.status ?? '—'}
+          {note.amendsId && <> · HOD approved correction: {note.amendmentReason}</>}
           {note.completedAt && ` · Completed ${formatDateTime(note.completedAt)}`}
           {note.updatedAt && ` · Last saved ${formatDateTime(note.updatedAt)}`}
         </div>

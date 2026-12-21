@@ -1,6 +1,7 @@
 package com.adags.modules.laboratory.api;
 
 import com.adags.modules.billing.BillingFacade;
+import com.adags.modules.clinical.ClinicalFacade;
 import com.adags.modules.encounters.EncounterFacade;
 import com.adags.modules.identity.IdentityFacade;
 import com.adags.modules.laboratory.application.PlaceLabOrderCommand;
@@ -61,6 +62,7 @@ public class LabOrderController {
     private final AuthorizationService authorizationService;
     private final LabResultViewStateService viewState;
     private final IdentityFacade identityFacade;
+    private final ClinicalFacade clinicalFacade;
 
     public LabOrderController(
             PlaceLabOrderService placeLabOrderService,
@@ -73,7 +75,8 @@ public class LabOrderController {
             PatientFacade patientFacade,
             AuthorizationService authorizationService,
             LabResultViewStateService viewState,
-            IdentityFacade identityFacade
+            IdentityFacade identityFacade,
+            ClinicalFacade clinicalFacade
     ) {
         this.placeLabOrderService = placeLabOrderService;
         this.labOrderRepository = labOrderRepository;
@@ -86,6 +89,7 @@ public class LabOrderController {
         this.authorizationService = authorizationService;
         this.viewState = viewState;
         this.identityFacade = identityFacade;
+        this.clinicalFacade = clinicalFacade;
     }
 
     @PostMapping
@@ -96,6 +100,9 @@ public class LabOrderController {
         if (!authorizationService.hasPermission(
                 actor, "LAB_ORDER_CREATE", ScopeRef.of(ScopeType.FACILITY, encounterContext.facilityId()))) {
             throw new AccessDeniedException("Missing permission: LAB_ORDER_CREATE");
+        }
+        if (!clinicalFacade.hasAuthoredConsultation(request.encounterId(), actor.userId())) {
+            throw new AccessDeniedException("You may request tests only for encounters you attended.");
         }
 
         LabOrder order = placeLabOrderService.placeOrder(new PlaceLabOrderCommand(

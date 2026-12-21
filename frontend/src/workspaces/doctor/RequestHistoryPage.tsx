@@ -10,8 +10,10 @@ import { fetchLabResultsByOrder, type LabResultDetailResponse, type DetailParame
 import { fetchMyLabOrders, fetchMyLabOrderDetail, fetchUnreadLabResultOrderIds } from '../../shared/api/labOrders';
 import { fetchMyPrescriptions, type PrescriptionHistoryResponse } from '../../shared/api/prescriptions';
 import { fetchPatientById } from '../../shared/api/patients';
+import { fetchAttendedEncounters } from '../../shared/api/consultationCorrections';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { formatDateTime, formatWaitingSince } from '../../shared/format/date';
+import { PatientRequestsPanel } from './PatientRequestsPanel';
 
 // 08-doctor-navigation.md §5. Every lab request and prescription this
 // doctor has raised, with live status and — new — expandable rows that
@@ -33,6 +35,7 @@ type Row = {
 export function RequestHistoryPage() {
   const { accessToken } = useAuth();
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [patientSearch, setPatientSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'LAB' | 'RX'>('ALL');
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -55,6 +58,11 @@ export function RequestHistoryPage() {
     enabled: accessToken != null,
     refetchInterval: 30_000,
   });
+  const { data: attended = [], isPending: attendedPending, isError: attendedError, refetch: retryAttended } = useQuery({
+    queryKey: ['consultation-corrections', 'attended', patientSearch],
+    queryFn: () => fetchAttendedEncounters(accessToken as string, { q: patientSearch }),
+    enabled: accessToken != null,
+  });
 
   const allRows: Row[] = [
     ...(labs ?? []).map((l) => ({
@@ -75,11 +83,11 @@ export function RequestHistoryPage() {
       prescription: r,
     })),
   ].sort((a, b) => new Date(b.occurredAt ?? 0).getTime() - new Date(a.occurredAt ?? 0).getTime());
-  const patients = Array.from(new Set(allRows.map(row => row.patientId))).map(patientId => {
+  const patients = Array.from(new Set([...attended.map(e => e.patientId), ...(patientSearch ? [] : allRows.map(row => row.patientId))])).map(patientId => {
     const patientRows = allRows.filter(row => row.patientId === patientId);
     return {
       id: patientId,
-      latestAt: patientRows[0]?.occurredAt,
+      latestAt: patientRows[0]?.occurredAt ?? attended.find(e => e.patientId === patientId)?.createdAt,
       labCount: patientRows.filter(row => row.type === 'LAB').length,
       prescriptionCount: patientRows.filter(row => row.type === 'RX').length,
     };
@@ -90,7 +98,11 @@ export function RequestHistoryPage() {
     .filter((r) => typeFilter === 'ALL' || r.type === typeFilter);
 
   return (
-    <WorkspacePage title="Request history" description="Select a patient to review the lab requests and prescriptions you ordered for them.">
+    <WorkspacePage title="Requests and History" description="Select a patient you attended to place lab or prescription requests and review their history.">
+
+      {!selectedPatientId && <div className="workspace-toolbar request-history-toolbar">
+        <label>Find attended patient<input className="clinical-control" value={patientSearch} onChange={e => setPatientSearch(e.target.value)} placeholder="Name, hospital number, or phone" /></label>
+      </div>}
 
       {selectedPatientId && <div className="workspace-toolbar request-history-toolbar">
         <button type="button" className="btn btn-secondary" onClick={() => { setSelectedPatientId(null); setExpanded(null); }}>← Patients</button>
@@ -110,25 +122,27 @@ export function RequestHistoryPage() {
         </select></label>
       </div>}
 
-      {labsError || rxError ? (
-        <QueryState title="Unable to load request history" description="Retry to load your lab requests and prescriptions." onRetry={() => { void retryLabs(); void retryRx(); }} />
-      ) : labsPending || rxPending ? (
-        <QueryState loading title="Loading request history…" />
+      {selectedPatientId && <PatientRequestsPanel patientId={selectedPatientId} />}
+
+      {labsError || rxError || attendedError ? (
+        <QueryState title="Unable to load requests" description="Retry to load your patients and requests." onRetry={() => { void retryLabs(); void retryRx(); void retryAttended(); }} />
+      ) : labsPending || rxPending || attendedPending ? (
+        <QueryState loading title="Loading requests…" />
       ) : patients.length === 0 ? (
-        <div className="workspace-panel"><EmptyState role="status" title="No request history yet" description="Your lab requests and prescriptions will appear here by patient." /></div>
+        <div className="workspace-panel"><EmptyState role="status" title={patientSearch ? 'No attended patients match' : 'No attended patients yet'} description={patientSearch ? 'Try another name, hospital number, or phone.' : 'Patients appear here after you open their consultation.'} /></div>
       ) : !selectedPatientId ? (
         <div className="workspace-table" role="region" aria-label="Patients with requests" tabIndex={0}><TableRegion><table className="table">
           <thead><tr><th scope="col">Patient</th><th scope="col">Your requests</th><th scope="col">Most recent</th></tr></thead>
           <tbody>{patients.map(patient => <tr key={patient.id}>
             <td><button type="button" className="btn btn-ghost" onClick={() => { setSelectedPatientId(patient.id); setExpanded(null); setStatusFilter('ALL'); setTypeFilter('ALL'); }}>
-              <PatientName patientId={patient.id} />
+              {attended.find(e => e.patientId === patient.id)?.patientName ?? <PatientName patientId={patient.id} />}
             </button></td>
             <td>{patient.labCount} lab · {patient.prescriptionCount} prescription{patient.prescriptionCount === 1 ? '' : 's'}</td>
             <td>{formatDateTime(patient.latestAt)}</td>
           </tr>)}</tbody>
         </table></TableRegion></div>
       ) : rows.length === 0 ? (
-        <div className="workspace-panel"><EmptyState role="status" title="No requests match these filters" description="Choose another type or status to review other requests." /></div>
+        <div className="workspace-panel"><EmptyState role="status" title={allRows.some(r => r.patientId === selectedPatientId) ? 'No requests match these filters' : 'No requests for this patient yet'} description={allRows.some(r => r.patientId === selectedPatientId) ? 'Choose another type or status to review other requests.' : 'Use the form above to place a lab test or prescription request.'} /></div>
       ) : (
         <div className="workspace-table" role="region" aria-label="Request history" tabIndex={0}><TableRegion><table className="table">
           <thead><tr><th scope="col">Request details</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>

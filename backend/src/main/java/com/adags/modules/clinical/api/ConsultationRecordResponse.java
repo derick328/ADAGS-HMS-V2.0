@@ -21,6 +21,8 @@ public record ConsultationRecordResponse(
         String treatmentPlan,
         boolean retrospectiveCompletion,
         String retrospectiveNote,
+        UUID amendsId,
+        String amendmentReason,
         Instant completedAt,
         Instant createdAt,
         Instant updatedAt
@@ -31,7 +33,8 @@ public record ConsultationRecordResponse(
                 record.historyOfPresentingIllness(), record.pastMedicalHistory(), record.pastSurgicalHistory(),
                 record.comorbidities(), record.familySocialHistory(), record.physicalExamination(), record.clinicalNotes(),
                 record.treatmentPlan(),
-                record.retrospectiveCompletion(), record.retrospectiveNote(), record.completedAt(),
+                record.retrospectiveCompletion(), record.retrospectiveNote(), record.amendsId(),
+                record.amendmentReason(), record.completedAt(),
                 record.createdAt(), record.updatedAt());
     }
 }

@@ -17,6 +17,9 @@ import java.util.UUID;
 // returning shared/kernel vocabulary rather than its own domain types.
 public interface ClinicalFacade {
 
+    /** True once this clinician has opened a consultation for the encounter. */
+    boolean hasAuthoredConsultation(UUID encounterId, UUID authorId);
+
     Optional<ConsultationCompletion> latestCompletedConsultation(UUID encounterId);
 
     /**

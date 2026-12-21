@@ -37,6 +37,13 @@ import java.util.UUID;
 public class ClinicalFacadeImpl implements ClinicalFacade {
 
     @Override
+    public boolean hasAuthoredConsultation(UUID encounterId, UUID authorId) {
+        return consultationRecords.findByEncounterId(encounterId).stream()
+                .anyMatch(record -> record.authorId().equals(authorId)
+                        && record.status() != ConsultationRecordStatus.ABANDONED);
+    }
+
+    @Override
     public Optional<ConsultationCompletion> latestCompletedConsultation(UUID encounterId) {
         return consultationRecords.findByEncounterId(encounterId).stream()
                 .filter(record -> record.status() == ConsultationRecordStatus.FINALIZED)

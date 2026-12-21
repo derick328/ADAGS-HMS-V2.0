@@ -1,6 +1,7 @@
 package com.adags.modules.pharmacy.api;
 
 import com.adags.modules.billing.BillingFacade;
+import com.adags.modules.clinical.ClinicalFacade;
 import com.adags.modules.encounters.EncounterFacade;
 import com.adags.modules.inpatient.InpatientFacade;
 import com.adags.modules.inventory.InventoryFacade;
@@ -56,6 +57,7 @@ public class PrescriptionController {
     private final PatientFacade patientFacade;
     private final AuthorizationService authorizationService;
     private final com.adags.shared.authz.AuditRecorder historyAudit;
+    private final ClinicalFacade clinicalFacade;
 
     public PrescriptionController(
             PlacePrescriptionService placePrescriptionService,
@@ -67,7 +69,8 @@ public class PrescriptionController {
             InpatientFacade inpatientFacade,
             PatientFacade patientFacade,
             AuthorizationService authorizationService,
-            com.adags.shared.authz.AuditRecorder historyAudit
+            com.adags.shared.authz.AuditRecorder historyAudit,
+            ClinicalFacade clinicalFacade
     ) {
         this.placePrescriptionService = placePrescriptionService;
         this.prescriptionOrderRepository = prescriptionOrderRepository;
@@ -79,6 +82,7 @@ public class PrescriptionController {
         this.patientFacade = patientFacade;
         this.authorizationService = authorizationService;
         this.historyAudit = historyAudit;
+        this.clinicalFacade = clinicalFacade;
     }
 
     @PostMapping
@@ -89,6 +93,9 @@ public class PrescriptionController {
         if (!authorizationService.hasPermission(
                 actor, "PRESCRIPTION_CREATE", ScopeRef.of(ScopeType.FACILITY, encounterContext.facilityId()))) {
             throw new AccessDeniedException("Missing permission: PRESCRIPTION_CREATE");
+        }
+        if (!clinicalFacade.hasAuthoredConsultation(request.encounterId(), actor.userId())) {
+            throw new AccessDeniedException("You may prescribe only for encounters you attended.");
         }
 
         PrescriptionLine line = placePrescriptionService.placeOrder(new PlacePrescriptionCommand(

@@ -6,6 +6,192 @@ servers:
 - url: http://localhost
   description: Generated server url
 paths:
+  /api/encounter-changes/encounters/{encounterId}:
+    post:
+      tags: [encounter-change-controller]
+      operationId: requestEncounterChange
+      parameters:
+      - name: encounterId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeRequestBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema: { $ref: "#/components/schemas/EncounterChangeRequest" }
+  /api/encounter-changes/encounters/{encounterId}/providers:
+    get:
+      tags: [encounter-change-controller]
+      operationId: eligibleProviders
+      parameters:
+      - name: encounterId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EligibleProvider" }
+  /api/encounter-changes/mine:
+    get:
+      tags: [encounter-change-controller]
+      operationId: myEncounterChanges
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EncounterChangeRequest" }
+  /api/encounter-changes/hod:
+    get:
+      tags: [encounter-change-controller]
+      operationId: hodEncounterChanges
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EncounterChangeRequest" }
+  /api/encounter-changes/{id}/decision:
+    post:
+      tags: [encounter-change-controller]
+      operationId: decideEncounterChange
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeDecisionBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema: { $ref: "#/components/schemas/EncounterChangeRequest" }
+  /api/consultation-corrections/attended-encounters:
+    get:
+      tags: [consultation-correction-controller]
+      operationId: attendedEncounters
+      parameters:
+      - name: patientId
+        in: query
+        required: false
+        schema: { type: string, format: uuid }
+      - name: q
+        in: query
+        required: false
+        schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AttendedEncounter" }
+  /api/consultation-corrections/mine:
+    get:
+      tags: [consultation-correction-controller]
+      operationId: myCorrectionRequests
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CorrectionRequest" }
+  /api/consultation-corrections/hod:
+    get:
+      tags: [consultation-correction-controller]
+      operationId: hodQueue
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CorrectionRequest" }
+  /api/consultation-corrections/records/{recordId}:
+    post:
+      tags: [consultation-correction-controller]
+      operationId: requestCorrection
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorrectionRequestBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema: { $ref: "#/components/schemas/CorrectionRequest" }
+  /api/consultation-corrections/{id}/decision:
+    post:
+      tags: [consultation-correction-controller]
+      operationId: decideCorrection
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DecisionBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema: { $ref: "#/components/schemas/CorrectionRequest" }
+  /api/consultation-corrections/{id}/correction:
+    post:
+      tags: [consultation-correction-controller]
+      operationId: submitCorrection
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorrectionBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema: { $ref: "#/components/schemas/ConsultationRecordResponse" }
   /api/users/{id}/clinic-assignments:
     get:
       tags:
@@ -8650,6 +8836,105 @@ paths:
           description: No Content
 components:
   schemas:
+    ChangeRequestBody:
+      type: object
+      required: [reason]
+      properties:
+        targetState: { type: string }
+        targetProviderId: { type: string, format: uuid }
+        reason: { type: string, minLength: 10 }
+    ChangeDecisionBody:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string }
+        note: { type: string }
+    EligibleProvider:
+      type: object
+      required: [id, username]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+    EncounterChangeRequest:
+      type: object
+      required: [id, encounterId, patientId, patientName, departmentId, requestedBy, expectedVersion, fromState, reason, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        departmentId: { type: string, format: uuid }
+        requestedBy: { type: string, format: uuid }
+        expectedVersion: { type: integer, format: int32 }
+        fromState: { type: string }
+        fromProviderId: { type: string, format: uuid, nullable: true }
+        fromProviderName: { type: string, nullable: true }
+        targetState: { type: string, nullable: true }
+        targetProviderId: { type: string, format: uuid, nullable: true }
+        targetProviderName: { type: string, nullable: true }
+        reason: { type: string }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED] }
+        decidedBy: { type: string, format: uuid, nullable: true }
+        decisionNote: { type: string, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AttendedEncounter:
+      type: object
+      required: [id, patientId, patientName, state, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        state: { type: string }
+        createdAt: { type: string, format: date-time }
+    CorrectionRequest:
+      type: object
+      required: [id, consultationRecordId, encounterId, patientId, patientName, departmentId, requestedBy, reason, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        consultationRecordId: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        departmentId: { type: string, format: uuid }
+        requestedBy: { type: string, format: uuid }
+        reason: { type: string }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, USED] }
+        decidedBy: { type: string, format: uuid, nullable: true }
+        decisionNote: { type: string, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        correctionRecordId: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
+        originalHpi: { type: string, nullable: true }
+        originalPastMedicalHistory: { type: string, nullable: true }
+        originalPastSurgicalHistory: { type: string, nullable: true }
+        originalComorbidities: { type: string, nullable: true }
+        originalFamilySocialHistory: { type: string, nullable: true }
+        originalExamination: { type: string, nullable: true }
+        originalNotes: { type: string, nullable: true }
+        originalTreatmentPlan: { type: string, nullable: true }
+    CorrectionRequestBody:
+      required: [reason]
+      type: object
+      properties:
+        reason: { type: string, minLength: 10 }
+    DecisionBody:
+      required: [decision]
+      type: object
+      properties:
+        decision: { type: string }
+        note: { type: string }
+    CorrectionBody:
+      type: object
+      properties:
+        historyOfPresentingIllness: { type: string }
+        pastMedicalHistory: { type: string }
+        pastSurgicalHistory: { type: string }
+        comorbidities: { type: string }
+        familySocialHistory: { type: string }
+        physicalExamination: { type: string }
+        clinicalNotes: { type: string }
+        treatmentPlan: { type: string }
     ClinicAssignmentsRequest:
       type: object
       properties:
@@ -9083,6 +9368,11 @@ components:
         retrospectiveCompletion:
           type: boolean
         retrospectiveNote:
+          type: string
+        amendsId:
+          type: string
+          format: uuid
+        amendmentReason:
           type: string
         completedAt:
           type: string

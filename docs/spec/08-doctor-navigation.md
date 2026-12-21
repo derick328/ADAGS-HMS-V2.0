@@ -11,7 +11,7 @@
 My Queue              [6]
 My Patients
 Hospital Catalogue
-Request History       [4]
+Requests and History  [4]
 ────────────────────
 Profile
 ```
@@ -132,9 +132,21 @@ Doctors read; they do not price. Catalogue and price-list management stays with 
 
 ---
 
-## 5. Request History
+## 5. Requests and History
 
 Every lab request and prescription this doctor has raised, with live status.
+The clinician can select an encounter they personally attended and place a new
+lab request or prescription from this screen. The server checks authorship of a
+consultation record for that encounter before accepting either order.
+
+An author may request a correction to a finalized consultation. The current
+department HOD reviews it; approval lets the author add a new finalized
+amendment linked to the original, which remains visible. The author may also
+request a change to the encounter's assigned provider or consultation status.
+HOD approval applies an eligible change only if the encounter version has not
+changed, and records it in `encounter_event`. Status changes follow the
+existing encounter transition graph; they do not bypass billing, admission,
+or discharge workflows.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
