@@ -77,8 +77,12 @@ public class PrescriptionVisitController {
     public record VisitOrderLine(UUID id, UUID itemId, String itemName, double quantityPrescribed,
                                  double quantityDispensed, String status, UUID invoiceLineId) {}
     public record DeclineRequest(@NotBlank String reason) {}
-    public record AllowlistRequest(boolean enabled, @NotBlank String reason) {}
     public record AllowlistItem(UUID itemId, String itemName, String schedule, boolean enabled, String reason) {}
+    public record DirectSupplyProposal(UUID id, UUID facilityId, UUID itemId, String itemName, String schedule,
+                                       boolean enabled, String reason, String status, UUID proposedBy,
+                                       Instant proposedAt, UUID reviewedBy, Instant reviewedAt, String reviewNote) {}
+    public record DirectSupplyProposalRequest(boolean enabled, @NotBlank String reason) {}
+    public record DirectSupplyProposalReviewRequest(boolean approved, @NotBlank String note) {}
     public record DocumentResponse(String url) {}
 
     private static final String VISIT_SELECT = """
@@ -349,7 +353,8 @@ public class PrescriptionVisitController {
     @GetMapping("/allowlist")
     public List<AllowlistItem> allowlist(@RequestParam UUID facilityId, @AuthenticationPrincipal Actor actor) {
         if (!auth.hasPermissionForPendingEncounter(actor, "PHARMACY_DIRECT_SUPPLY_CREATE", facilityId)
-                && !auth.hasPermissionForPendingEncounter(actor, "PHARMACY_DIRECT_SUPPLY_MANAGE", facilityId))
+                && !auth.hasPermissionForPendingEncounter(actor, "PHARMACY_DIRECT_SUPPLY_PROPOSE", facilityId)
+                && !auth.hasPermissionForPendingEncounter(actor, "PHARMACY_DIRECT_SUPPLY_APPROVE", facilityId))
             throw new AccessDeniedException("Missing direct supply permission");
         return jdbc.query("""
                 SELECT a.item_id,i.name,i.regulatory_schedule,a.enabled,a.reason FROM pharmacy_direct_supply_allowlist a
@@ -359,31 +364,98 @@ public class PrescriptionVisitController {
                 rs.getBoolean("enabled"), rs.getString("reason")));
     }
 
-    @PutMapping("/allowlist/{facilityId}/{itemId}")
+    private static final String PROPOSAL_SELECT = """
+            SELECT p.*, i.name AS item_name, i.regulatory_schedule AS schedule
+            FROM pharmacy_direct_supply_proposal p JOIN item i ON i.id=p.item_id
+            """;
+
+    private DirectSupplyProposal mapProposal(ResultSet rs, int row) throws SQLException {
+        return new DirectSupplyProposal((UUID) rs.getObject("id"), (UUID) rs.getObject("facility_id"),
+                (UUID) rs.getObject("item_id"), rs.getString("item_name"), rs.getString("schedule"),
+                rs.getBoolean("enabled"), rs.getString("reason"), rs.getString("status"),
+                (UUID) rs.getObject("proposed_by"), rs.getTimestamp("proposed_at").toInstant(),
+                (UUID) rs.getObject("reviewed_by"),
+                rs.getTimestamp("reviewed_at") == null ? null : rs.getTimestamp("reviewed_at").toInstant(),
+                rs.getString("review_note"));
+    }
+
+    @GetMapping("/proposals/mine")
+    public List<DirectSupplyProposal> myDirectSupplyProposals(@RequestParam UUID facilityId, @AuthenticationPrincipal Actor actor) {
+        require(actor, "PHARMACY_DIRECT_SUPPLY_PROPOSE", facilityId);
+        return jdbc.query(PROPOSAL_SELECT + " WHERE p.facility_id=:facility AND p.proposed_by=:actor ORDER BY p.proposed_at DESC LIMIT 100",
+                new MapSqlParameterSource().addValue("facility", facilityId).addValue("actor", actor.userId()), this::mapProposal);
+    }
+
+    @GetMapping("/proposals/pending")
+    public List<DirectSupplyProposal> pendingDirectSupplyProposals(@RequestParam UUID facilityId, @AuthenticationPrincipal Actor actor) {
+        require(actor, "PHARMACY_DIRECT_SUPPLY_APPROVE", facilityId);
+        return jdbc.query(PROPOSAL_SELECT + " WHERE p.facility_id=:facility AND p.status='PENDING' ORDER BY p.proposed_at",
+                new MapSqlParameterSource("facility", facilityId), this::mapProposal);
+    }
+
+    @PostMapping("/proposals/{facilityId}/{itemId}")
+    @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    public AllowlistItem allow(@PathVariable UUID facilityId, @PathVariable UUID itemId,
-                               @Valid @RequestBody AllowlistRequest body, @AuthenticationPrincipal Actor actor) {
-        require(actor, "PHARMACY_DIRECT_SUPPLY_MANAGE", facilityId);
+    public DirectSupplyProposal proposeDirectSupply(@PathVariable UUID facilityId, @PathVariable UUID itemId,
+                                                   @Valid @RequestBody DirectSupplyProposalRequest body, @AuthenticationPrincipal Actor actor) {
+        require(actor, "PHARMACY_DIRECT_SUPPLY_PROPOSE", facilityId);
         String schedule = inventory.regulatorySchedule(itemId).orElseThrow(() -> new NoSuchElementException("Medicine not found"));
         if (body.enabled() && (!DIRECT_SCHEDULES.contains(schedule) || !inventory.isDispensable(itemId)))
-            throw new IllegalArgumentException("Only active non-prescription medicines may be approved for direct supply.");
+            throw new IllegalArgumentException("Only active non-prescription medicines may be proposed for direct supply.");
+        UUID id = UUID.randomUUID();
+        try {
+            jdbc.update("""
+                    INSERT INTO pharmacy_direct_supply_proposal(id,facility_id,item_id,enabled,reason,proposed_by)
+                    VALUES (:id,:facility,:item,:enabled,:reason,:actor)
+                    """, new MapSqlParameterSource().addValue("id", id).addValue("facility", facilityId)
+                    .addValue("item", itemId).addValue("enabled", body.enabled())
+                    .addValue("reason", body.reason().trim()).addValue("actor", actor.userId()));
+        } catch (DuplicateKeyException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A proposal for this medicine is already pending.", exception);
+        }
+        audit.record(actor.userId(), "DIRECT_SUPPLY_ITEM_PROPOSED", "item", itemId, null);
+        return jdbc.query(PROPOSAL_SELECT + " WHERE p.id=:id", new MapSqlParameterSource("id", id), this::mapProposal).getFirst();
+    }
+
+    @PostMapping("/proposals/{id}/review")
+    @Transactional
+    public DirectSupplyProposal reviewDirectSupply(@PathVariable UUID id, @Valid @RequestBody DirectSupplyProposalReviewRequest body,
+                                                  @AuthenticationPrincipal Actor actor) {
+        List<DirectSupplyProposal> matches = jdbc.query(PROPOSAL_SELECT + " WHERE p.id=:id FOR UPDATE OF p",
+                new MapSqlParameterSource("id", id), this::mapProposal);
+        DirectSupplyProposal proposal = matches.stream().findFirst()
+                .orElseThrow(() -> new NoSuchElementException("Direct supply proposal not found: " + id));
+        require(actor, "PHARMACY_DIRECT_SUPPLY_APPROVE", proposal.facilityId());
+        if (!"PENDING".equals(proposal.status()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This proposal has already been reviewed.");
+        if (actor.userId().equals(proposal.proposedBy()))
+            throw new AccessDeniedException("Another staff member must review this proposal.");
+        if (body.approved()) {
+            String schedule = inventory.regulatorySchedule(proposal.itemId()).orElseThrow(() -> new NoSuchElementException("Medicine not found"));
+            if (proposal.enabled() && (!DIRECT_SCHEDULES.contains(schedule) || !inventory.isDispensable(proposal.itemId())))
+                throw new IllegalArgumentException("This medicine is no longer eligible for direct supply.");
+            jdbc.update("""
+                    INSERT INTO pharmacy_direct_supply_allowlist(facility_id,item_id,enabled,reason,updated_by)
+                    VALUES (:facility,:item,:enabled,:reason,:actor)
+                    ON CONFLICT (facility_id,item_id) DO UPDATE SET enabled=EXCLUDED.enabled,reason=EXCLUDED.reason,
+                        updated_by=EXCLUDED.updated_by,updated_at=now()
+                    """, new MapSqlParameterSource().addValue("facility", proposal.facilityId())
+                    .addValue("item", proposal.itemId()).addValue("enabled", proposal.enabled())
+                    .addValue("reason", proposal.reason()).addValue("actor", actor.userId()));
+            jdbc.update("""
+                    INSERT INTO pharmacy_direct_supply_decision(facility_id,item_id,enabled,reason,decided_by)
+                    VALUES (:facility,:item,:enabled,:reason,:actor)
+                    """, new MapSqlParameterSource().addValue("facility", proposal.facilityId())
+                    .addValue("item", proposal.itemId()).addValue("enabled", proposal.enabled())
+                    .addValue("reason", body.note().trim()).addValue("actor", actor.userId()));
+        }
         jdbc.update("""
-                INSERT INTO pharmacy_direct_supply_allowlist(facility_id,item_id,enabled,reason,updated_by)
-                VALUES (:facility,:item,:enabled,:reason,:actor)
-                ON CONFLICT (facility_id,item_id) DO UPDATE SET enabled=EXCLUDED.enabled,reason=EXCLUDED.reason,
-                    updated_by=EXCLUDED.updated_by,updated_at=now()
-                """, new MapSqlParameterSource().addValue("facility", facilityId).addValue("item", itemId)
-                .addValue("enabled", body.enabled()).addValue("reason", body.reason().trim())
-                .addValue("actor", actor.userId()));
-        jdbc.update("""
-                INSERT INTO pharmacy_direct_supply_decision(facility_id,item_id,enabled,reason,decided_by)
-                VALUES (:facility,:item,:enabled,:reason,:actor)
-                """, new MapSqlParameterSource().addValue("facility", facilityId).addValue("item", itemId)
-                .addValue("enabled", body.enabled()).addValue("reason", body.reason().trim())
-                .addValue("actor", actor.userId()));
-        audit.record(actor.userId(), body.enabled() ? "DIRECT_SUPPLY_ITEM_APPROVED" : "DIRECT_SUPPLY_ITEM_REMOVED",
-                "item", itemId, null);
-        return new AllowlistItem(itemId, inventory.findItemSummary(itemId).map(com.adags.shared.kernel.ItemSummary::name).orElse("Medicine"),
-                schedule, body.enabled(), body.reason().trim());
+                UPDATE pharmacy_direct_supply_proposal SET status=:status,reviewed_by=:actor,
+                    reviewed_at=now(),review_note=:note WHERE id=:id
+                """, new MapSqlParameterSource().addValue("status", body.approved() ? "APPROVED" : "REJECTED")
+                .addValue("actor", actor.userId()).addValue("note", body.note().trim()).addValue("id", id));
+        audit.record(actor.userId(), body.approved() ? "DIRECT_SUPPLY_PROPOSAL_APPROVED" : "DIRECT_SUPPLY_PROPOSAL_REJECTED",
+                "item", proposal.itemId(), null);
+        return jdbc.query(PROPOSAL_SELECT + " WHERE p.id=:id", new MapSqlParameterSource("id", id), this::mapProposal).getFirst();
     }
 }

@@ -3,6 +3,7 @@ package com.adags;
 import com.adags.support.IntegrationTestSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -56,6 +57,10 @@ class OpenApiSpecGenerationTest extends IntegrationTestSupport {
 
         Path outputPath = Path.of("..", "api", "openapi.yaml");
         Files.createDirectories(outputPath.getParent());
-        Files.writeString(outputPath, OpenApiYamlNormalizer.sortResponseCodes(yaml));
+        String generated = OpenApiYamlNormalizer.sortResponseCodes(yaml);
+        ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory());
+        if (Files.exists(outputPath) && yamlMapper.readTree(Files.readString(outputPath))
+                .equals(yamlMapper.readTree(generated))) return;
+        Files.writeString(outputPath, generated);
     }
 }

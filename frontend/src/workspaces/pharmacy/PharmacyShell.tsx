@@ -68,10 +68,10 @@ function DirectSupplyPatientsLink() {
 }
 
 function DirectSupplyListLink() {
-  const canSee = usePermission('PHARMACY_DIRECT_SUPPLY_MANAGE');
+  const canSee = usePermission('PHARMACY_DIRECT_SUPPLY_PROPOSE');
   if (!canSee) return null;
   return <NavLink to="/pharmacy/direct-supply-list" className={({ isActive }) => isActive ? 'nav-item nav-item-active' : 'nav-item'}>
-    <WorkspaceNavIcon path="/pharmacy/direct-supply-list" />Direct supply list
+    <WorkspaceNavIcon path="/pharmacy/direct-supply-list" />Propose direct supply medicines
   </NavLink>;
 }
 

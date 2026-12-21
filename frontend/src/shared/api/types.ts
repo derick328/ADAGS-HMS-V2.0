@@ -68,7 +68,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/prescription-visits/allowlist/{facilityId}/{itemId}": {
+    "/api/prescription-visits/proposals/{facilityId}/{itemId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -76,8 +76,24 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["allow"];
-        post?: never;
+        put?: never;
+        post: operations["proposeDirectSupply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prescription-visits/proposals/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewDirectSupply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3604,6 +3620,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/prescription-visits/proposals/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myDirectSupplyProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prescription-visits/proposals/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pendingDirectSupplyProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prescription-lines/{id}": {
         parameters: {
             query?: never;
@@ -5981,9 +6029,35 @@ export interface components {
             storeId: string;
             minimumQuantity: number;
         };
-        AllowlistRequest: {
+        DirectSupplyProposalRequest: {
             enabled?: boolean;
             reason: string;
+        };
+        DirectSupplyProposalReviewRequest: {
+            approved?: boolean;
+            note: string;
+        };
+        DirectSupplyProposal: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            facilityId?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            schedule?: string;
+            enabled?: boolean;
+            reason?: string;
+            status?: string;
+            /** Format: uuid */
+            proposedBy?: string;
+            /** Format: date-time */
+            proposedAt?: string;
+            /** Format: uuid */
+            reviewedBy?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            reviewNote?: string;
         };
         AllowlistItem: {
             /** Format: uuid */
@@ -7023,9 +7097,9 @@ export interface components {
             /** Format: date-time */
             completedAt?: string;
             demographicsReady?: boolean;
-            pregnancyPromptRequired?: boolean;
             region?: string;
             location?: string;
+            pregnancyPromptRequired?: boolean;
         };
         VisitMedicationRequest: {
             /** Format: uuid */
@@ -11005,7 +11079,7 @@ export interface operations {
             };
         };
     };
-    allow: {
+    proposeDirectSupply: {
         parameters: {
             query?: never;
             header?: never;
@@ -11017,7 +11091,33 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AllowlistRequest"];
+                "application/json": components["schemas"]["DirectSupplyProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectSupplyProposal"];
+                };
+            };
+        };
+    };
+    reviewDirectSupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectSupplyProposalReviewRequest"];
             };
         };
         responses: {
@@ -11027,7 +11127,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["AllowlistItem"];
+                    "*/*": components["schemas"]["DirectSupplyProposal"];
                 };
             };
         };
@@ -17290,6 +17390,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AllowlistItem"][];
+                };
+            };
+        };
+    };
+    myDirectSupplyProposals: {
+        parameters: {
+            query: {
+                facilityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectSupplyProposal"][];
+                };
+            };
+        };
+    };
+    pendingDirectSupplyProposals: {
+        parameters: {
+            query: {
+                facilityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectSupplyProposal"][];
                 };
             };
         };

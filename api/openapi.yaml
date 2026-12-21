@@ -169,11 +169,11 @@ paths:
       responses:
         "200":
           description: OK
-  /api/prescription-visits/allowlist/{facilityId}/{itemId}:
-    put:
+  /api/prescription-visits/proposals/{facilityId}/{itemId}:
+    post:
       tags:
       - prescription-visit-controller
-      operationId: allow
+      operationId: proposeDirectSupply
       parameters:
       - name: facilityId
         in: path
@@ -191,7 +191,32 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AllowlistRequest"
+              $ref: "#/components/schemas/DirectSupplyProposalRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DirectSupplyProposal"
+  /api/prescription-visits/proposals/{id}/review:
+    post:
+      tags:
+      - prescription-visit-controller
+      operationId: reviewDirectSupply
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DirectSupplyProposalReviewRequest"
         required: true
       responses:
         "200":
@@ -199,7 +224,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/AllowlistItem"
+                $ref: "#/components/schemas/DirectSupplyProposal"
   /api/medicines/{itemId}/default-purchase-cost:
     get:
       tags:
@@ -5994,6 +6019,48 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AllowlistItem"
+  /api/prescription-visits/proposals/mine:
+    get:
+      tags:
+      - prescription-visit-controller
+      operationId: myDirectSupplyProposals
+      parameters:
+      - name: facilityId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DirectSupplyProposal"
+  /api/prescription-visits/proposals/pending:
+    get:
+      tags:
+      - prescription-visit-controller
+      operationId: pendingDirectSupplyProposals
+      parameters:
+      - name: facilityId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DirectSupplyProposal"
   /api/prescription-lines/{id}:
     get:
       tags:
@@ -9356,7 +9423,7 @@ components:
           minimum: 0
           exclusiveMinimum: false
           type: number
-    AllowlistRequest:
+    DirectSupplyProposalRequest:
       required:
       - reason
       type: object
@@ -9364,6 +9431,51 @@ components:
         enabled:
           type: boolean
         reason:
+          type: string
+    DirectSupplyProposalReviewRequest:
+      required:
+      - note
+      type: object
+      properties:
+        approved:
+          type: boolean
+        note:
+          type: string
+    DirectSupplyProposal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        schedule:
+          type: string
+        enabled:
+          type: boolean
+        reason:
+          type: string
+        status:
+          type: string
+        proposedBy:
+          type: string
+          format: uuid
+        proposedAt:
+          type: string
+          format: date-time
+        reviewedBy:
+          type: string
+          format: uuid
+        reviewedAt:
+          type: string
+          format: date-time
+        reviewNote:
           type: string
     AllowlistItem:
       type: object
@@ -11369,12 +11481,12 @@ components:
           format: date-time
         demographicsReady:
           type: boolean
-        pregnancyPromptRequired:
-          type: boolean
         region:
           type: string
         location:
           type: string
+        pregnancyPromptRequired:
+          type: boolean
     VisitMedicationRequest:
       required:
       - dosageInstructions

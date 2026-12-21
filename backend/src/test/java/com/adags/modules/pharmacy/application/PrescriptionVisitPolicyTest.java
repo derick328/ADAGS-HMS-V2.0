@@ -83,6 +83,7 @@ class PrescriptionVisitPolicyTest {
                 org.mockito.ArgumentMatchers.eq(Boolean.class))).thenReturn(true);
         when(inventory.findItemSummary(itemId)).thenReturn(Optional.of(
                 new ItemSummary(itemId, "MED-1", "Medicine", "TABLET", null, "Tablet", true, true, false)));
+        when(inventory.conversionFactor(itemId, "TABLET")).thenReturn(1.0);
 
         assertThatThrownBy(() -> service.placeVisitOrder(command(), UUID.randomUUID(), UUID.randomUUID(), facilityId,
                 PrescriptionSource.DIRECT_SUPPLY, null))

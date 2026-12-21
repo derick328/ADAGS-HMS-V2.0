@@ -9,6 +9,7 @@ vi.mock('../../shared/api/approvalHistory', () => ({ fetchMyApprovalHistory: vi.
 vi.mock('./PricingPage', () => ({ PricingPage: () => <p>Pricing approvals</p> }));
 vi.mock('./RevenuePage', () => ({ RevenuePage: () => <p>Revenue approvals</p> }));
 vi.mock('./StockAdjustmentApprovalsPage', () => ({ StockAdjustmentApprovalsPage: () => <p>Stock approvals</p> }));
+vi.mock('./DirectSupplyApprovalsPage', () => ({ DirectSupplyApprovalsPage: () => <p>Direct supply approvals</p> }));
 
 describe('approvals and proposals', () => {
   it('shows only the signed-in reviewer’s completed actions in the History tab', async () => {

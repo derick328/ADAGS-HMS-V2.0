@@ -7,6 +7,7 @@ export type PrescriptionVisitMedicationRequest = components['schemas']['VisitMed
 export type PrescriptionVisitOrderLine = components['schemas']['VisitOrderLine'];
 export type PrescriptionVisitPrescriber = components['schemas']['PrescriberOption'];
 export type PrescriptionDirectSupplyItem = components['schemas']['AllowlistItem'];
+export type DirectSupplyProposal = components['schemas']['DirectSupplyProposal'];
 
 const base = '/api/prescription-visits';
 export const createPrescriptionVisit = (body: CreatePrescriptionVisitRequest, token: string): Promise<PrescriptionVisit> =>
@@ -40,5 +41,11 @@ export const cancelPrescriptionVisit = (id: string, reason: string, token: strin
   authFetch(`${base}/${id}/cancel`, token, { method: 'POST', body: JSON.stringify({ reason }) });
 export const fetchDirectSupplyList = (facilityId: string, token: string): Promise<PrescriptionDirectSupplyItem[]> =>
   authFetch(`${base}/allowlist?facilityId=${facilityId}`, token);
-export const setDirectSupplyItem = (facilityId: string, itemId: string, enabled: boolean, reason: string, token: string): Promise<PrescriptionDirectSupplyItem> =>
-  authFetch(`${base}/allowlist/${facilityId}/${itemId}`, token, { method: 'PUT', body: JSON.stringify({ enabled, reason }) });
+export const fetchMyDirectSupplyProposals = (facilityId: string, token: string): Promise<DirectSupplyProposal[]> =>
+  authFetch(`${base}/proposals/mine?facilityId=${facilityId}`, token);
+export const fetchPendingDirectSupplyProposals = (facilityId: string, token: string): Promise<DirectSupplyProposal[]> =>
+  authFetch(`${base}/proposals/pending?facilityId=${facilityId}`, token);
+export const proposeDirectSupplyItem = (facilityId: string, itemId: string, enabled: boolean, reason: string, token: string): Promise<DirectSupplyProposal> =>
+  authFetch(`${base}/proposals/${facilityId}/${itemId}`, token, { method: 'POST', body: JSON.stringify({ enabled, reason }) });
+export const reviewDirectSupplyProposal = (id: string, approved: boolean, note: string, token: string): Promise<DirectSupplyProposal> =>
+  authFetch(`${base}/proposals/${id}/review`, token, { method: 'POST', body: JSON.stringify({ approved, note }) });
