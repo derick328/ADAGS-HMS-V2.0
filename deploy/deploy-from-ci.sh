@@ -32,13 +32,18 @@ if [[ $(git rev-parse FETCH_HEAD) != "$expected_sha" ]]; then
 fi
 
 # The VPS may contain local edits from an earlier manual deployment. Save
-# tracked and untracked files before fast-forwarding. Explicitly exclude the
-# VPS-only .env.production even if its local ignore rules changed. Do this after the SHA
-# check, so an obsolete CI run never changes the VPS checkout.
+# tracked and untracked files before fast-forwarding. Git leaves ignored files
+# out of a --include-untracked stash; verify the VPS-only environment file is
+# ignored so it remains in place. Do this after the SHA check, so an obsolete
+# CI run never changes the VPS checkout.
+if ! git check-ignore -q -- .env.production; then
+    echo ".env.production must be ignored before deployment" >&2
+    exit 1
+fi
 if [[ -n $(git status --porcelain) ]]; then
     stash_label="adags-ci-predeploy-${expected_sha}-$(date -u +%Y%m%dT%H%M%SZ)"
     git -c user.name='ADAGS CI' -c user.email='ci@localhost' \
-        stash push --include-untracked -m "$stash_label" -- . ':(exclude).env.production'
+        stash push --include-untracked -m "$stash_label"
     if [[ -n $(git status --porcelain) ]]; then
         echo "VPS checkout is still dirty after saving local changes; refusing to deploy" >&2
         exit 1
