@@ -29,7 +29,10 @@ export function ConsultationCorrectionPanel({ record }: { record: ConsultationRe
     onSuccess: () => { setReason(''); setSuccess('Correction requested from your department HOD.'); void qc.invalidateQueries({ queryKey: ['consultation-corrections', 'mine'] }); },
   });
   const correct = useMutation({
-    mutationFn: () => submitConsultationCorrection(current!.id, fields, accessToken as string),
+    mutationFn: () => {
+      if (!current?.id) throw new Error('Correction request ID is missing.');
+      return submitConsultationCorrection(current.id, fields, accessToken as string);
+    },
     onSuccess: () => { setSuccess('Correction saved. The original consultation remains in the encounter history.'); void qc.invalidateQueries({ queryKey: ['consultation-corrections', 'mine'] }); void qc.invalidateQueries({ queryKey: ['consultation-records', 'by-encounter', record.encounterId] }); },
   });
   const submitRequest = (event: FormEvent) => { event.preventDefault(); setSuccess(''); request.mutate(); };

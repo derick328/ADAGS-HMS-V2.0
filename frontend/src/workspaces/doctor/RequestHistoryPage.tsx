@@ -83,7 +83,7 @@ export function RequestHistoryPage() {
       prescription: r,
     })),
   ].sort((a, b) => new Date(b.occurredAt ?? 0).getTime() - new Date(a.occurredAt ?? 0).getTime());
-  const patients = Array.from(new Set([...attended.map(e => e.patientId), ...(patientSearch ? [] : allRows.map(row => row.patientId))])).map(patientId => {
+  const patients = Array.from(new Set([...attended.map(e => e.patientId).filter((id): id is string => !!id), ...(patientSearch ? [] : allRows.map(row => row.patientId))])).map(patientId => {
     const patientRows = allRows.filter(row => row.patientId === patientId);
     return {
       id: patientId,

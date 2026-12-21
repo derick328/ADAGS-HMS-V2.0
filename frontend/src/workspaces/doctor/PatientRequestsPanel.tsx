@@ -34,7 +34,7 @@ export function PatientRequestsPanel({ patientId }: { patientId: string }) {
   const allergies = useQuery({ queryKey: ['allergies', patientId], queryFn: () => fetchAllergiesByPatient(patientId, accessToken as string), enabled: !!accessToken && canRx });
   const create = useMutation({
     mutationFn: () => {
-      if (!selectedEncounter) throw new Error('Choose an encounter you attended.');
+      if (!selectedEncounter?.id) throw new Error('Choose an encounter you attended.');
       if (kind === 'LAB') return placeLabOrder({ encounterId: selectedEncounter.id, labTestCode: labCode, clinicalIndication: indication, urgency }, accessToken as string);
       return placePrescription({ encounterId: selectedEncounter.id, itemId, quantityPrescribed: Number(quantity), dosageInstructions: instructions, substitutionAllowed: false }, accessToken as string);
     },
@@ -52,7 +52,7 @@ export function PatientRequestsPanel({ patientId }: { patientId: string }) {
     <form onSubmit={submit} style={{ display: 'grid', gap: 'var(--space-3)' }}>
       <label>Encounter
         <select className="clinical-control" value={selectedEncounter?.id ?? ''} onChange={e => setEncounterId(e.target.value)}>
-          {encounters.map(e => <option key={e.id} value={e.id}>{formatDateTime(e.createdAt)} · {e.state.replaceAll('_', ' ')}</option>)}
+          {encounters.filter(e => e.id).map(e => <option key={e.id} value={e.id}>{formatDateTime(e.createdAt)} · {e.state?.replaceAll('_', ' ') ?? 'Unknown'}</option>)}
         </select>
       </label>
       <label>Request type

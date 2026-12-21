@@ -4,182 +4,6 @@
  */
 
 export interface paths {
-    "/api/encounter-changes/encounters/{encounterId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["requestEncounterChange"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/encounter-changes/encounters/{encounterId}/providers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["eligibleProviders"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/encounter-changes/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["myEncounterChanges"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/encounter-changes/hod": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["hodEncounterChanges"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/encounter-changes/{id}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["decideEncounterChange"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/consultation-corrections/attended-encounters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["attendedEncounters"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/consultation-corrections/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["myCorrectionRequests"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/consultation-corrections/hod": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["hodQueue"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/consultation-corrections/records/{recordId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["requestCorrection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/consultation-corrections/{id}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["decideCorrection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/consultation-corrections/{id}/correction": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["submitCorrection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/users/{id}/clinic-assignments": {
         parameters: {
             query?: never;
@@ -2160,6 +1984,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/encounter-changes/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounter-changes/encounters/{encounterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["request_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dispenses": {
         parameters: {
             query?: never;
@@ -2218,6 +2074,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["addDiagnosis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consultation-corrections/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decide_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consultation-corrections/{id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["correct_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consultation-corrections/records/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["request_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2297,7 +2201,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["request_1"];
+        post: operations["request_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2329,7 +2233,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["request_2"];
+        post: operations["request_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2361,7 +2265,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["request_3"];
+        post: operations["request_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2377,7 +2281,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["request_4"];
+        post: operations["request_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4828,6 +4732,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/encounter-changes/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mine_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounter-changes/hod": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hod"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounter-changes/encounters/{encounterId}/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["providers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dispenses/{id}/label": {
         parameters: {
             query?: never;
@@ -4867,7 +4819,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_6"];
+        get: operations["mine_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4915,7 +4867,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_7"];
+        get: operations["mine_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5012,6 +4964,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["incomplete"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consultation-corrections/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mine_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consultation-corrections/hod": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hodQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consultation-corrections/attended-encounters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["attendedEncounters"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5251,7 +5251,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_8"];
+        get: operations["mine_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5411,7 +5411,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine_9"];
+        get: operations["mine_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5684,116 +5684,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        ChangeRequestBody: {
-            targetState?: string;
-            /** Format: uuid */
-            targetProviderId?: string;
-            reason: string;
-        };
-        ChangeDecisionBody: {
-            decision: string;
-            note?: string;
-        };
-        EligibleProvider: {
-            /** Format: uuid */
-            id: string;
-            username: string;
-        };
-        EncounterChangeRequest: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            encounterId: string;
-            /** Format: uuid */
-            patientId: string;
-            patientName: string;
-            /** Format: uuid */
-            departmentId: string;
-            /** Format: uuid */
-            requestedBy: string;
-            /** Format: int32 */
-            expectedVersion: number;
-            fromState: string;
-            /** Format: uuid */
-            fromProviderId?: string | null;
-            fromProviderName?: string | null;
-            targetState?: string | null;
-            /** Format: uuid */
-            targetProviderId?: string | null;
-            targetProviderName?: string | null;
-            reason: string;
-            /** @enum {string} */
-            status: "PENDING" | "APPROVED" | "REJECTED";
-            /** Format: uuid */
-            decidedBy?: string | null;
-            decisionNote?: string | null;
-            /** Format: date-time */
-            decidedAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        AttendedEncounter: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            patientId: string;
-            patientName: string;
-            state: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        CorrectionRequest: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            consultationRecordId: string;
-            /** Format: uuid */
-            encounterId: string;
-            /** Format: uuid */
-            patientId: string;
-            patientName: string;
-            /** Format: uuid */
-            departmentId: string;
-            /** Format: uuid */
-            requestedBy: string;
-            reason: string;
-            /** @enum {string} */
-            status: "PENDING" | "APPROVED" | "REJECTED" | "USED";
-            /** Format: uuid */
-            decidedBy?: string | null;
-            decisionNote?: string | null;
-            /** Format: date-time */
-            decidedAt?: string | null;
-            /** Format: uuid */
-            correctionRecordId?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            originalHpi?: string | null;
-            originalPastMedicalHistory?: string | null;
-            originalPastSurgicalHistory?: string | null;
-            originalComorbidities?: string | null;
-            originalFamilySocialHistory?: string | null;
-            originalExamination?: string | null;
-            originalNotes?: string | null;
-            originalTreatmentPlan?: string | null;
-        };
-        CorrectionRequestBody: {
-            reason: string;
-        };
-        DecisionBody: {
-            decision: string;
-            note?: string;
-        };
-        CorrectionBody: {
-            historyOfPresentingIllness?: string;
-            pastMedicalHistory?: string;
-            pastSurgicalHistory?: string;
-            comorbidities?: string;
-            familySocialHistory?: string;
-            physicalExamination?: string;
-            clinicalNotes?: string;
-            treatmentPlan?: string;
-        };
         ClinicAssignmentsRequest: {
             unitIds?: string[];
             /** Format: uuid */
@@ -7833,6 +7723,48 @@ export interface components {
             applicable?: boolean;
             status?: string;
         };
+        ChangeDecisionBody: {
+            decision: string;
+            note?: string;
+        };
+        EncounterChangeRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            encounterId?: string;
+            /** Format: uuid */
+            patientId?: string;
+            patientName?: string;
+            /** Format: uuid */
+            departmentId?: string;
+            /** Format: uuid */
+            requestedBy?: string;
+            /** Format: int32 */
+            expectedVersion?: number;
+            fromState?: string;
+            /** Format: uuid */
+            fromProviderId?: string;
+            fromProviderName?: string;
+            targetState?: string;
+            /** Format: uuid */
+            targetProviderId?: string;
+            targetProviderName?: string;
+            reason?: string;
+            status?: string;
+            /** Format: uuid */
+            decidedBy?: string;
+            decisionNote?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ChangeRequestBody: {
+            targetState?: string;
+            /** Format: uuid */
+            targetProviderId?: string;
+            reason: string;
+        };
         DispenseLineRequest: {
             /** Format: uuid */
             batchId: string;
@@ -7917,6 +7849,57 @@ export interface components {
             diagnosedBy?: string;
             /** Format: date-time */
             diagnosedAt?: string;
+        };
+        DecisionBody: {
+            decision: string;
+            note?: string;
+        };
+        CorrectionRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            consultationRecordId?: string;
+            /** Format: uuid */
+            encounterId?: string;
+            /** Format: uuid */
+            patientId?: string;
+            patientName?: string;
+            /** Format: uuid */
+            departmentId?: string;
+            /** Format: uuid */
+            requestedBy?: string;
+            reason?: string;
+            status?: string;
+            /** Format: uuid */
+            decidedBy?: string;
+            decisionNote?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: uuid */
+            correctionRecordId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            originalHpi?: string;
+            originalPastMedicalHistory?: string;
+            originalPastSurgicalHistory?: string;
+            originalComorbidities?: string;
+            originalFamilySocialHistory?: string;
+            originalExamination?: string;
+            originalNotes?: string;
+            originalTreatmentPlan?: string;
+        };
+        CorrectionBody: {
+            historyOfPresentingIllness?: string;
+            pastMedicalHistory?: string;
+            pastSurgicalHistory?: string;
+            comorbidities?: string;
+            familySocialHistory?: string;
+            physicalExamination?: string;
+            clinicalNotes?: string;
+            treatmentPlan?: string;
+        };
+        CorrectionRequestBody: {
+            reason: string;
         };
         OpenCashierShiftRequest: {
             /** Format: uuid */
@@ -10065,6 +10048,11 @@ export interface components {
             /** Format: date */
             eligibleThrough?: string;
         };
+        EligibleProvider: {
+            /** Format: uuid */
+            id?: string;
+            username?: string;
+        };
         DispenseLabelResponse: {
             patientName?: string;
             hospitalNumber?: string;
@@ -10156,6 +10144,16 @@ export interface components {
             acknowledgedAt?: string;
             /** Format: date-time */
             escalatedAt?: string;
+        };
+        AttendedEncounter: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            patientId?: string;
+            patientName?: string;
+            state?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
         VitalReferenceRangeResponse: {
             /** @enum {string} */
@@ -10466,261 +10464,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    requestEncounterChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                encounterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeRequestBody"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EncounterChangeRequest"];
-                };
-            };
-        };
-    };
-    eligibleProviders: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                encounterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EligibleProvider"][];
-                };
-            };
-        };
-    };
-    myEncounterChanges: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EncounterChangeRequest"][];
-                };
-            };
-        };
-    };
-    hodEncounterChanges: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EncounterChangeRequest"][];
-                };
-            };
-        };
-    };
-    decideEncounterChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeDecisionBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EncounterChangeRequest"];
-                };
-            };
-        };
-    };
-    attendedEncounters: {
-        parameters: {
-            query?: {
-                patientId?: string;
-                q?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AttendedEncounter"][];
-                };
-            };
-        };
-    };
-    myCorrectionRequests: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CorrectionRequest"][];
-                };
-            };
-        };
-    };
-    hodQueue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CorrectionRequest"][];
-                };
-            };
-        };
-    };
-    requestCorrection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recordId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrectionRequestBody"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CorrectionRequest"];
-                };
-            };
-        };
-    };
-    decideCorrection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DecisionBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CorrectionRequest"];
-                };
-            };
-        };
-    };
-    submitCorrection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrectionBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ConsultationRecordResponse"];
-                };
-            };
-        };
-    };
     clinicAssignments: {
         parameters: {
             query?: never;
@@ -14612,6 +14355,58 @@ export interface operations {
             };
         };
     };
+    decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeDecisionBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EncounterChangeRequest"];
+                };
+            };
+        };
+    };
+    request_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                encounterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EncounterChangeRequest"];
+                };
+            };
+        };
+    };
     dispense: {
         parameters: {
             query?: never;
@@ -14726,6 +14521,84 @@ export interface operations {
             };
         };
     };
+    decide_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CorrectionRequest"];
+                };
+            };
+        };
+    };
+    correct_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConsultationRecordResponse"];
+                };
+            };
+        };
+    };
+    request_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CorrectionRequest"];
+                };
+            };
+        };
+    };
     open_2: {
         parameters: {
             query?: never;
@@ -14828,7 +14701,7 @@ export interface operations {
             };
         };
     };
-    request_1: {
+    request_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -14880,7 +14753,7 @@ export interface operations {
             };
         };
     };
-    request_2: {
+    request_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -14932,7 +14805,7 @@ export interface operations {
             };
         };
     };
-    request_3: {
+    request_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -14958,7 +14831,7 @@ export interface operations {
             };
         };
     };
-    request_4: {
+    request_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -18576,6 +18449,68 @@ export interface operations {
             };
         };
     };
+    mine_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EncounterChangeRequest"][];
+                };
+            };
+        };
+    };
+    hod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EncounterChangeRequest"][];
+                };
+            };
+        };
+    };
+    providers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                encounterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EligibleProvider"][];
+                };
+            };
+        };
+    };
     label: {
         parameters: {
             query?: never;
@@ -18620,7 +18555,7 @@ export interface operations {
             };
         };
     };
-    mine_6: {
+    mine_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -18682,7 +18617,7 @@ export interface operations {
             };
         };
     };
-    mine_7: {
+    mine_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -18822,6 +18757,69 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ConsultationRecordResponse"][];
+                };
+            };
+        };
+    };
+    mine_9: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CorrectionRequest"][];
+                };
+            };
+        };
+    };
+    hodQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CorrectionRequest"][];
+                };
+            };
+        };
+    };
+    attendedEncounters: {
+        parameters: {
+            query?: {
+                patientId?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendedEncounter"][];
                 };
             };
         };
@@ -19121,7 +19119,7 @@ export interface operations {
             };
         };
     };
-    mine_8: {
+    mine_10: {
         parameters: {
             query?: {
                 limit?: number;
@@ -19340,7 +19338,7 @@ export interface operations {
             };
         };
     };
-    mine_9: {
+    mine_11: {
         parameters: {
             query?: never;
             header?: never;

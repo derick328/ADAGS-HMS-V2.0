@@ -28,13 +28,16 @@ function EncounterChangeReview({ request }: { request: EncounterChangeRequest })
   const qc = useQueryClient();
   const [note, setNote] = useState('');
   const decision = useMutation({
-    mutationFn: (value: 'APPROVED' | 'REJECTED') => decideEncounterChange(request.id, value, note, accessToken as string),
+    mutationFn: (value: 'APPROVED' | 'REJECTED') => {
+      if (!request.id) throw new Error('Encounter change request ID is missing.');
+      return decideEncounterChange(request.id, value, note, accessToken as string);
+    },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['encounter-changes', 'hod'] }); void qc.invalidateQueries({ queryKey: ['encounters', request.encounterId] }); },
   });
   return <article className="workspace-panel">
     <h2>{request.patientName} · Encounter change</h2>
     <p><strong>Reason:</strong> {request.reason}</p>
-    {request.targetState && <p><strong>Status:</strong> {request.fromState.replaceAll('_', ' ')} → {request.targetState.replaceAll('_', ' ')}</p>}
+    {request.targetState && <p><strong>Status:</strong> {request.fromState?.replaceAll('_', ' ') ?? 'Unknown'} → {request.targetState.replaceAll('_', ' ')}</p>}
     {request.targetProviderId && <p><strong>Assigned provider:</strong> {request.fromProviderName ?? 'Unassigned'} → {request.targetProviderName ?? 'Unknown provider'}</p>}
     <label>Decision note<textarea className="clinical-control" rows={2} value={note} onChange={e => setNote(e.target.value)} /></label>
     <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
@@ -50,7 +53,10 @@ function CorrectionReview({ request }: { request: ConsultationCorrectionRequest 
   const qc = useQueryClient();
   const [note, setNote] = useState('');
   const decision = useMutation({
-    mutationFn: (value: 'APPROVED' | 'REJECTED') => decideConsultationCorrection(request.id, value, note, accessToken as string),
+    mutationFn: (value: 'APPROVED' | 'REJECTED') => {
+      if (!request.id) throw new Error('Correction request ID is missing.');
+      return decideConsultationCorrection(request.id, value, note, accessToken as string);
+    },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['consultation-corrections', 'hod'] }); },
   });
   return <article className="workspace-panel">
