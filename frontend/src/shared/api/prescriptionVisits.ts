@@ -1,12 +1,12 @@
 import { authFetch } from './client';
 import type { components } from './types';
 
-export type PrescriptionVisit = components['schemas']['PrescriptionVisitResponse'];
-export type CreatePrescriptionVisitRequest = components['schemas']['CreatePrescriptionVisitRequest'];
-export type PrescriptionVisitMedicationRequest = components['schemas']['PrescriptionVisitMedicationRequest'];
-export type PrescriptionVisitOrderLine = components['schemas']['PrescriptionVisitOrderLine'];
-export type PrescriptionVisitPrescriber = components['schemas']['PrescriptionVisitPrescriber'];
-export type PrescriptionDirectSupplyItem = components['schemas']['PrescriptionDirectSupplyItem'];
+export type PrescriptionVisit = components['schemas']['VisitResponse'];
+export type CreatePrescriptionVisitRequest = components['schemas']['CreateVisitRequest'];
+export type PrescriptionVisitMedicationRequest = components['schemas']['VisitMedicationRequest'];
+export type PrescriptionVisitOrderLine = components['schemas']['VisitOrderLine'];
+export type PrescriptionVisitPrescriber = components['schemas']['PrescriberOption'];
+export type PrescriptionDirectSupplyItem = components['schemas']['AllowlistItem'];
 
 const base = '/api/prescription-visits';
 export const createPrescriptionVisit = (body: CreatePrescriptionVisitRequest, token: string): Promise<PrescriptionVisit> =>
