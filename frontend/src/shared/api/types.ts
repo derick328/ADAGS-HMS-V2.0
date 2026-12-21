@@ -7023,6 +7023,7 @@ export interface components {
             /** Format: date-time */
             completedAt?: string;
             demographicsReady?: boolean;
+            pregnancyPromptRequired?: boolean;
             region?: string;
             location?: string;
         };
@@ -7287,6 +7288,9 @@ export interface components {
             phone: string;
             region?: string;
             location?: string;
+            /** Format: int32 */
+            ageYears: number;
+            gender: string;
             /** Format: uuid */
             facilityId: string;
         };

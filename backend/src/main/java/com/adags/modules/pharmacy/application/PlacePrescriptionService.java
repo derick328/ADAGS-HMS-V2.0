@@ -126,10 +126,17 @@ public class PlacePrescriptionService {
             throw new IllegalArgumentException("Prescribed base quantity does not match selected package unit");
         }
 
-        if (clinicalFacade.isPregnancyAssessmentApplicable(patientId)
+        boolean pregnancyPromptRequired = source == PrescriptionSource.DIRECT_SUPPLY
+                ? Boolean.TRUE.equals(jdbc.queryForObject("""
+                    SELECT gender='FEMALE' AND date_of_birth <= current_date - interval '18 years'
+                           AND date_of_birth > current_date - interval '43 years'
+                    FROM patient WHERE id=:patient
+                    """, new MapSqlParameterSource("patient", patientId), Boolean.class))
+                : clinicalFacade.isPregnancyAssessmentApplicable(patientId);
+        if (pregnancyPromptRequired
                 && (source == PrescriptionSource.ENCOUNTER
                     ? clinicalFacade.findPregnancyStatus(command.encounterId()).isEmpty()
-                    : pregnancyStatus == null || pregnancyStatus.isBlank())) {
+                    : pregnancyStatus == null || !java.util.Set.of("YES", "NO", "UNKNOWN").contains(pregnancyStatus))) {
             throw new IllegalArgumentException("Choose pregnancy status (Yes, No, or Unknown) before prescribing.");
         }
 

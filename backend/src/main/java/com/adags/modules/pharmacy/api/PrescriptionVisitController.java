@@ -66,7 +66,8 @@ public class PrescriptionVisitController {
                                 UUID facilityId, String route, String status, UUID assignedPrescriberId,
                                 String assignedPrescriberName, boolean hasDocument, String pregnancyStatus,
                                 String declinedReason, Instant createdAt, Instant completedAt,
-                                boolean demographicsReady, String region, String location) {}
+                                boolean demographicsReady, String region, String location,
+                                boolean pregnancyPromptRequired) {}
     public record VisitMedicationRequest(@NotNull UUID itemId, double quantityPrescribed,
                                          @NotBlank String dosageInstructions, boolean substitutionAllowed,
                                          @NotBlank String route, Double doseAmount, String doseUnit,
@@ -83,6 +84,8 @@ public class PrescriptionVisitController {
     private static final String VISIT_SELECT = """
             SELECT v.*, concat_ws(' ',p.given_name,p.middle_name,p.family_name) AS patient_name,
                    p.hospital_no, p.date_of_birth IS NOT NULL AND p.gender IS NOT NULL AS demographics_ready,
+                   (p.gender='FEMALE' AND p.date_of_birth <= current_date - interval '18 years'
+                    AND p.date_of_birth > current_date - interval '43 years') AS pregnancy_prompt_required,
                    (SELECT a.street_or_village FROM patient_address a WHERE a.patient_id=p.id
                     AND a.address_type='CURRENT' ORDER BY a.created_at DESC LIMIT 1) AS patient_location,
                    (SELECT a.region FROM patient_address a WHERE a.patient_id=p.id
@@ -100,7 +103,8 @@ public class PrescriptionVisitController {
                 rs.getString("document_object_key") != null, rs.getString("pregnancy_status"),
                 rs.getString("declined_reason"), rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("completed_at") == null ? null : rs.getTimestamp("completed_at").toInstant(),
-                rs.getBoolean("demographics_ready"), rs.getString("patient_region"), rs.getString("patient_location"));
+                rs.getBoolean("demographics_ready"), rs.getString("patient_region"), rs.getString("patient_location"),
+                rs.getBoolean("pregnancy_prompt_required"));
     }
 
     private VisitResponse find(UUID id) {
@@ -269,7 +273,8 @@ public class PrescriptionVisitController {
                 body.requestedQuantity(), body.requestedUnit());
         PrescriptionLine line = prescriptions.placeVisitOrder(command, id, visit.patientId(), visit.facilityId(),
                 direct ? PrescriptionSource.DIRECT_SUPPLY : PrescriptionSource.EXTERNAL_DOCUMENT,
-                body.pregnancyStatus() == null ? visit.pregnancyStatus() : body.pregnancyStatus());
+                direct ? body.pregnancyStatus()
+                       : body.pregnancyStatus() == null ? visit.pregnancyStatus() : body.pregnancyStatus());
         jdbc.update("UPDATE prescription_visit SET status='PRESCRIBED', pregnancy_status=COALESCE(:pregnancy,pregnancy_status),updated_at=now() WHERE id=:id",
                 new MapSqlParameterSource().addValue("id", id).addValue("pregnancy", body.pregnancyStatus()));
         audit.record(actor.userId(), direct ? "PHARMACY_DIRECT_SUPPLY_AUTHORIZED" : "EXTERNAL_DOCUMENT_PRESCRIPTION_SIGNED",

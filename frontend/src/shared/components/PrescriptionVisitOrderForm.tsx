@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { searchItems, type ItemSearchResultResponse } from '../api/items';
 import { fetchMedicinePackaging } from '../api/medicinePackaging';
 import { fetchMedicineRoutes } from '../api/medicineRoutes';
@@ -22,7 +22,8 @@ export function PrescriptionVisitOrderForm({ visit }: { visit: PrescriptionVisit
   const [supplyUnit, setSupplyUnit] = useState('');
   const [route, setRoute] = useState('Oral');
   const [instructions, setInstructions] = useState('');
-  const [pregnancy, setPregnancy] = useState(visit.pregnancyStatus ?? '');
+  const [pregnancy, setPregnancy] = useState(direct ? '' : visit.pregnancyStatus ?? '');
+  useEffect(() => { setPregnancy(direct ? '' : visit.pregnancyStatus ?? ''); }, [visit.id, direct]);
   const [success, setSuccess] = useState('');
   const medicines = useQuery({ queryKey: ['prescription-visit-medicines', searched], queryFn: () => searchItems(searched, accessToken as string), enabled: !!accessToken && searched.length > 1 });
   const allowed = useQuery({ queryKey: ['prescription-visits', 'allowlist', visit.facilityId],
@@ -45,14 +46,16 @@ export function PrescriptionVisitOrderForm({ visit }: { visit: PrescriptionVisit
     && !routes.isLoading && !routes.isError && (automatic || !packages.isLoading && !packages.isError)
     && dose > 0 && !!doseUnit.trim() && !!route.trim() && !!unit && Number.isInteger(baseQuantity) && baseQuantity > 0
     && (frequency === 'OTHER' ? !!instructions.trim() : true) && (['STAT', 'PRN', 'OTHER'].includes(frequency) || days > 0)
-    && !!pregnancy;
+    && (direct ? !visit.pregnancyPromptRequired || !!pregnancy : !!pregnancy);
   const send = useMutation({ mutationFn: () => createPrescriptionVisitOrder(visit.id as string, {
     itemId: item?.id as string, quantityPrescribed: baseQuantity,
     dosageInstructions: instructions.trim() || `${dose} ${doseUnit} ${route}, ${frequency}${frequency === 'STAT' ? ' once' : frequency === 'PRN' ? ' as needed' : ` for ${days} days`}`,
     substitutionAllowed: false, route, doseAmount: dose, doseUnit, frequency,
     durationDays: ['STAT', 'PRN', 'OTHER'].includes(frequency) ? undefined : days,
-    requestedQuantity: computedSupply, requestedUnit: unit, pregnancyStatus: pregnancy as 'YES' | 'NO' | 'UNKNOWN',
+    requestedQuantity: computedSupply, requestedUnit: unit,
+    pregnancyStatus: pregnancy ? pregnancy as 'YES' | 'NO' | 'UNKNOWN' : undefined,
   }, accessToken as string), onSuccess: () => { setSuccess('Medicine order signed and sent to billing. Dispense after payment.'); setItem(null); setQuery(''); setSearched('');
+    if (direct) setPregnancy('');
     void queryClient.invalidateQueries({ queryKey: ['prescription-visits'] }); void queryClient.invalidateQueries({ queryKey: ['prescriptions', 'queue'] }); }, });
 
   return <div>
@@ -76,7 +79,7 @@ export function PrescriptionVisitOrderForm({ visit }: { visit: PrescriptionVisit
     {item && <section style={{ border: '1px solid var(--border)', padding: 'var(--space-3)', marginTop: 'var(--space-3)' }}>
       <h3>{item.name} · {item.strength}</h3>
       {direct && <p>Direct supply: {item.regulatorySchedule}. Facility approval is checked again when dispensing.</p>}
-      <label>Pregnancy status <select className="clinical-control" value={pregnancy} onChange={e => setPregnancy(e.target.value)}><option value="">Choose</option><option value="YES">Yes</option><option value="NO">No</option><option value="UNKNOWN">Unknown</option></select></label>
+      {(!direct || visit.pregnancyPromptRequired) && <label>Pregnancy status <select className="clinical-control" value={pregnancy} onChange={e => setPregnancy(e.target.value)} required={direct && visit.pregnancyPromptRequired}><option value="">Choose</option><option value="YES">Yes</option><option value="NO">No</option><option value="UNKNOWN">Unknown</option></select></label>}
       <label>Dose per administration <input className="clinical-control" type="number" min="0.001" step="any" value={dose} onChange={e => setDose(Number(e.target.value))} /></label>
       <label>Dose unit <input className="clinical-control" value={doseUnit} readOnly={automatic} onChange={e => setDoseUnit(e.target.value)} /></label>
       <label>Frequency <select className="clinical-control" value={frequency} onChange={e => setFrequency(e.target.value as typeof frequency)}>{(['STAT', 'OD', 'BD', 'TDS', 'QDS', 'PRN', 'OTHER'] as const).map(f => <option key={f}>{f}</option>)}</select></label>

@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -37,13 +38,18 @@ public class RegisterPrescriptionPatientService {
 
     @Transactional
     public Patient register(String givenName, String familyName, String phone, String region, String location,
+            int ageYears, String gender,
             UUID facilityId, UUID actorId) {
+        if (ageYears < 0 || ageYears > 120) throw new IllegalArgumentException("Age must be between 0 and 120 years.");
+        if (!Set.of("MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY").contains(gender))
+            throw new IllegalArgumentException("Choose a valid gender.");
         var candidates = patients.findDuplicateCandidates(new DuplicateCheckQuery(givenName, null, familyName,
                 null, settings.getDouble("patients.duplicate_detection.high_similarity_threshold")));
         if (candidates.stream().anyMatch(candidate -> candidate.blocks())) throw new DuplicatePatientException(candidates);
         String hospitalNo = numbers.allocate("HOSPITAL_NO", facilityId, LocalDate.now(clock).getYear(), 6);
         Patient patient = patients.insert(new Patient(null, hospitalNo, givenName.trim(), null, familyName.trim(),
-                null, false, null, null, null, phone.trim(), null, null, true, true, null), actorId);
+                LocalDate.now(clock).minusYears(ageYears), true, gender, null, null,
+                phone.trim(), null, null, true, true, null), actorId);
         if ((region != null && !region.isBlank()) || (location != null && !location.isBlank()))
             patients.insertAddress(new PatientAddress(null, patient.id(), "CURRENT",
                     region == null || region.isBlank() ? null : region.trim(), null, null,

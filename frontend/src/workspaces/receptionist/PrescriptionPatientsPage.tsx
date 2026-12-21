@@ -19,7 +19,6 @@ export function PrescriptionPatientsPage() {
   const [name, setName] = useState('');
   const [searched, setSearched] = useState('');
   const [selected, setSelected] = useState<PatientSearchResult | null>(null);
-  const [identifier, setIdentifier] = useState('');
   const [route, setRoute] = useState<'DIRECT_PHARMACY' | 'EXTERNAL_DOCUMENT'>('DIRECT_PHARMACY');
   const [prescriberId, setPrescriberId] = useState('');
   const [createdId, setCreatedId] = useState<string | null>(null);
@@ -33,6 +32,8 @@ export function PrescriptionPatientsPage() {
   const [phone, setPhone] = useState('');
   const [location, setLocation] = useState('');
   const [region, setRegion] = useState('');
+  const [registrationAge, setRegistrationAge] = useState('');
+  const [registrationGender, setRegistrationGender] = useState('');
   const [demographicsPatientId, setDemographicsPatientId] = useState<string | null>(null);
   const [ageYears, setAgeYears] = useState('');
   const [gender, setGender] = useState('');
@@ -56,34 +57,31 @@ export function PrescriptionPatientsPage() {
     onSuccess: () => { setMessage('Visit cancelled.'); setCancelId(null); setCancelReason(''); void queryClient.invalidateQueries({ queryKey: ['prescription-visits'] }); } });
   const quickRegister = useMutation({ mutationFn: () => registerPrescriptionPatient({ givenName: givenName.trim(),
     familyName: familyName.trim(), phone: phone.trim(), region: region.trim() || undefined,
-    location: location.trim() || undefined,
+    location: location.trim() || undefined, ageYears: Number(registrationAge), gender: registrationGender,
     facilityId: facilityId as string }, accessToken as string),
     onSuccess: patient => { setSelected({ id: patient.id, fullName: patient.fullName, hospitalNo: patient.hospitalNo,
       phone: patient.phone, dateOfBirth: patient.dateOfBirth, dobIsEstimated: patient.dobIsEstimated });
-      setIdentifier(''); setShowQuickRegister(false); setCreatedId(null);
-      setMessage('Provisional patient registered. Confirm their phone before routing.');
+      setShowQuickRegister(false); setCreatedId(null);
+      setMessage('Patient registered. Select a route to continue.');
       void queryClient.invalidateQueries({ queryKey: ['prescription-patients'] }); }, });
   const completeDemographics = useMutation({ mutationFn: () => completePrescriptionDemographics(demographicsPatientId as string,
     { facilityId: facilityId as string, ageYears: Number(ageYears), gender }, accessToken as string),
     onSuccess: () => { setDemographicsPatientId(null); setAgeYears(''); setGender('');
       setMessage('Age and gender recorded. Medicine orders are now available.');
       void queryClient.invalidateQueries({ queryKey: ['prescription-visits'] }); }, });
-  const matchesIdentifier = !!selected && !!identifier.trim() && [selected.hospitalNo, selected.phone, selected.dateOfBirth]
-    .some(v => v != null && v.trim().toLowerCase() === identifier.trim().toLowerCase());
-
   return <div className="staff-workspace-page">
     <PageHeader title={<>Prescription patients</>} description={<>Route a patient to pharmacy, or to a prescriber for an outside hospital document. No consultation is opened.</>} />
     <section className="card" style={{ padding: 'var(--space-4)', marginBottom: 'var(--space-4)' }}>
       <h2>Find the patient</h2>
-      <p>Ask for their full name. Confirm the record with a hospital number, phone number, or date of birth before routing.</p>
-      <form onSubmit={e => { e.preventDefault(); setSearched(name.trim()); setSelected(null); setIdentifier(''); }} className="clinical-filter-bar">
+      <p>Search by full name, then select the patient to route.</p>
+      <form onSubmit={e => { e.preventDefault(); setSearched(name.trim()); setSelected(null); }} className="clinical-filter-bar">
         <input className="clinical-control" aria-label="Patient full name" placeholder="Full name" value={name} onChange={e => setName(e.target.value)} required />
         <button className="btn btn-primary" type="submit">Search</button>
       </form>
       {patients.isError && <p role="alert">Could not search patients. Try again.</p>}
       {searched && patients.data?.length === 0 && <p>No matching record. Use quick registration below for a prescription-only visit, or <Link to="/receptionist/patient-intake">open normal patient intake</Link>.</p>}
       {(patients.data ?? []).map(patient => <button key={patient.id} type="button" className="btn btn-secondary"
-        onClick={() => { setSelected(patient); setIdentifier(''); setCreatedId(null); }}
+        onClick={() => { setSelected(patient); setCreatedId(null); }}
         style={{ display: 'block', margin: 'var(--space-2) 0' }}>
         {patient.fullName} · {patient.hospitalNo} · {patient.dateOfBirth || 'DOB unavailable'}
       </button>)}
@@ -92,13 +90,18 @@ export function PrescriptionPatientsPage() {
           {showQuickRegister ? 'Cancel quick registration' : 'Register prescription-only patient'}
         </button>
         {showQuickRegister && <form onSubmit={e => { e.preventDefault(); quickRegister.mutate(); }} style={{ marginTop: 'var(--space-3)' }}>
-          <p>Search first to avoid a duplicate. This creates a provisional patient with a hospital number.</p>
+          <p>Search first to avoid a duplicate. This creates a patient record with an estimated date of birth and hospital number.</p>
           <label>Given name <input className="clinical-control" value={givenName} onChange={e => setGivenName(e.target.value)} required /></label>
           <label>Family name <input className="clinical-control" value={familyName} onChange={e => setFamilyName(e.target.value)} required /></label>
           <label>Phone <input className="clinical-control" value={phone} onChange={e => setPhone(e.target.value)} required /></label>
           <RegionCombobox label="Region (optional)" value={region} onChange={setRegion} />
           {region && !isTanzaniaRegion(region) && <p role="alert">Choose a Tanzania region from the list.</p>}
           <label>Location (optional) <input className="clinical-control" value={location} onChange={e => setLocation(e.target.value)} placeholder="Street or village" /></label>
+          <label>Age in years <input className="clinical-control" type="number" min="0" max="120" step="1" value={registrationAge} onChange={e => setRegistrationAge(e.target.value)} required /></label>
+          <label>Gender <select className="clinical-control" value={registrationGender} onChange={e => setRegistrationGender(e.target.value)} required>
+            <option value="">Choose</option><option value="MALE">Male</option><option value="FEMALE">Female</option>
+            <option value="OTHER">Other</option><option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+          </select></label>
           {quickRegister.isError && <p role="alert">{quickRegister.error instanceof DuplicatePatientError
             ? 'A similar patient already exists. Search and select the existing record.'
             : quickRegister.error instanceof Error ? quickRegister.error.message : 'Could not register patient.'}</p>}
@@ -107,10 +110,6 @@ export function PrescriptionPatientsPage() {
       </div>}
       {selected && <div style={{ marginTop: 'var(--space-3)' }}>
         <strong>{selected.fullName}</strong>
-        <label style={{ display: 'block', marginTop: 'var(--space-2)' }}>Confirm hospital number, phone, or date of birth
-          <input className="clinical-control" value={identifier} onChange={e => setIdentifier(e.target.value)} autoComplete="off" />
-        </label>
-        {identifier && !matchesIdentifier && <p role="alert">Identifier does not match this patient record.</p>}
         <label style={{ display: 'block', marginTop: 'var(--space-2)' }}>Route
           <select className="clinical-control" value={route} onChange={e => setRoute(e.target.value as typeof route)}>
             <option value="DIRECT_PHARMACY">Direct pharmacy · approved non-prescription medicines only</option>
@@ -124,7 +123,7 @@ export function PrescriptionPatientsPage() {
           </select>
         </label>}
         {create.isError && <p role="alert">{create.error instanceof Error ? create.error.message : 'Could not create visit.'}</p>}
-        {!createdId && <button type="button" className="btn btn-primary" disabled={!matchesIdentifier || !facilityId || create.isPending || (route === 'EXTERNAL_DOCUMENT' && !prescriberId)}
+        {!createdId && <button type="button" className="btn btn-primary" disabled={!facilityId || create.isPending || (route === 'EXTERNAL_DOCUMENT' && !prescriberId)}
           onClick={() => create.mutate()}>Send patient</button>}
         {createdId && route === 'EXTERNAL_DOCUMENT' && <div style={{ marginTop: 'var(--space-3)' }}>
           <label>Outside hospital certificate or prescription (PDF, JPEG or PNG, up to 10 MB)

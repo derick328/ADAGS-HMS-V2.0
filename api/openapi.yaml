@@ -11369,6 +11369,8 @@ components:
           format: date-time
         demographicsReady:
           type: boolean
+        pregnancyPromptRequired:
+          type: boolean
         region:
           type: string
         location:
@@ -11900,8 +11902,10 @@ components:
           type: string
     RegisterPrescriptionPatientRequest:
       required:
+      - ageYears
       - facilityId
       - familyName
+      - gender
       - givenName
       - phone
       type: object
@@ -11915,6 +11919,13 @@ components:
         region:
           type: string
         location:
+          type: string
+        ageYears:
+          maximum: 120
+          minimum: 0
+          type: integer
+          format: int32
+        gender:
           type: string
         facilityId:
           type: string

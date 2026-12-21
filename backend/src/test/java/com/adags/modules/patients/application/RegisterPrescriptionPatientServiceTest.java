@@ -33,21 +33,22 @@ class RegisterPrescriptionPatientServiceTest {
             patients, numbers, settings, audit, events, Clock.fixed(Instant.parse("2026-12-21T00:00:00Z"), ZoneOffset.UTC));
 
     @Test
-    void registersThreeFieldPatientWithoutInventingDemographicsOrLocation() {
+    void registersPatientWithEstimatedAgeAndGender() {
         UUID facility = UUID.randomUUID();
         UUID actor = UUID.randomUUID();
         when(patients.findDuplicateCandidates(any())).thenReturn(List.of());
         when(numbers.allocate("HOSPITAL_NO", facility, 2026, 6)).thenReturn("H-000001");
         when(patients.insert(any(), eq(actor))).thenAnswer(invocation -> {
             Patient draft = invocation.getArgument(0);
-            assertThat(draft.dateOfBirth()).isNull();
-            assertThat(draft.gender()).isNull();
+            assertThat(draft.dateOfBirth()).isEqualTo(java.time.LocalDate.of(1996, 12, 21));
+            assertThat(draft.dobIsEstimated()).isTrue();
+            assertThat(draft.gender()).isEqualTo("FEMALE");
             assertThat(draft.identityProvisional()).isTrue();
             return new Patient(UUID.randomUUID(), draft.hospitalNo(), draft.givenName(), draft.middleName(),
-                    draft.familyName(), null, false, null, null, null, draft.phone(), null, null, true, true, null);
+                    draft.familyName(), draft.dateOfBirth(), true, draft.gender(), null, null, draft.phone(), null, null, true, true, null);
         });
 
-        Patient result = service.register("Asha", "Mushi", "0712345678", "", "", facility, actor);
+        Patient result = service.register("Asha", "Mushi", "0712345678", "", "", 30, "FEMALE", facility, actor);
 
         assertThat(result.hospitalNo()).isEqualTo("H-000001");
         verify(patients, never()).insertAddress(any());
@@ -60,7 +61,7 @@ class RegisterPrescriptionPatientServiceTest {
                 UUID.randomUUID(), "H-1", "Asha Mushi", 1.0,
                 Set.of(com.adags.modules.patients.domain.MatchReason.FULL_NAME_EXACT))));
 
-        assertThatThrownBy(() -> service.register("Asha", "Mushi", "0712345678", null, null,
+        assertThatThrownBy(() -> service.register("Asha", "Mushi", "0712345678", null, null, 30, "FEMALE",
                 UUID.randomUUID(), UUID.randomUUID())).isInstanceOf(DuplicatePatientException.class);
         verifyNoInteractions(numbers);
     }
@@ -77,7 +78,7 @@ class RegisterPrescriptionPatientServiceTest {
                     draft.familyName(), null, false, null, null, null, draft.phone(), null, null, true, true, null);
         });
 
-        service.register("Asha", "Mushi", "0712345678", "Njombe", "Makambako", facility, actor);
+        service.register("Asha", "Mushi", "0712345678", "Njombe", "Makambako", 30, "FEMALE", facility, actor);
 
         var address = org.mockito.ArgumentCaptor.forClass(PatientAddress.class);
         verify(patients).insertAddress(address.capture());

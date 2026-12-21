@@ -8,6 +8,7 @@ import com.adags.modules.inventory.InventoryFacade;
 import com.adags.modules.pharmacy.domain.PrescriptionLineRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionOrderRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionSource;
+import com.adags.shared.kernel.ItemSummary;
 import com.adags.shared.events.DomainEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -70,6 +71,23 @@ class PrescriptionVisitPolicyTest {
                 PrescriptionSource.DIRECT_SUPPLY, "UNKNOWN"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("not approved");
+        verifyNoInteractions(billing);
+    }
+
+    @Test
+    void requiresPregnancyAnswerForEachEligibleDirectSupplyOrder() {
+        when(inventory.regulatorySchedule(itemId)).thenReturn(Optional.of("PHARMACY_ONLY_OTC"));
+        when(jdbc.queryForObject(any(String.class), any(MapSqlParameterSource.class),
+                org.mockito.ArgumentMatchers.eq(Integer.class))).thenReturn(1);
+        when(jdbc.queryForObject(any(String.class), any(MapSqlParameterSource.class),
+                org.mockito.ArgumentMatchers.eq(Boolean.class))).thenReturn(true);
+        when(inventory.findItemSummary(itemId)).thenReturn(Optional.of(
+                new ItemSummary(itemId, "MED-1", "Medicine", "TABLET", null, "Tablet", true, true, false)));
+
+        assertThatThrownBy(() -> service.placeVisitOrder(command(), UUID.randomUUID(), UUID.randomUUID(), facilityId,
+                PrescriptionSource.DIRECT_SUPPLY, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Choose pregnancy status");
         verifyNoInteractions(billing);
     }
 }

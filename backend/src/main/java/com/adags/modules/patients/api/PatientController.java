@@ -74,7 +74,9 @@ public class PatientController {
     }
 
     public record RegisterPrescriptionPatientRequest(@NotBlank String givenName, @NotBlank String familyName,
-            @NotBlank String phone, String region, String location, @NotNull UUID facilityId) {}
+            @NotBlank String phone, String region, String location,
+            @NotNull @Min(0) @Max(120) Integer ageYears, @NotBlank String gender,
+            @NotNull UUID facilityId) {}
     public record CompletePrescriptionDemographicsRequest(@NotNull UUID facilityId,
             @NotNull @Min(0) @Max(120) Integer ageYears, @NotBlank String gender) {}
 
@@ -87,7 +89,8 @@ public class PatientController {
                 || !authorizationService.hasPermission(actor, "PRESCRIPTION_VISIT_CREATE", facility))
             throw new AccessDeniedException("Missing prescription patient registration permission.");
         return PatientResponse.from(prescriptionRegistration.register(request.givenName(), request.familyName(),
-                request.phone(), request.region(), request.location(), request.facilityId(), actor.userId()), false);
+                request.phone(), request.region(), request.location(), request.ageYears(), request.gender(),
+                request.facilityId(), actor.userId()), false);
     }
 
     @PostMapping("/{id}/prescription-demographics")
