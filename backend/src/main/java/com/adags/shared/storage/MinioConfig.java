@@ -34,6 +34,7 @@ public class MinioConfig {
         private String secretKey;
         private String labMachineOutputBucket;
         private String catalogImportBucket;
+        private String prescriptionDocumentBucket;
 
         public String getEndpoint() {
             return endpoint;
@@ -82,5 +83,8 @@ public class MinioConfig {
         public void setCatalogImportBucket(String catalogImportBucket) {
             this.catalogImportBucket = catalogImportBucket;
         }
+
+        public String getPrescriptionDocumentBucket() { return prescriptionDocumentBucket; }
+        public void setPrescriptionDocumentBucket(String bucket) { this.prescriptionDocumentBucket = bucket; }
     }
 }

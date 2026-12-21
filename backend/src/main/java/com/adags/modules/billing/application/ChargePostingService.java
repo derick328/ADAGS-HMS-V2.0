@@ -179,18 +179,22 @@ public class ChargePostingService {
                 INVOICE_NUMBER_SEQUENCE, facilityId, LocalDate.now(clock).getYear(), INVOICE_NUMBER_PAD_WIDTH);
         Invoice issued = invoiceRepository.issue(draft.id(), invoiceNumber, draft.version());
 
-        eventPublisher.publish("ChargePosted", Map.of(
-                "invoiceId", issued.id().toString(),
-                "invoiceLineId", line.id().toString(),
-                "encounterId", encounterId.toString(),
-                "serviceItemCode", serviceItemCode,
-                "grossMinor", gross.amountMinor(),
-                "sourceEventType", sourceEventType,
-                "sourceEventId", sourceEventId.toString()));
-        eventPublisher.publish("InvoiceIssued", Map.of(
-                "invoiceId", issued.id().toString(),
-                "invoiceNumber", issued.invoiceNumber(),
-                "encounterId", encounterId.toString()));
+        var chargeEvent = new java.util.HashMap<String, Object>();
+        chargeEvent.put("invoiceId", issued.id().toString());
+        chargeEvent.put("invoiceLineId", line.id().toString());
+        chargeEvent.put("patientId", patientId.toString());
+        if (encounterId != null) chargeEvent.put("encounterId", encounterId.toString());
+        chargeEvent.put("serviceItemCode", serviceItemCode);
+        chargeEvent.put("grossMinor", gross.amountMinor());
+        chargeEvent.put("sourceEventType", sourceEventType);
+        chargeEvent.put("sourceEventId", sourceEventId.toString());
+        eventPublisher.publish("ChargePosted", chargeEvent);
+        var invoiceEvent = new java.util.HashMap<String, Object>();
+        invoiceEvent.put("invoiceId", issued.id().toString());
+        invoiceEvent.put("invoiceNumber", issued.invoiceNumber());
+        invoiceEvent.put("patientId", patientId.toString());
+        if (encounterId != null) invoiceEvent.put("encounterId", encounterId.toString());
+        eventPublisher.publish("InvoiceIssued", invoiceEvent);
 
         return new ChargePostingResult(issued.id(), issued.invoiceNumber(), line.id(), gross, patientPortion);
     }

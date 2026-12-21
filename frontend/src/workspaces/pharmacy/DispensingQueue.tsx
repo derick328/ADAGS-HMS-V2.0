@@ -232,6 +232,8 @@ export function DispensingQueue() {
                 </Button>
               }
             >
+              {line.source === 'DIRECT_SUPPLY' && <p>Direct pharmacy supply</p>}
+              {line.source === 'EXTERNAL_DOCUMENT' && <p>Outside document prescription</p>}
               {detail}
             </Card>
           );

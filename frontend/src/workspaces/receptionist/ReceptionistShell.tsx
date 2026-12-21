@@ -31,6 +31,7 @@ interface NavLeaf {
 //     only doctors create appointments, as follow-ups. The receptionist
 //     reads them through Expected Returns, read-only (D10).
 const MAIN_NAV: NavLeaf[] = [
+  { to: '/receptionist/prescription-patients', label: 'Prescription patients', permission: 'PRESCRIPTION_VISIT_CREATE' },
   { to: '/receptionist/patient-intake', label: 'Patient Intake', permission: 'PATIENT_SEARCH' },
   { to: '/receptionist/billing', label: 'Billing', permission: 'INVOICE_READ' },
   { to: '/receptionist/expected-returns', label: 'Expected Returns', permission: 'PATIENT_READ_VISIT_HISTORY' },

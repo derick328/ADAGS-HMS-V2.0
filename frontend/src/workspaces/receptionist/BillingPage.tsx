@@ -574,6 +574,10 @@ function RecordPaymentPanel({ initialPatientId }: { initialPatientId?: string | 
   );
 
   const tickedRows = pickableRows.filter((r) => ticked[r.line.id as string]);
+  const prescriptionOnlySelected = tickedRows.some(r => !r.invoice.encounterId && r.line.sourceEventType === 'PrescriptionIssued');
+  useEffect(() => {
+    if (prescriptionOnlySelected && method !== 'CASH' && method !== 'MOBILE_MONEY') setMethod('CASH');
+  }, [prescriptionOnlySelected, method]);
   const totalMinor = tickedRows.reduce((sum, r) => sum + (r.line.remainingMinor ?? 0), 0);
 
   const submit = useMutation({
@@ -677,10 +681,11 @@ function RecordPaymentPanel({ initialPatientId }: { initialPatientId?: string | 
             <div>
               <label htmlFor="payment-method" style={{ display: 'block', fontSize: 'var(--text-sm)' }}>Method</label>
               <select id="payment-method" className="clinical-control" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} style={fieldStyle}>
-                {PAYMENT_METHODS.map((m) => (
+                {(prescriptionOnlySelected ? PAYMENT_METHODS.filter(m => m === 'CASH' || m === 'MOBILE_MONEY') : PAYMENT_METHODS).map((m) => (
                   <option key={m} value={m}>{m.replaceAll('_', ' ').toLowerCase()}</option>
                 ))}
               </select>
+              {prescriptionOnlySelected && <small>Prescription-only medicines: cash or mobile money.</small>}
             </div>
             {method !== 'CASH' && (
               <div>

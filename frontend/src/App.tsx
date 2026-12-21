@@ -43,6 +43,7 @@ import { BillingPage as ReceptionistBillingPage } from './workspaces/receptionis
 import { CashierShiftPage } from './workspaces/receptionist/CashierShiftPage';
 import { ExpectedReturnsPage } from './workspaces/receptionist/ExpectedReturnsPage';
 import { PatientIntakePage } from './workspaces/receptionist/PatientIntakePage';
+import { PrescriptionPatientsPage } from './workspaces/receptionist/PrescriptionPatientsPage';
 import { PatientRecordsPage } from './workspaces/receptionist/PatientRecordsPage';
 import { PriceLookupPage } from './workspaces/receptionist/PriceLookupPage';
 import { ProfilePage as ReceptionistProfilePage } from './workspaces/receptionist/ProfilePage';
@@ -66,6 +67,7 @@ import { MyScheduledSurgeriesPage } from './workspaces/doctor/MyScheduledSurgeri
 import { PatientPage } from './workspaces/doctor/PatientPage';
 import { ProfilePage as DoctorProfilePage } from './workspaces/triage/ProfilePage';
 import { RequestHistoryPage } from './workspaces/doctor/RequestHistoryPage';
+import { OutsidePrescriptionPatientsPage } from './workspaces/doctor/OutsidePrescriptionPatientsPage';
 import { HodCorrectionRequestsPage } from './workspaces/doctor/HodCorrectionRequestsPage';
 import { ScheduleSurgeryPage } from './workspaces/doctor/ScheduleSurgeryPage';
 import { AcceptSamplePage } from './workspaces/lab/AcceptSamplePage';
@@ -87,6 +89,8 @@ import { HistoryPage as PharmacyHistoryPage } from './workspaces/pharmacy/Histor
 import { LabStockRequestsPage as PharmacyLabStockRequestsPage } from './workspaces/pharmacy/LabStockRequestsPage';
 import { PharmacyItemsPage } from './workspaces/pharmacy/PharmacyItemsPage';
 import { PharmacyShell } from './workspaces/pharmacy/PharmacyShell';
+import { DirectSupplyPatientsPage } from './workspaces/pharmacy/DirectSupplyPatientsPage';
+import { DirectSupplyListPage } from './workspaces/pharmacy/DirectSupplyListPage';
 import { StockPage as PharmacyStockPage } from './workspaces/pharmacy/StockPage';
 import { ProfilePage as PharmacyProfilePage } from './workspaces/triage/ProfilePage';
 import { AwaitingPlacementPage } from './workspaces/ward/AwaitingPlacementPage';
@@ -167,6 +171,7 @@ export function App() {
         }
       >
         <Route index element={<ReceptionistDashboard />} />
+        <Route path="prescription-patients" element={<PrescriptionPatientsPage />} />
         <Route path="patient-intake" element={<PatientIntakePage />} />
         <Route path="billing" element={<ReceptionistBillingPage />} />
         <Route path="expected-returns" element={<ExpectedReturnsPage />} />
@@ -208,6 +213,7 @@ export function App() {
         <Route path="patients/:patientId/encounters/:encounterId" element={<EncounterDetailPage />} />
         <Route path="catalogue" element={<HospitalCataloguePage />} />
         <Route path="request-history" element={<RequestHistoryPage />} />
+        <Route path="outside-prescriptions" element={<OutsidePrescriptionPatientsPage />} />
         <Route path="correction-approvals" element={<HodCorrectionRequestsPage />} />
         <Route path="profile" element={<DoctorProfilePage />} />
       </Route>
@@ -245,6 +251,8 @@ export function App() {
         }
       >
         <Route index element={<PharmacyDashboardPage />} />
+        <Route path="direct-patients" element={<DirectSupplyPatientsPage />} />
+        <Route path="direct-supply-list" element={<DirectSupplyListPage />} />
         <Route path="dispensing" element={<DispensingQueue />} />
         <Route path="dispense/:prescriptionLineId" element={<DispensePage />} />
         <Route path="history" element={<PharmacyHistoryPage />} />

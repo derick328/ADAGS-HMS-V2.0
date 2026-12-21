@@ -35,6 +35,8 @@ public record PrescriptionQueueRowResponse(
         // null for an outpatient line and for an inpatient not yet given a
         // bed. Lets the queue group/filter its inpatient rows by ward.
         UUID wardId,
-        String wardName
+        String wardName,
+        String source,
+        UUID prescriptionVisitId
 ) {
 }

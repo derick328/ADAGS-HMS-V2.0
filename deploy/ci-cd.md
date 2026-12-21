@@ -10,9 +10,14 @@ rebuilds with `compose.production.yml` and `compose.nginx.yml`, and checks
 ## One-time VPS setup
 
 Keep the existing repository at `/home/derick/ADAGS-HMS-V2.0` on the named
-branch, with `.env.production` in place. The deploy script refuses to overwrite
-uncommitted files. The `derick` account must be able to run Docker without an
-interactive sudo password. One option is to add it to the `docker` group:
+branch, with `.env.production` in place. If that checkout has local changes,
+the deploy script saves tracked and untracked files in a named Git stash after
+confirming the tested commit is current. It then fast-forwards the checkout.
+Ignored files such as `.env.production` remain in place. Review saved changes
+with `git stash list` and `git stash show -p stash@{0}`; the script never
+reapplies them automatically. The `derick` account must be able to run Docker
+without an interactive sudo password. One option is to add it to the `docker`
+group:
 
 ```sh
 sudo usermod -aG docker derick

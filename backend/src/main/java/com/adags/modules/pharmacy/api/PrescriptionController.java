@@ -128,8 +128,8 @@ public class PrescriptionController {
                     PrescriptionOrder order = ordersById.computeIfAbsent(line.prescriptionOrderId(),
                             id -> prescriptionOrderRepository.findById(id)
                                     .orElseThrow(() -> new NoSuchElementException("Prescription order not found: " + id)));
-                    Optional<WardSummary> ward = wardByEncounter.computeIfAbsent(
-                            order.encounterId(), inpatientFacade::findActiveAdmissionWard);
+                    Optional<WardSummary> ward = order.encounterId() == null ? Optional.empty()
+                            : wardByEncounter.computeIfAbsent(order.encounterId(), inpatientFacade::findActiveAdmissionWard);
                     return toQueueRow(line, order, ward);
                 })
                 .toList();
@@ -140,8 +140,8 @@ public class PrescriptionController {
         ItemSummary item = inventoryFacade.findItemSummary(line.itemId()).orElse(null);
         PatientIdentity identity = patientFacade.findIdentity(order.patientId()).orElse(null);
         boolean gateSatisfied = billingFacade.isLineAuthorized(line.invoiceLineId());
-        boolean emergencyBypass = billingFacade.hasActivePaymentBypass(order.encounterId());
-        boolean isInpatient = inpatientFacade.findActiveAdmissionId(order.encounterId()).isPresent();
+        boolean emergencyBypass = order.encounterId() != null && billingFacade.hasActivePaymentBypass(order.encounterId());
+        boolean isInpatient = order.encounterId() != null && inpatientFacade.findActiveAdmissionId(order.encounterId()).isPresent();
 
         return new PrescriptionQueueRowResponse(
                 line.id(), order.id(), order.encounterId(), order.patientId(),
@@ -150,7 +150,8 @@ public class PrescriptionController {
                 line.quantityPrescribed(), line.quantityDispensed(), line.remaining(), line.dosageInstructions(),
                 line.status(), order.prescribedAt(), gateSatisfied, emergencyBypass, isInpatient,
                 item == null ? null : item.classification(), item == null ? null : item.form(),
-                ward.map(WardSummary::wardId).orElse(null), ward.map(WardSummary::name).orElse(null));
+                ward.map(WardSummary::wardId).orElse(null), ward.map(WardSummary::name).orElse(null),
+                order.source().name(), order.prescriptionVisitId());
     }
 
     // 08-doctor-navigation.md §5: "Request History" — every prescription

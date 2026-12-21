@@ -14,11 +14,14 @@ import com.adags.modules.pharmacy.domain.MissingFefoOverrideReasonException;
 import com.adags.modules.pharmacy.domain.PrescriptionLine;
 import com.adags.modules.pharmacy.domain.PrescriptionLineRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionOrderRepository;
+import com.adags.modules.pharmacy.domain.PrescriptionSource;
 import com.adags.shared.kernel.BatchAvailability;
 import com.adags.shared.kernel.Money;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,6 +55,7 @@ public class DispenseService {
     private final DispenseLineRepository dispenseLineRepository;
     private final InventoryFacade inventoryFacade;
     private final BillingFacade billingFacade;
+    private final NamedParameterJdbcTemplate jdbc;
 
     public DispenseService(
             PrescriptionLineRepository prescriptionLineRepository,
@@ -59,7 +63,8 @@ public class DispenseService {
             DispenseRepository dispenseRepository,
             DispenseLineRepository dispenseLineRepository,
             InventoryFacade inventoryFacade,
-            BillingFacade billingFacade
+            BillingFacade billingFacade,
+            NamedParameterJdbcTemplate jdbc
     ) {
         this.prescriptionLineRepository = prescriptionLineRepository;
         this.prescriptionOrderRepository = prescriptionOrderRepository;
@@ -67,6 +72,7 @@ public class DispenseService {
         this.dispenseLineRepository = dispenseLineRepository;
         this.inventoryFacade = inventoryFacade;
         this.billingFacade = billingFacade;
+        this.jdbc = jdbc;
     }
 
     @Transactional
@@ -87,9 +93,9 @@ public class DispenseService {
 
         PrescriptionLine prescriptionLine = prescriptionLineRepository.findByIdForUpdate(command.prescriptionLineId())
                 .orElseThrow(() -> new NoSuchElementException("Prescription line not found: " + command.prescriptionLineId()));
-        UUID facilityId = prescriptionOrderRepository.findById(prescriptionLine.prescriptionOrderId())
-                .orElseThrow(() -> new NoSuchElementException("Prescription order not found"))
-                .facilityId();
+        var order = prescriptionOrderRepository.findById(prescriptionLine.prescriptionOrderId())
+                .orElseThrow(() -> new NoSuchElementException("Prescription order not found"));
+        UUID facilityId = order.facilityId();
         var prescribedUnit = prescriptionLineRepository.findUnitSnapshot(prescriptionLine.id()).orElse(null);
 
         // Normalize each requested package quantity before FEFO, billing and stock mutation.
@@ -117,6 +123,17 @@ public class DispenseService {
         // changed to CONTROLLED since it was prescribed.
         if (!inventoryFacade.isDispensable(prescriptionLine.itemId())) {
             throw new ItemNotDispensableException(prescriptionLine.itemId());
+        }
+        if (order.source() == PrescriptionSource.DIRECT_SUPPLY) {
+            String schedule = inventoryFacade.regulatorySchedule(prescriptionLine.itemId()).orElse("UNCLASSIFIED");
+            Integer approved = jdbc.queryForObject("""
+                    SELECT count(*) FROM pharmacy_direct_supply_allowlist
+                    WHERE facility_id=:facility AND item_id=:item AND enabled
+                    """, new MapSqlParameterSource().addValue("facility", facilityId)
+                    .addValue("item", prescriptionLine.itemId()), Integer.class);
+            if (!java.util.Set.of("PHARMACY_ONLY_BTC", "PHARMACY_ONLY_OTC", "GENERAL_SALES").contains(schedule)
+                    || approved == null || approved == 0)
+                throw new IllegalArgumentException("Direct supply approval or medicine classification has changed. Reassess this item.");
         }
 
         for (DispenseLineInput input : baseLines) {
@@ -164,6 +181,18 @@ public class DispenseService {
         }
 
         PrescriptionLine savedLine = prescriptionLineRepository.update(updatedLine);
+        if (order.prescriptionVisitId() != null) {
+            jdbc.update("""
+                    UPDATE prescription_visit SET status=CASE
+                      WHEN EXISTS (SELECT 1 FROM prescription_order o JOIN prescription_line l ON l.prescription_order_id=o.id
+                                   WHERE o.prescription_visit_id=:visit AND l.status IN ('AWAITING_DISPENSE','PARTIALLY_DISPENSED'))
+                      THEN 'PARTIALLY_FULFILLED' ELSE 'COMPLETED' END,
+                      completed_at=CASE WHEN EXISTS (SELECT 1 FROM prescription_order o JOIN prescription_line l ON l.prescription_order_id=o.id
+                                   WHERE o.prescription_visit_id=:visit AND l.status IN ('AWAITING_DISPENSE','PARTIALLY_DISPENSED'))
+                                   THEN NULL ELSE now() END, updated_at=now()
+                    WHERE id=:visit
+                    """, new MapSqlParameterSource("visit", order.prescriptionVisitId()));
+        }
 
         return new DispenseResult(savedDispense, savedLines, savedLine);
     }

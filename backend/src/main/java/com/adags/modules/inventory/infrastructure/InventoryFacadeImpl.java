@@ -100,6 +100,11 @@ public class InventoryFacadeImpl implements InventoryFacade {
     }
 
     @Override
+    public Optional<String> regulatorySchedule(UUID itemId) {
+        return itemRepository.findById(itemId).map(item -> item.regulatorySchedule().name());
+    }
+
+    @Override
     public Optional<ItemSummary> findItemSummary(UUID itemId) {
         return itemRepository.findById(itemId)
                 .map(item -> new ItemSummary(item.id(), item.code(), item.name(), item.unit(),

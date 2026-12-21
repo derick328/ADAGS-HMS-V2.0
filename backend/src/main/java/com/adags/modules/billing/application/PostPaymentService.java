@@ -91,6 +91,11 @@ public class PostPaymentService {
                         "No open cashier shift for user " + command.actorUserId() + " — open a shift before recording a payment."));
 
         List<ValidatedAllocation> validated = validateAllocations(command);
+        if (validated.stream().anyMatch(v -> v.invoice().encounterId() == null
+                && "PrescriptionIssued".equals(v.line().sourceEventType()))
+                && command.method() != PaymentMethod.CASH && command.method() != PaymentMethod.MOBILE_MONEY) {
+            throw new IllegalArgumentException("Prescription-only medicines may be paid by cash or mobile money only.");
+        }
         long totalMinor = validated.stream().mapToLong(ValidatedAllocation::amountMinor).sum();
 
         PaymentStatus status = command.method() == PaymentMethod.CHEQUE

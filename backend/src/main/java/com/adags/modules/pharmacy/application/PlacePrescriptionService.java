@@ -11,6 +11,7 @@ import com.adags.modules.pharmacy.domain.PrescriptionLineRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionUnitSnapshot;
 import com.adags.modules.pharmacy.domain.PrescriptionOrder;
 import com.adags.modules.pharmacy.domain.PrescriptionOrderRepository;
+import com.adags.modules.pharmacy.domain.PrescriptionSource;
 import com.adags.shared.kernel.DosageForm;
 import com.adags.modules.pharmacy.domain.PrescriptionFrequency;
 import com.adags.shared.events.DomainEventPublisher;
@@ -18,20 +19,17 @@ import com.adags.shared.kernel.EncounterContext;
 import com.adags.shared.kernel.ItemSummary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
-// D1 (12-pharmacist.md §1): no medicine is dispensed without a doctor's
-// prescription. No orders/prescribing module exists in this codebase yet
-// (confirmed by grep before this was built), so this is the same self-
-// contained treatment PlaceLabOrderService gives lab orders inside
-// laboratory — no substitution, no doctor UI, just enough to give
-// dispensing something real to gate and decrement against. The charge is
-// posted inside the same transaction that creates the order (mirrors
-// PlaceLabOrderService exactly) so a prescription with no charge is not a
-// state this system can reach (root CLAUDE.md "Billing").
+// Every medicine order posts its charge in the same transaction. Encounter
+// prescriptions require an attended consultation at the API boundary;
+// prescription-only visits use either a signed outside-document order or
+// a pharmacist-authorized item from the facility's non-prescription list.
 //
 // 14-controlled-medicines-tanzania.md §3: "POST /prescriptions Rejected
 // server-side even when a valid item_id is submitted directly" — checked
@@ -49,6 +47,7 @@ public class PlacePrescriptionService {
     private final InpatientFacade inpatientFacade;
     private final ClinicalFacade clinicalFacade;
     private final DomainEventPublisher eventPublisher;
+    private final NamedParameterJdbcTemplate jdbc;
 
     public PlacePrescriptionService(
             PrescriptionOrderRepository prescriptionOrderRepository,
@@ -58,7 +57,8 @@ public class PlacePrescriptionService {
             BillingFacade billingFacade,
             InpatientFacade inpatientFacade,
             ClinicalFacade clinicalFacade,
-            DomainEventPublisher eventPublisher
+            DomainEventPublisher eventPublisher,
+            NamedParameterJdbcTemplate jdbc
     ) {
         this.prescriptionOrderRepository = prescriptionOrderRepository;
         this.prescriptionLineRepository = prescriptionLineRepository;
@@ -68,10 +68,40 @@ public class PlacePrescriptionService {
         this.inpatientFacade = inpatientFacade;
         this.clinicalFacade = clinicalFacade;
         this.eventPublisher = eventPublisher;
+        this.jdbc = jdbc;
     }
 
     @Transactional
     public PrescriptionLine placeOrder(PlacePrescriptionCommand command) {
+        EncounterContext context = encounterFacade.findContext(command.encounterId())
+                .orElseThrow(() -> new NoSuchElementException("Encounter not found: " + command.encounterId()));
+        return place(command, context.patientId(), context.facilityId(), context.payerType(),
+                null, PrescriptionSource.ENCOUNTER, null);
+    }
+
+    @Transactional
+    public PrescriptionLine placeVisitOrder(PlacePrescriptionCommand command, UUID visitId,
+                                            UUID patientId, UUID facilityId, PrescriptionSource source,
+                                            String pregnancyStatus) {
+        if (source == PrescriptionSource.ENCOUNTER) throw new IllegalArgumentException("Visit source required.");
+        if (source == PrescriptionSource.DIRECT_SUPPLY) {
+            String schedule = inventoryFacade.regulatorySchedule(command.itemId()).orElse("UNCLASSIFIED");
+            if (!java.util.Set.of("PHARMACY_ONLY_BTC", "PHARMACY_ONLY_OTC", "GENERAL_SALES").contains(schedule))
+                throw new IllegalArgumentException("This medicine requires a prescriber or is not classified for direct supply.");
+            Integer allowed = jdbc.queryForObject("""
+                    SELECT count(*) FROM pharmacy_direct_supply_allowlist
+                    WHERE facility_id=:facility AND item_id=:item AND enabled
+                    """, new MapSqlParameterSource().addValue("facility", facilityId)
+                    .addValue("item", command.itemId()), Integer.class);
+            if (allowed == null || allowed == 0) throw new IllegalArgumentException("Medicine is not approved for direct supply at this facility.");
+        }
+        return place(command, patientId, facilityId, com.adags.shared.kernel.PayerType.CASH,
+                visitId, source, pregnancyStatus);
+    }
+
+    private PrescriptionLine place(PlacePrescriptionCommand command, UUID patientId, UUID facilityId,
+                                   com.adags.shared.kernel.PayerType payerType, UUID visitId,
+                                   PrescriptionSource source, String pregnancyStatus) {
         ItemSummary item = inventoryFacade.findItemSummary(command.itemId())
                 .orElseThrow(() -> new NoSuchElementException("Item not found: " + command.itemId()));
         if (!item.dispensable()) {
@@ -91,17 +121,16 @@ public class PlacePrescriptionService {
             throw new IllegalArgumentException("Prescribed base quantity does not match selected package unit");
         }
 
-        EncounterContext encounterContext = encounterFacade.findContext(command.encounterId())
-                .orElseThrow(() -> new NoSuchElementException("Encounter not found: " + command.encounterId()));
-
-        if (clinicalFacade.isPregnancyAssessmentApplicable(encounterContext.patientId())
-                && clinicalFacade.findPregnancyStatus(command.encounterId()).isEmpty()) {
+        if (clinicalFacade.isPregnancyAssessmentApplicable(patientId)
+                && (source == PrescriptionSource.ENCOUNTER
+                    ? clinicalFacade.findPregnancyStatus(command.encounterId()).isEmpty()
+                    : pregnancyStatus == null || pregnancyStatus.isBlank())) {
             throw new IllegalArgumentException("Choose pregnancy status (Yes, No, or Unknown) before prescribing.");
         }
 
         // Recheck at placement: the picker may have shown stock that was
         // dispensed or expired while the doctor completed the prescription.
-        if (inventoryFacade.findFefoBatches(command.itemId(), encounterContext.facilityId()).stream()
+        if (inventoryFacade.findFefoBatches(command.itemId(), facilityId).stream()
                 .noneMatch(batch -> batch.quantityAvailable() > 0)) {
             throw new IllegalArgumentException("No usable, unexpired stock is available for this medicine.");
         }
@@ -127,12 +156,16 @@ public class PlacePrescriptionService {
         // category) rolls the whole transaction back rather than leaving
         // a prescription with nothing to gate against.
         UUID invoiceLineId = billingFacade.postServiceCharge(
-                command.encounterId(), encounterContext.patientId(), encounterContext.facilityId(),
-                encounterContext.payerType(), item.code(), command.quantityPrescribed(), PRESCRIPTION_ISSUED_EVENT,
+                command.encounterId(), patientId, facilityId,
+                payerType, item.code(), command.quantityPrescribed(), PRESCRIPTION_ISSUED_EVENT,
                 prescriptionOrderId, command.prescribedBy());
 
-        PrescriptionOrder order = PrescriptionOrder.create(command.encounterId(), encounterContext.patientId(),
-                encounterContext.facilityId(), command.prescribedBy()).withId(prescriptionOrderId);
+        PrescriptionOrder order = (source == PrescriptionSource.ENCOUNTER
+                ? PrescriptionOrder.create(command.encounterId(), patientId, facilityId, command.prescribedBy())
+                : PrescriptionOrder.forVisit(visitId, patientId, facilityId,
+                        source == PrescriptionSource.EXTERNAL_DOCUMENT ? command.prescribedBy() : null,
+                        source == PrescriptionSource.DIRECT_SUPPLY ? command.prescribedBy() : null, source))
+                .withId(prescriptionOrderId);
         PrescriptionOrder savedOrder = prescriptionOrderRepository.insert(order);
 
         PrescriptionLine line = PrescriptionLine.create(savedOrder.id(), command.itemId(),
@@ -143,13 +176,16 @@ public class PlacePrescriptionService {
                 requestedQuantity, requestedUnit, factor, item.unit(), item.form(),
                 productStrength == null ? inventoryFacade.productStrength(command.itemId()) : productStrength));
 
-        eventPublisher.publish(PRESCRIPTION_ISSUED_EVENT, Map.of(
-                "prescriptionOrderId", savedOrder.id().toString(),
-                "prescriptionLineId", savedLine.id().toString(),
-                "encounterId", savedOrder.encounterId().toString(),
-                "patientId", savedOrder.patientId().toString(),
-                "itemId", command.itemId().toString(),
-                "invoiceLineId", invoiceLineId.toString()));
+        var event = new java.util.HashMap<String, Object>();
+        event.put("prescriptionOrderId", savedOrder.id().toString());
+        event.put("prescriptionLineId", savedLine.id().toString());
+        if (savedOrder.encounterId() != null) event.put("encounterId", savedOrder.encounterId().toString());
+        if (visitId != null) event.put("prescriptionVisitId", visitId.toString());
+        event.put("source", source.name());
+        event.put("patientId", savedOrder.patientId().toString());
+        event.put("itemId", command.itemId().toString());
+        event.put("invoiceLineId", invoiceLineId.toString());
+        eventPublisher.publish(PRESCRIPTION_ISSUED_EVENT, event);
 
         // 17-ward-nurse.md §5.1: "system generates 15 slots" — a direct,
         // same-transaction call, not the outbox (nothing in this codebase
@@ -158,7 +194,7 @@ public class PlacePrescriptionService {
         // active admission and the prescriber supplied a schedulable
         // frequency (PRN and a bare null both generate nothing — see
         // PrescriptionFrequency).
-        if (command.frequency() != null && command.frequency() != PrescriptionFrequency.PRN
+        if (source == PrescriptionSource.ENCOUNTER && command.frequency() != null && command.frequency() != PrescriptionFrequency.PRN
                 && command.frequency() != PrescriptionFrequency.OTHER
                 && (command.durationDays() != null || command.frequency() == PrescriptionFrequency.STAT)) {
             inpatientFacade.findActiveAdmissionId(command.encounterId()).ifPresent(admissionId ->

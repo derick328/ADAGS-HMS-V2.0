@@ -73,7 +73,8 @@ public class DispenseContextService {
         // §5.2: "patient weight, for paediatric verification" — resolved
         // from the order's own encounter, same as allergies are resolved
         // from the order's own patient.
-        Double weightKg = clinicalFacade.findLatestWeightKg(order.encounterId()).orElse(null);
+        Double weightKg = order.encounterId() == null ? null
+                : clinicalFacade.findLatestWeightKg(order.encounterId()).orElse(null);
 
         var unitSnapshot = prescriptionLineRepository.findUnitSnapshot(line.id())
                 .orElse(new com.adags.modules.pharmacy.domain.PrescriptionUnitSnapshot(

@@ -42,6 +42,7 @@ export function DoctorShell() {
             <MyScheduledSurgeriesLink />
             <HospitalCatalogueLink />
             <RequestHistoryLink />
+            <OutsidePrescriptionPatientsLink />
             <HodApprovalsLink />
 
             <div className="nav-divider" role="separator" />
@@ -64,6 +65,14 @@ export function DoctorShell() {
       <IncompleteConsultationPrompt />
     </div>
   );
+}
+
+function OutsidePrescriptionPatientsLink() {
+  const canSee = usePermission('PRESCRIPTION_CREATE');
+  if (!canSee) return null;
+  return <NavLink to="/doctor/outside-prescriptions" className={({ isActive }) => isActive ? 'nav-item nav-item-active' : 'nav-item'}>
+    <WorkspaceNavIcon path="/doctor/outside-prescriptions" />Outside prescriptions
+  </NavLink>;
 }
 
 function HodApprovalsLink() {

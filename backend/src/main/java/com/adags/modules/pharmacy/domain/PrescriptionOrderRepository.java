@@ -15,4 +15,6 @@ public interface PrescriptionOrderRepository {
 
     /** 08-doctor-navigation.md §3.3: every order on this encounter, across every prescriber, newest first. */
     List<PrescriptionOrder> findByEncounterId(UUID encounterId);
+
+    List<PrescriptionOrder> findByVisitId(UUID visitId);
 }

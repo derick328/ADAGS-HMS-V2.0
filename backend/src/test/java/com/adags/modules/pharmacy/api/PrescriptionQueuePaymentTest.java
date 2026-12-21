@@ -46,7 +46,8 @@ class PrescriptionQueuePaymentTest {
         var unpaid = PrescriptionLine.create(orderId, UUID.randomUUID(), 10, "Once daily",
                 unpaidInvoiceLineId, false, null, null, null, null, null);
         var order = new PrescriptionOrder(orderId, encounterId, UUID.randomUUID(), UUID.randomUUID(),
-                actor.userId(), Instant.now(), Instant.now());
+                actor.userId(), Instant.now(), Instant.now(), null,
+                com.adags.modules.pharmacy.domain.PrescriptionSource.ENCOUNTER, null);
 
         when(authorization.hasPermission(actor, "PRESCRIPTION_QUEUE_READ")).thenReturn(true);
         when(lines.findOpen()).thenReturn(List.of(paid, unpaid));

@@ -31,6 +31,8 @@ export function PharmacyShell() {
           <nav className="pharmacy-nav app-nav" aria-label="Pharmacy navigation">
             <DashboardLink />
             <DispensingQueueLink />
+            <DirectSupplyPatientsLink />
+            <DirectSupplyListLink />
             <HistoryLink />
             <StockLink />
             <PharmacyItemsLink />
@@ -55,6 +57,22 @@ export function PharmacyShell() {
       </div>
     </div>
   );
+}
+
+function DirectSupplyPatientsLink() {
+  const canSee = usePermission('PHARMACY_DIRECT_SUPPLY_CREATE');
+  if (!canSee) return null;
+  return <NavLink to="/pharmacy/direct-patients" className={({ isActive }) => isActive ? 'nav-item nav-item-active' : 'nav-item'}>
+    <WorkspaceNavIcon path="/pharmacy/direct-patients" />Direct pharmacy patients
+  </NavLink>;
+}
+
+function DirectSupplyListLink() {
+  const canSee = usePermission('PHARMACY_DIRECT_SUPPLY_MANAGE');
+  if (!canSee) return null;
+  return <NavLink to="/pharmacy/direct-supply-list" className={({ isActive }) => isActive ? 'nav-item nav-item-active' : 'nav-item'}>
+    <WorkspaceNavIcon path="/pharmacy/direct-supply-list" />Direct supply list
+  </NavLink>;
 }
 
 function DashboardLink() {

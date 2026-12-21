@@ -8877,6 +8877,205 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/prescription-visits:
+    post:
+      operationId: createPrescriptionVisit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePrescriptionVisitRequest' }
+      responses:
+        '201':
+          description: Created
+          content: { application/json: { schema: { $ref: '#/components/schemas/PrescriptionVisitResponse' } } }
+  /api/prescription-visits/{id}/orders:
+    get:
+      operationId: listPrescriptionVisitOrders
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Medicine orders for this visit
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrescriptionVisitOrderLine' } } } }
+    post:
+      operationId: createPrescriptionVisitOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrescriptionVisitMedicationRequest' }
+      responses:
+        '201':
+          description: Created
+          content: { application/json: { schema: { $ref: '#/components/schemas/PrescriptionVisitOrderLine' } } }
+  /api/prescription-visits/prescribers:
+    get:
+      operationId: listPrescriptionVisitPrescribers
+      parameters:
+        - name: facilityId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Eligible prescribers
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrescriptionVisitPrescriber' } } } }
+  /api/prescription-visits/reception:
+    get:
+      operationId: listReceptionPrescriptionVisits
+      parameters:
+        - name: facilityId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Recent visits
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrescriptionVisitResponse' } } } }
+  /api/prescription-visits/pharmacy:
+    get:
+      operationId: listDirectPharmacyVisits
+      parameters:
+        - name: facilityId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Direct supply queue
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrescriptionVisitResponse' } } } }
+  /api/prescription-visits/mine:
+    get:
+      operationId: listMyOutsideDocumentVisits
+      responses:
+        '200':
+          description: Assigned visits
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrescriptionVisitResponse' } } } }
+  /api/prescription-visits/{id}:
+    get:
+      operationId: getPrescriptionVisit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Visit
+          content: { application/json: { schema: { $ref: '#/components/schemas/PrescriptionVisitResponse' } } }
+  /api/prescription-visits/{id}/document:
+    post:
+      operationId: uploadOutsidePrescriptionDocument
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Visit after upload
+          content: { application/json: { schema: { $ref: '#/components/schemas/PrescriptionVisitResponse' } } }
+    get:
+      operationId: getOutsidePrescriptionDocumentUrl
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Temporary document URL
+          content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } }
+  /api/prescription-visits/{id}/allergies:
+    get:
+      operationId: getPrescriptionVisitAllergies
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Allergy descriptions
+          content: { application/json: { schema: { type: array, items: { type: string } } } }
+  /api/prescription-visits/{id}/decline:
+    post:
+      operationId: declineOutsidePrescriptionDocument
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } }
+      responses:
+        '200':
+          description: Declined visit
+          content: { application/json: { schema: { $ref: '#/components/schemas/PrescriptionVisitResponse' } } }
+  /api/prescription-visits/{id}/cancel:
+    post:
+      operationId: cancelPrescriptionVisit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } }
+      responses:
+        '200':
+          description: Cancelled visit
+          content: { application/json: { schema: { $ref: '#/components/schemas/PrescriptionVisitResponse' } } }
+  /api/prescription-visits/allowlist:
+    get:
+      operationId: listDirectSupplyMedicines
+      parameters:
+        - name: facilityId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Facility direct supply list
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PrescriptionDirectSupplyItem' } } } }
+  /api/prescription-visits/allowlist/{facilityId}/{itemId}:
+    put:
+      operationId: setDirectSupplyMedicine
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: itemId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { enabled: { type: boolean }, reason: { type: string } } } } }
+      responses:
+        '200':
+          description: Updated item
+          content: { application/json: { schema: { $ref: '#/components/schemas/PrescriptionDirectSupplyItem' } } }
 components:
   schemas:
     ClinicAssignmentsRequest:
@@ -15270,6 +15469,12 @@ components:
           format: uuid
         wardName:
           type: string
+        source:
+          type: string
+          enum: [ENCOUNTER, DIRECT_SUPPLY, EXTERNAL_DOCUMENT]
+        prescriptionVisitId:
+          type: string
+          format: uuid
     PrescriptionHistoryResponse:
       type: object
       properties:
@@ -16607,6 +16812,8 @@ components:
         authorizationId:
           type: string
           format: uuid
+        sourceEventType:
+          type: string
     InsuranceSchemeResponse:
       type: object
       properties:
@@ -17845,6 +18052,70 @@ components:
           type: string
         isActive:
           type: boolean
+    CreatePrescriptionVisitRequest:
+      type: object
+      required: [patientId, facilityId, route]
+      properties:
+        patientId: { type: string, format: uuid }
+        facilityId: { type: string, format: uuid }
+        route: { type: string, enum: [DIRECT_PHARMACY, EXTERNAL_DOCUMENT] }
+        assignedPrescriberId: { type: string, format: uuid }
+    PrescriptionVisitResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        hospitalNumber: { type: string }
+        facilityId: { type: string, format: uuid }
+        route: { type: string, enum: [DIRECT_PHARMACY, EXTERNAL_DOCUMENT] }
+        status: { type: string, enum: [DOCUMENT_PENDING, WAITING_PHARMACY, WAITING_PRESCRIBER, PRESCRIBED, PARTIALLY_FULFILLED, COMPLETED, DECLINED, CANCELLED] }
+        assignedPrescriberId: { type: string, format: uuid }
+        assignedPrescriberName: { type: string }
+        hasDocument: { type: boolean }
+        pregnancyStatus: { type: string, enum: [YES, NO, UNKNOWN] }
+        declinedReason: { type: string }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+    PrescriptionVisitMedicationRequest:
+      type: object
+      required: [itemId, quantityPrescribed, dosageInstructions, route]
+      properties:
+        itemId: { type: string, format: uuid }
+        quantityPrescribed: { type: number, format: double }
+        dosageInstructions: { type: string }
+        substitutionAllowed: { type: boolean }
+        route: { type: string }
+        doseAmount: { type: number, format: double }
+        doseUnit: { type: string }
+        frequency: { type: string, enum: [STAT, OD, BD, TDS, QDS, PRN, OTHER] }
+        durationDays: { type: integer, format: int32 }
+        requestedQuantity: { type: number, format: double }
+        requestedUnit: { type: string }
+        pregnancyStatus: { type: string, enum: [YES, NO, UNKNOWN] }
+    PrescriptionVisitOrderLine:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        itemId: { type: string, format: uuid }
+        itemName: { type: string }
+        quantityPrescribed: { type: number, format: double }
+        quantityDispensed: { type: number, format: double }
+        status: { type: string }
+        invoiceLineId: { type: string, format: uuid }
+    PrescriptionVisitPrescriber:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+    PrescriptionDirectSupplyItem:
+      type: object
+      properties:
+        itemId: { type: string, format: uuid }
+        itemName: { type: string }
+        schedule: { type: string }
+        enabled: { type: boolean }
+        reason: { type: string }
   securitySchemes:
     bearerAuth:
       type: http

@@ -21,13 +21,15 @@ public record InvoiceLineResponse(
          */
         long remainingMinor,
         String currencyCode,
-        UUID authorizationId
+        UUID authorizationId,
+        String sourceEventType
 ) {
 
     public static InvoiceLineResponse from(InvoiceLine line, String serviceItemName, long settledMinor) {
         long remaining = Math.max(0, line.patientPortion().amountMinor() - settledMinor);
         return new InvoiceLineResponse(line.id(), line.serviceItemId(), serviceItemName, line.quantity(),
                 line.grossAmount().amountMinor(), line.insurancePortion().amountMinor(),
-                line.patientPortion().amountMinor(), remaining, line.grossAmount().currencyCode(), line.authorizationId());
+                line.patientPortion().amountMinor(), remaining, line.grossAmount().currencyCode(),
+                line.authorizationId(), line.sourceEventType());
     }
 }

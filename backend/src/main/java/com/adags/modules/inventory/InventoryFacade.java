@@ -40,6 +40,9 @@ public interface InventoryFacade {
     /** False for a missing item too — a caller checking dispensability doesn't need a separate not-found branch. */
     boolean isDispensable(UUID itemId);
 
+    /** Current regulatory schedule name, used by pharmacy's direct-supply gate. */
+    Optional<String> regulatorySchedule(UUID itemId);
+
     Optional<ItemSummary> findItemSummary(UUID itemId);
 
     /** Approved product-specific purchase/prescription unit to base-unit factor. */

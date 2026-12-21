@@ -6,6 +6,8 @@ import com.adags.modules.pharmacy.domain.PrescriptionLineRepository;
 import com.adags.shared.events.DomainEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -25,15 +27,18 @@ public class MarkUnavailableService {
     private final PrescriptionLineRepository prescriptionLineRepository;
     private final BillingFacade billingFacade;
     private final DomainEventPublisher eventPublisher;
+    private final NamedParameterJdbcTemplate jdbc;
 
     public MarkUnavailableService(
             PrescriptionLineRepository prescriptionLineRepository,
             BillingFacade billingFacade,
-            DomainEventPublisher eventPublisher
+            DomainEventPublisher eventPublisher,
+            NamedParameterJdbcTemplate jdbc
     ) {
         this.prescriptionLineRepository = prescriptionLineRepository;
         this.billingFacade = billingFacade;
         this.eventPublisher = eventPublisher;
+        this.jdbc = jdbc;
     }
 
     @Transactional
@@ -50,6 +55,13 @@ public class MarkUnavailableService {
         // that case; refundNeeded in the event payload flags it for
         // whichever consumer eventually handles that.
         boolean voided = billingFacade.voidUnpaidServiceCharge(line.invoiceLineId(), "Item unavailable: " + reason, actorUserId);
+
+        jdbc.update("""
+                UPDATE prescription_visit v SET status='COMPLETED',completed_at=now(),updated_at=now()
+                WHERE v.id=(SELECT o.prescription_visit_id FROM prescription_order o WHERE o.id=:order)
+                  AND NOT EXISTS (SELECT 1 FROM prescription_order o JOIN prescription_line l ON l.prescription_order_id=o.id
+                                  WHERE o.prescription_visit_id=v.id AND l.status IN ('AWAITING_DISPENSE','PARTIALLY_DISPENSED'))
+                """, new MapSqlParameterSource("order", line.prescriptionOrderId()));
 
         eventPublisher.publish(EVENT, Map.of(
                 "prescriptionLineId", saved.id().toString(),
