@@ -27,6 +27,14 @@ public class PatientFacadeImpl implements PatientFacade {
     }
 
     @Override
+    public boolean needsPrescriptionDemographics(UUID patientId) {
+        return patientRepository.findById(patientId)
+                .map(patient -> patient.identityProvisional()
+                        && (patient.dateOfBirth() == null || patient.gender() == null))
+                .orElse(false);
+    }
+
+    @Override
     public PayerType resolvePayerType(UUID patientId, LocalDate onDate) {
         boolean hasActivePolicy = patientRepository.findInsurancePoliciesByPatientId(patientId).stream()
                 .anyMatch(policy -> policy.isValidOn(onDate));
@@ -50,6 +58,7 @@ public class PatientFacadeImpl implements PatientFacade {
     @Override
     public Optional<PatientDemographics> findDemographics(UUID patientId) {
         return patientRepository.findById(patientId)
+                .filter(patient -> patient.dateOfBirth() != null && patient.gender() != null)
                 .map(patient -> new PatientDemographics(patient.dateOfBirth(), patient.gender()));
     }
 

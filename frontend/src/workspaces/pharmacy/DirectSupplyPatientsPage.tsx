@@ -12,7 +12,7 @@ export function DirectSupplyPatientsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const queue = useQuery({ queryKey: ['prescription-visits', 'pharmacy', facilityId],
     queryFn: () => fetchPharmacyPrescriptionVisits(facilityId as string, accessToken as string), enabled: !!facilityId && !!accessToken, refetchInterval: 15000 });
-  const visit = useQuery({ queryKey: ['prescription-visits', selectedId], queryFn: () => fetchPrescriptionVisit(selectedId as string, accessToken as string), enabled: !!selectedId && !!accessToken });
+  const visit = useQuery({ queryKey: ['prescription-visits', selectedId], queryFn: () => fetchPrescriptionVisit(selectedId as string, accessToken as string), enabled: !!selectedId && !!accessToken, refetchInterval: 15000 });
   return <div className="staff-workspace-page">
     <PageHeader title={<>Direct pharmacy patients</>} description={<>Supply facility approved non-prescription medicines. Medicine charges follow normal payment and dispensing checks.</>} />
     {queue.isError && <p role="alert">Could not load direct pharmacy patients.</p>}

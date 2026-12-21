@@ -4,12 +4,13 @@ import type { PrescriptionHistoryResponse } from '../../shared/api/prescriptions
 import { FeedbackState } from '../../shared/components/FeedbackState';
 import { TableRegion } from '../../shared/components/TableRegion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useMemo, useState, type CSSProperties } from 'react';
+import { Fragment, useMemo, useState, type CSSProperties, type ComponentProps } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   fetchAllergiesByPatient,
   fetchConsultationRecordsByEncounter,
   fetchDiagnosesByEncounter,
+  fetchPregnancyAssessment,
   type ConsultationRecordResponse,
   type DiagnosisResponse,
 } from '../../shared/api/clinical';
@@ -34,11 +35,13 @@ import { formatMoney } from '../../shared/format/money';
 import { ApprovedConsultationCorrectionPanel, ConsultationCorrectionPanel } from './ConsultationCorrectionPanel';
 import { EncounterChangePanel } from './EncounterChangePanel';
 import { fetchMyCorrectionRequests } from '../../shared/api/consultationCorrections';
+import { LabTab, PrescriptionTab } from './ConsultationPage';
 
 // Redesign brief §2-§12: the doctor's professional clinical record view
 // for one encounter. Prioritized order: identity → status → clinical
 // summary (vitals + consultation) → diagnosis → prescription → lab →
-// billing → timeline. Sections that have no data say so; nothing is
+// billing → timeline. Finalized notes remain read-only; additional orders
+// may be placed by their author. Sections that have no data say so; nothing is
 // fabricated. Sections whose backend surface is missing entirely
 // (procedures for an outpatient encounter, event-log timeline) are
 // omitted with a comment rather than shown as empty stubs.
@@ -47,6 +50,12 @@ export function EncounterDetailPage() {
   const { accessToken } = useAuth();
   const { data: me } = useMe();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const canPrescribe = usePermission('PRESCRIPTION_CREATE');
+  const canOrderLab = usePermission('LAB_ORDER_CREATE');
+  const [laterOrder, setLaterOrder] = useState<'prescription' | 'lab' | null>(null);
+  const [laterRxLines, setLaterRxLines] = useState<ComponentProps<typeof PrescriptionTab>['lines']>([]);
+  const [laterLabLines, setLaterLabLines] = useState<ComponentProps<typeof LabTab>['lines']>([]);
 
   const { data: encounter, isLoading: encounterLoading, isError: encounterError } = useQuery({
     queryKey: ['encounters', encounterId],
@@ -58,7 +67,7 @@ export function EncounterDetailPage() {
     queryFn: () => fetchPatientById(patientId as string, accessToken as string),
     enabled: accessToken != null && !!patientId,
   });
-  const { data: allergies } = useQuery({
+  const { data: allergies, isLoading: allergiesLoading, isError: allergiesError } = useQuery({
     queryKey: ['allergies', patientId],
     queryFn: () => fetchAllergiesByPatient(patientId as string, accessToken as string),
     enabled: accessToken != null && !!patientId,
@@ -73,6 +82,11 @@ export function EncounterDetailPage() {
     queryKey: ['consultation-records', 'by-encounter', encounterId],
     queryFn: () => fetchConsultationRecordsByEncounter(encounterId as string, accessToken as string),
     enabled: accessToken != null && !!encounterId,
+  });
+  const pregnancyAssessment = useQuery({
+    queryKey: ['pregnancy-assessment', encounterId],
+    queryFn: () => fetchPregnancyAssessment(encounterId as string, accessToken as string),
+    enabled: !!accessToken && !!encounterId && laterOrder === 'prescription',
   });
   const { data: correctionRequests } = useQuery({
     queryKey: ['consultation-corrections', 'mine'],
@@ -173,6 +187,26 @@ export function EncounterDetailPage() {
         patientId={patientId as string}
         navigate={navigate}
       />
+
+      {ownFinalizedNote && (canPrescribe || canOrderLab) && ['CONSULT_COMPLETE', 'PENDING_SETTLEMENT', 'CLOSED'].includes(encounter.state ?? '') &&
+        <section className="card" style={{ padding: 'var(--space-4)', marginBottom: 'var(--space-4)' }}>
+          <h2>Additional orders for this consultation</h2>
+          <p>New orders are linked to this completed visit and billed separately. The consultation note stays finalized.</p>
+          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+            {canPrescribe && <button type="button" className="btn btn-secondary" onClick={() => setLaterOrder(laterOrder === 'prescription' ? null : 'prescription')}>Add prescription</button>}
+            {canOrderLab && <button type="button" className="btn btn-secondary" onClick={() => setLaterOrder(laterOrder === 'lab' ? null : 'lab')}>Request lab test</button>}
+          </div>
+          {laterOrder === 'prescription' && (allergiesLoading || allergiesError) &&
+            <p role="alert">{allergiesError ? 'Allergy history is unavailable. Prescribing is blocked.' : 'Loading allergy history…'}</p>}
+          {laterOrder === 'prescription' && !allergiesLoading && !allergiesError && <PrescriptionTab
+            encounterId={encounterId as string} encounter={encounter} allergies={allergies ?? []}
+            patientAge={patient?.dateOfBirth ? ageFromDob(patient.dateOfBirth) : null}
+            triageWeightKg={triageVitals?.weightKg} lines={laterRxLines} setLines={setLaterRxLines}
+            queryClient={queryClient} pregnancyAssessment={pregnancyAssessment.data}
+            pregnancyAssessmentLoading={pregnancyAssessment.isLoading} pregnancyAssessmentError={pregnancyAssessment.isError} />}
+          {laterOrder === 'lab' && <LabTab encounterId={encounterId as string} encounter={encounter}
+            lines={laterLabLines} setLines={setLaterLabLines} />}
+        </section>}
 
       {/* Compact patient context */}
       {patient && (
@@ -284,8 +318,7 @@ export function EncounterDetailPage() {
 
 // Small in-page callout that names what state the encounter is in and
 // what the doctor's next step actually is. The detail page is a
-// read-only reference view (there is no consultation editor mounted
-// here), and clicking "Open encounter" on My Patients used to land the
+// reference view with no consultation editor mounted here, and clicking "Open encounter" on My Patients used to land the
 // doctor here with no explanation for why nothing is editable — this
 // banner is that explanation.
 function EncounterStateGuidance({
@@ -395,7 +428,7 @@ function EncounterStateGuidance({
     return (
       <GuidanceBanner tone="neutral">
         <div>
-          <strong>Encounter closed.</strong> This is the historical record — everything is read-only.
+          <strong>Encounter closed.</strong> The consultation record is read-only. Its author can add orders below.
         </div>
       </GuidanceBanner>
     );

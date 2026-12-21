@@ -1701,7 +1701,7 @@ interface DraftRxLine {
   quantityPerDose: number;
 }
 
-function PrescriptionTab({
+export function PrescriptionTab({
   encounterId,
   encounter,
   allergies,
@@ -1873,6 +1873,10 @@ function PrescriptionTab({
           ? 'Emergency bypass — pharmacy can dispense now. Charges added to the emergency balance.'
           : 'Prescriptions appear in pharmacy after reception payment or coverage is confirmed.',
       );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['prescriptions', 'by-encounter', encounterId] });
+      void queryClient.invalidateQueries({ queryKey: ['invoices', 'by-encounter', encounterId] });
     },
   });
 
@@ -2111,7 +2115,7 @@ type LabTestOption =
   | { kind: 'orderable'; serviceItemId: string; test: PriceCatalogItemResponse }
   | { kind: 'pending'; serviceItemId: string; code: string; name: string; unselectableReason: string };
 
-function LabTab({
+export function LabTab({
   encounterId,
   encounter,
   lines,
@@ -2160,6 +2164,10 @@ function LabTab({
           ? 'Emergency bypass — lab can collect now. Charges added to the emergency balance.'
           : 'Patient must pay at reception before the lab proceeds.',
       );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['lab-orders', 'by-encounter', encounterId] });
+      void queryClient.invalidateQueries({ queryKey: ['invoices', 'by-encounter', encounterId] });
     },
   });
 

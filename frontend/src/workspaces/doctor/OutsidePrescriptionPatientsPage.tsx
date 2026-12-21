@@ -15,7 +15,7 @@ export function OutsidePrescriptionPatientsPage() {
   const queue = useQuery({ queryKey: ['prescription-visits', 'mine'], queryFn: () => fetchMyPrescriptionVisits(accessToken as string),
     enabled: !!accessToken, refetchInterval: 15000 });
   const visit = useQuery({ queryKey: ['prescription-visits', selectedId], queryFn: () => fetchPrescriptionVisit(selectedId as string, accessToken as string),
-    enabled: !!selectedId && !!accessToken });
+    enabled: !!selectedId && !!accessToken, refetchInterval: 15000 });
   const document = useMutation({ mutationFn: () => fetchPrescriptionVisitDocument(selectedId as string, accessToken as string),
     onSuccess: result => setDocumentUrl(result.url) });
   const decline = useMutation({ mutationFn: () => declinePrescriptionVisit(selectedId as string, reason.trim(), accessToken as string),

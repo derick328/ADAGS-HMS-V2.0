@@ -15,6 +15,9 @@ public interface PatientFacade {
 
     boolean exists(UUID patientId);
 
+    /** True while a prescription-only registration lacks age or gender. */
+    boolean needsPrescriptionDemographics(UUID patientId);
+
     /** Active insurance policy on {@code onDate}, else CASH — 05-receptionist.md §5.2 step 2. */
     PayerType resolvePayerType(UUID patientId, LocalDate onDate);
 

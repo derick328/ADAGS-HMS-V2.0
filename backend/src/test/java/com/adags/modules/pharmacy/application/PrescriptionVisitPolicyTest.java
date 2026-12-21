@@ -40,6 +40,17 @@ class PrescriptionVisitPolicyTest {
     }
 
     @Test
+    void blocksProvisionalPatientWithoutDemographicsBeforeBilling() {
+        when(jdbc.queryForObject(any(String.class), any(MapSqlParameterSource.class), any(Class.class))).thenReturn(0);
+
+        assertThatThrownBy(() -> service.placeVisitOrder(command(), UUID.randomUUID(), UUID.randomUUID(), facilityId,
+                PrescriptionSource.EXTERNAL_DOCUMENT, "UNKNOWN"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("age and gender");
+        verifyNoInteractions(billing);
+    }
+
+    @Test
     void rejectsPrescriptionOnlyMedicineBeforeCharging() {
         when(inventory.regulatorySchedule(itemId)).thenReturn(Optional.of("PRESCRIPTION_ONLY"));
 

@@ -4,6 +4,8 @@ import type { components } from './types';
 export type PatientSearchResult = components['schemas']['PatientSearchResult'];
 export type PatientResponse = components['schemas']['PatientResponse'];
 export type RegisterPatientRequest = components['schemas']['RegisterPatientRequest'];
+export type RegisterPrescriptionPatientRequest = components['schemas']['RegisterPrescriptionPatientRequest'];
+export type CompletePrescriptionDemographicsRequest = components['schemas']['CompletePrescriptionDemographicsRequest'];
 export type VisitHistoryResponse = components['schemas']['VisitHistoryResponse'];
 
 // Hand-typed to match com.adags.modules.patients.domain.PatientListResult
@@ -56,6 +58,22 @@ export function searchPatients(query: string, accessToken: string, imported?: bo
 
 export function fetchPatientById(id: string, accessToken: string): Promise<PatientResponse> {
   return authFetch(`/api/patients/${id}`, accessToken);
+}
+
+export async function registerPrescriptionPatient(body: RegisterPrescriptionPatientRequest, token: string): Promise<PatientResponse> {
+  try {
+    return await authFetch('/api/patients/prescription-only', token, { method: 'POST', body: JSON.stringify(body) });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409 && Array.isArray(error.body?.candidates))
+      throw new DuplicatePatientError(error.body.candidates as DuplicateCandidate[]);
+    throw error;
+  }
+}
+
+export function completePrescriptionDemographics(patientId: string, body: CompletePrescriptionDemographicsRequest,
+  token: string): Promise<PatientResponse> {
+  return authFetch(`/api/patients/${patientId}/prescription-demographics`, token,
+    { method: 'POST', body: JSON.stringify(body) });
 }
 
 /** A count only — deliberately no browsable list backs this (root CLAUDE.md's "no browse-all-patients" reasoning). */

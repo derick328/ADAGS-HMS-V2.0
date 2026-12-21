@@ -2117,6 +2117,49 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/GrantAdminWaiverResponse"
+  /api/patients/prescription-only:
+    post:
+      tags:
+      - patient-controller
+      operationId: registerPrescriptionOnly
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterPrescriptionPatientRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PatientResponse"
+  /api/patients/{id}/prescription-demographics:
+    post:
+      tags:
+      - patient-controller
+      operationId: completePrescriptionDemographics
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompletePrescriptionDemographicsRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PatientResponse"
   /api/patients:
     get:
       tags:
@@ -11324,6 +11367,10 @@ components:
         completedAt:
           type: string
           format: date-time
+        demographicsReady:
+          type: boolean
+        location:
+          type: string
     VisitMedicationRequest:
       required:
       - dosageInstructions
@@ -11685,6 +11732,42 @@ components:
         streetOrVillage:
           type: string
         landmark:
+          type: string
+    RegisterPrescriptionPatientRequest:
+      required:
+      - givenName
+      - familyName
+      - phone
+      - facilityId
+      type: object
+      properties:
+        givenName:
+          type: string
+        familyName:
+          type: string
+        phone:
+          type: string
+        location:
+          type: string
+        facilityId:
+          type: string
+          format: uuid
+    CompletePrescriptionDemographicsRequest:
+      required:
+      - ageYears
+      - facilityId
+      - gender
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        ageYears:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 120
+        gender:
           type: string
     RegisterPatientRequest:
       required:

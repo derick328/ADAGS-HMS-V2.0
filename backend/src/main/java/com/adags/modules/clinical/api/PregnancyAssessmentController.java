@@ -58,8 +58,11 @@ public class PregnancyAssessmentController {
             @AuthenticationPrincipal Actor actor) {
         EncounterContext context = context(encounterId);
         require(actor, "CONSULTATION_CREATE", context.facilityId());
-        if (consultationRecords.findOpenByEncounterAndAuthor(encounterId, actor.userId()).isEmpty()) {
-            throw new AccessDeniedException("Open this consultation before recording pregnancy status.");
+        if (consultationRecords.findOpenByEncounterAndAuthor(encounterId, actor.userId()).isEmpty()
+                && consultationRecords.findByEncounterId(encounterId).stream().noneMatch(record ->
+                        record.authorId().equals(actor.userId())
+                                && record.status() == com.adags.modules.clinical.domain.ConsultationRecordStatus.FINALIZED)) {
+            throw new AccessDeniedException("Only the clinician who attended this consultation may record pregnancy status.");
         }
         if (!clinical.isPregnancyAssessmentApplicable(context.patientId())) {
             throw new IllegalArgumentException("Pregnancy assessment does not apply to this patient.");

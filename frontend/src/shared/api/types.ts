@@ -1216,6 +1216,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patients/prescription-only": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["registerPrescriptionOnly"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{id}/prescription-demographics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completePrescriptionDemographics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/patients": {
         parameters: {
             query?: never;
@@ -6990,6 +7022,8 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             completedAt?: string;
+            demographicsReady?: boolean;
+            location?: string;
         };
         VisitMedicationRequest: {
             /** Format: uuid */
@@ -7163,6 +7197,21 @@ export interface components {
             ward?: string;
             streetOrVillage?: string;
             landmark?: string;
+        };
+        RegisterPrescriptionPatientRequest: {
+            givenName: string;
+            familyName: string;
+            phone: string;
+            location?: string;
+            /** Format: uuid */
+            facilityId: string;
+        };
+        CompletePrescriptionDemographicsRequest: {
+            /** Format: uuid */
+            facilityId: string;
+            /** Format: int32 */
+            ageYears: number;
+            gender: string;
         };
         RegisterPatientRequest: {
             givenName: string;
@@ -13191,6 +13240,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GrantAdminWaiverResponse"];
+                };
+            };
+        };
+    };
+    registerPrescriptionOnly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterPrescriptionPatientRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientResponse"];
+                };
+            };
+        };
+    };
+    completePrescriptionDemographics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompletePrescriptionDemographicsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientResponse"];
                 };
             };
         };

@@ -95,6 +95,11 @@ public class PlacePrescriptionService {
                     .addValue("item", command.itemId()), Integer.class);
             if (allowed == null || allowed == 0) throw new IllegalArgumentException("Medicine is not approved for direct supply at this facility.");
         }
+        Integer demographicsReady = jdbc.queryForObject("""
+                SELECT count(*) FROM patient WHERE id=:patient AND date_of_birth IS NOT NULL AND gender IS NOT NULL
+                """, new MapSqlParameterSource("patient", patientId), Integer.class);
+        if (demographicsReady == null || demographicsReady == 0)
+            throw new IllegalArgumentException("Reception must record age and gender before a medicine order.");
         return place(command, patientId, facilityId, com.adags.shared.kernel.PayerType.CASH,
                 visitId, source, pregnancyStatus);
     }

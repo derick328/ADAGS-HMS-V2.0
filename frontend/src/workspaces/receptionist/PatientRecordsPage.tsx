@@ -209,8 +209,8 @@ function PatientHeaderCard({ patient }: { patient: PatientResponse | undefined }
     <div className="staff-record-identity">
       <h2 style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-medium)' }}>{patient.fullName}</h2>
       <p style={{ margin: 'var(--space-1) 0 0', color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>
-        {patient.hospitalNo} · {formatDate(patient.dateOfBirth)}
-        {patient.dobIsEstimated ? ' (estimated)' : ''} · {patient.gender} · {formatPhone(patient.phone)}
+        {patient.hospitalNo} · {patient.dateOfBirth ? formatDate(patient.dateOfBirth) : 'Age pending'}
+        {patient.dobIsEstimated ? ' (estimated)' : ''} · {patient.gender || 'Gender pending'} · {formatPhone(patient.phone)}
       </p>
     </div>
   );

@@ -2,6 +2,8 @@ package com.adags.modules.patients.api;
 
 import com.adags.modules.patients.application.RegisterPatientCommand;
 import com.adags.modules.patients.application.RegisterPatientService;
+import com.adags.modules.patients.application.RegisterPrescriptionPatientService;
+import com.adags.modules.patients.application.CompletePrescriptionDemographicsService;
 import com.adags.modules.patients.application.SearchPatientsService;
 import com.adags.modules.patients.application.LegacyPatientOriginService;
 import com.adags.modules.patients.domain.InsurancePolicy;
@@ -16,6 +18,10 @@ import com.adags.shared.authz.AuthorizationService;
 import com.adags.shared.authz.ScopeRef;
 import com.adags.shared.authz.ScopeType;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -46,19 +52,53 @@ public class PatientController {
     private final PatientRepository patientRepository;
     private final AuthorizationService authorizationService;
     private final LegacyPatientOriginService legacyPatientOriginService;
+    private final RegisterPrescriptionPatientService prescriptionRegistration;
+    private final CompletePrescriptionDemographicsService prescriptionDemographics;
 
     public PatientController(
             RegisterPatientService registerPatientService,
             SearchPatientsService searchPatientsService,
             PatientRepository patientRepository,
             AuthorizationService authorizationService,
-            LegacyPatientOriginService legacyPatientOriginService
+            LegacyPatientOriginService legacyPatientOriginService,
+            RegisterPrescriptionPatientService prescriptionRegistration,
+            CompletePrescriptionDemographicsService prescriptionDemographics
     ) {
         this.registerPatientService = registerPatientService;
         this.searchPatientsService = searchPatientsService;
         this.patientRepository = patientRepository;
         this.authorizationService = authorizationService;
         this.legacyPatientOriginService = legacyPatientOriginService;
+        this.prescriptionRegistration = prescriptionRegistration;
+        this.prescriptionDemographics = prescriptionDemographics;
+    }
+
+    public record RegisterPrescriptionPatientRequest(@NotBlank String givenName, @NotBlank String familyName,
+            @NotBlank String phone, String location, @NotNull UUID facilityId) {}
+    public record CompletePrescriptionDemographicsRequest(@NotNull UUID facilityId,
+            @NotNull @Min(0) @Max(120) Integer ageYears, @NotBlank String gender) {}
+
+    @PostMapping("/prescription-only")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PatientResponse registerPrescriptionOnly(@Valid @RequestBody RegisterPrescriptionPatientRequest request,
+            @AuthenticationPrincipal Actor actor) {
+        ScopeRef facility = ScopeRef.of(ScopeType.FACILITY, request.facilityId());
+        if (!authorizationService.hasPermission(actor, "PATIENT_CREATE", facility)
+                || !authorizationService.hasPermission(actor, "PRESCRIPTION_VISIT_CREATE", facility))
+            throw new AccessDeniedException("Missing prescription patient registration permission.");
+        return PatientResponse.from(prescriptionRegistration.register(request.givenName(), request.familyName(),
+                request.phone(), request.location(), request.facilityId(), actor.userId()), false);
+    }
+
+    @PostMapping("/{id}/prescription-demographics")
+    public PatientResponse completePrescriptionDemographics(@PathVariable UUID id,
+            @Valid @RequestBody CompletePrescriptionDemographicsRequest request, @AuthenticationPrincipal Actor actor) {
+        ScopeRef facility = ScopeRef.of(ScopeType.FACILITY, request.facilityId());
+        if (!authorizationService.hasPermission(actor, "PATIENT_UPDATE_DEMOGRAPHIC", facility)
+                || !authorizationService.hasPermission(actor, "PRESCRIPTION_VISIT_CREATE", facility))
+            throw new AccessDeniedException("Missing prescription patient demographic permission.");
+        return PatientResponse.from(prescriptionDemographics.complete(id, request.ageYears(),
+                request.gender(), request.facilityId(), actor.userId()), false);
     }
 
     @PostMapping

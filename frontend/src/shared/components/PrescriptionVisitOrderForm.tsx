@@ -41,7 +41,7 @@ export function PrescriptionVisitOrderForm({ visit }: { visit: PrescriptionVisit
   const factor = automatic || unit === baseUnit ? 1 : packages.data?.find(p => p.status === 'APPROVED' && p.unit === unit)?.factor ?? 0;
   const baseQuantity = computedSupply * factor;
   const selectable = !direct || (allowed.data ?? []).some(a => a.itemId === item?.id && a.enabled && ['PHARMACY_ONLY_BTC', 'PHARMACY_ONLY_OTC', 'GENERAL_SALES'].includes(a.schedule ?? ''));
-  const canSend = !!visit.id && !!item?.id && selectable && item.selectable !== false && !allergies.isLoading && !allergies.isError
+  const canSend = !!visit.demographicsReady && !!visit.id && !!item?.id && selectable && item.selectable !== false && !allergies.isLoading && !allergies.isError
     && !routes.isLoading && !routes.isError && (automatic || !packages.isLoading && !packages.isError)
     && dose > 0 && !!doseUnit.trim() && !!route.trim() && !!unit && Number.isInteger(baseQuantity) && baseQuantity > 0
     && (frequency === 'OTHER' ? !!instructions.trim() : true) && (['STAT', 'PRN', 'OTHER'].includes(frequency) || days > 0)
@@ -60,6 +60,7 @@ export function PrescriptionVisitOrderForm({ visit }: { visit: PrescriptionVisit
       <strong>Allergies: </strong>{allergies.isError ? 'Unavailable — prescribing is blocked' : allergies.isLoading ? 'Checking…' : allergies.data?.length ? allergies.data.join('; ') : 'None recorded'}
     </div>
     <h3>Medicine orders</h3>
+    {!visit.demographicsReady && <p role="alert">Reception must record the patient's age and gender before any medicine order can be placed.</p>}
     {orders.isError && <p role="alert">Could not load existing orders.</p>}
     {(orders.data ?? []).map(o => <p key={o.id}>{o.itemName} · {o.quantityPrescribed} ordered · {o.quantityDispensed} dispensed · {o.status} {o.id && <a href={`/pharmacy/dispense/${o.id}`}>Open dispensing</a>}</p>)}
     <form onSubmit={e => { e.preventDefault(); setSearched(query.trim()); }} className="clinical-filter-bar">

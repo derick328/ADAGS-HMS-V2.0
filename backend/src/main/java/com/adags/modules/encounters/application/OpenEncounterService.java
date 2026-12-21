@@ -58,6 +58,9 @@ public class OpenEncounterService {
         if (!patientFacade.exists(command.patientId())) {
             throw new NoSuchElementException("Patient not found: " + command.patientId());
         }
+        if (patientFacade.needsPrescriptionDemographics(command.patientId())) {
+            throw new IllegalArgumentException("Record age and gender before opening a consultation visit.");
+        }
 
         // Guard — one open encounter per patient (⚠7). This pre-check saves
         // the common case a round trip; the partial unique index below is
