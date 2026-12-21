@@ -13,7 +13,7 @@ import { TableRegion } from '../../shared/components/TableRegion';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type CSSProperties } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { ApiError } from '../../shared/api/client';
@@ -36,6 +36,8 @@ import { formatDate, formatDateTime, formatWeekdayDate } from '../../shared/form
 import { formatPhone } from '../../shared/format/phone';
 import { Modal } from '../../shared/components/Modal';
 import { BOOTSTRAP_FACILITY_ID } from '../../shared/facility';
+import { isTanzaniaRegion } from '../../shared/tanzaniaRegions';
+import { RegionCombobox } from '../../shared/components/RegionCombobox';
 
 // 05-receptionist.md §4/§5.2. Two things this screen deliberately does
 // NOT do:
@@ -408,7 +410,7 @@ const registrationSchema = z
     nokRelationship: z.enum(relationshipOptions),
     nokRelationshipOther: z.string().optional(),
     nokPhone: z.string().min(1, "Enter the next of kin's phone number"),
-    currentRegion: z.string().min(1, 'Enter a region'),
+    currentRegion: z.string().min(1, 'Enter a region').refine(isTanzaniaRegion, 'Choose a Tanzania region from the list'),
     currentDistrict: z.string().min(1, 'Enter a district'),
     currentWard: z.string().min(1, 'Enter a ward'),
     currentStreetOrVillage: z.string().min(1, 'Enter a street or village'),
@@ -441,8 +443,8 @@ const registrationSchema = z
   .refine((v) => v.nokRelationship !== 'OTHER' || (v.nokRelationshipOther ?? '').trim() !== '', {
     message: 'Describe the relationship', path: ['nokRelationshipOther'],
   })
-  .refine((v) => v.permanentSameAsCurrent || (v.permanentRegion ?? '').trim() !== '', {
-    message: 'Enter a region', path: ['permanentRegion'],
+  .refine((v) => v.permanentSameAsCurrent || isTanzaniaRegion(v.permanentRegion ?? ''), {
+    message: 'Choose a Tanzania region from the list', path: ['permanentRegion'],
   })
   .refine((v) => v.permanentSameAsCurrent || (v.permanentDistrict ?? '').trim() !== '', {
     message: 'Enter a district', path: ['permanentDistrict'],
@@ -490,6 +492,7 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
   });
 
   const {
+    control,
     register,
     handleSubmit,
     watch,
@@ -728,7 +731,7 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
 
       <FormSection title="Current address" columns={2}>
 
-        <FormRow label="Region" error={errors.currentRegion?.message}><input className="clinical-control" {...register('currentRegion')} style={fieldStyle} /></FormRow>
+        <Controller name="currentRegion" control={control} render={({ field }) => <RegionCombobox label="Region" value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} name={field.name} error={errors.currentRegion?.message} />} />
         <FormRow label="District" error={errors.currentDistrict?.message}><input className="clinical-control" {...register('currentDistrict')} style={fieldStyle} /></FormRow>
         <FormRow label="Ward" error={errors.currentWard?.message}><input className="clinical-control" {...register('currentWard')} style={fieldStyle} /></FormRow>
         <FormRow label="Street or village" error={errors.currentStreetOrVillage?.message}><input className="clinical-control" {...register('currentStreetOrVillage')} style={fieldStyle} /></FormRow>
@@ -740,7 +743,7 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
         <Checkbox  className="clinical-choice" {...register('permanentSameAsCurrent')} label={<>Same as current</>} />
         {!permanentSameAsCurrent && (
           <>
-            <FormRow label="Region" error={errors.permanentRegion?.message}><input className="clinical-control" {...register('permanentRegion')} style={fieldStyle} /></FormRow>
+            <Controller name="permanentRegion" control={control} render={({ field }) => <RegionCombobox label="Region" value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} name={field.name} error={errors.permanentRegion?.message} />} />
             <FormRow label="District" error={errors.permanentDistrict?.message}><input className="clinical-control" {...register('permanentDistrict')} style={fieldStyle} /></FormRow>
             <FormRow label="Ward" error={errors.permanentWard?.message}><input className="clinical-control" {...register('permanentWard')} style={fieldStyle} /></FormRow>
             <FormRow label="Street or village" error={errors.permanentStreetOrVillage?.message}><input className="clinical-control" {...register('permanentStreetOrVillage')} style={fieldStyle} /></FormRow>

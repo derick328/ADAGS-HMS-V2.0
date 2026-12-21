@@ -1216,38 +1216,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/patients/prescription-only": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["registerPrescriptionOnly"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/patients/{id}/prescription-demographics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["completePrescriptionDemographics"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/patients": {
         parameters: {
             query?: never;
@@ -1274,6 +1242,38 @@ export interface paths {
         get: operations["byPatient"];
         put?: never;
         post: operations["create_6"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{id}/prescription-demographics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completePrescriptionDemographics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/prescription-only": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["registerPrescriptionOnly"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7023,6 +7023,7 @@ export interface components {
             /** Format: date-time */
             completedAt?: string;
             demographicsReady?: boolean;
+            region?: string;
             location?: string;
         };
         VisitMedicationRequest: {
@@ -7198,21 +7199,6 @@ export interface components {
             streetOrVillage?: string;
             landmark?: string;
         };
-        RegisterPrescriptionPatientRequest: {
-            givenName: string;
-            familyName: string;
-            phone: string;
-            location?: string;
-            /** Format: uuid */
-            facilityId: string;
-        };
-        CompletePrescriptionDemographicsRequest: {
-            /** Format: uuid */
-            facilityId: string;
-            /** Format: int32 */
-            ageYears: number;
-            gender: string;
-        };
         RegisterPatientRequest: {
             givenName: string;
             middleName?: string;
@@ -7287,6 +7273,22 @@ export interface components {
             confirmationNote?: string;
             /** Format: uuid */
             supersedesId?: string;
+        };
+        CompletePrescriptionDemographicsRequest: {
+            /** Format: uuid */
+            facilityId: string;
+            /** Format: int32 */
+            ageYears: number;
+            gender: string;
+        };
+        RegisterPrescriptionPatientRequest: {
+            givenName: string;
+            familyName: string;
+            phone: string;
+            region?: string;
+            location?: string;
+            /** Format: uuid */
+            facilityId: string;
         };
         AddWatchlistEntryRequest: {
             innName: string;
@@ -13244,56 +13246,6 @@ export interface operations {
             };
         };
     };
-    registerPrescriptionOnly: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterPrescriptionPatientRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PatientResponse"];
-                };
-            };
-        };
-    };
-    completePrescriptionDemographics: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CompletePrescriptionDemographicsRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PatientResponse"];
-                };
-            };
-        };
-    };
     listRecent: {
         parameters: {
             query?: {
@@ -13389,6 +13341,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AllergyRecordResponse"];
+                };
+            };
+        };
+    };
+    completePrescriptionDemographics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompletePrescriptionDemographicsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientResponse"];
+                };
+            };
+        };
+    };
+    registerPrescriptionOnly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterPrescriptionPatientRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientResponse"];
                 };
             };
         };

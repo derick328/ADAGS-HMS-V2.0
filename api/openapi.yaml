@@ -2117,49 +2117,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/GrantAdminWaiverResponse"
-  /api/patients/prescription-only:
-    post:
-      tags:
-      - patient-controller
-      operationId: registerPrescriptionOnly
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RegisterPrescriptionPatientRequest"
-        required: true
-      responses:
-        "201":
-          description: Created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PatientResponse"
-  /api/patients/{id}/prescription-demographics:
-    post:
-      tags:
-      - patient-controller
-      operationId: completePrescriptionDemographics
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CompletePrescriptionDemographicsRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PatientResponse"
   /api/patients:
     get:
       tags:
@@ -2271,6 +2228,49 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/AllergyRecordResponse"
+  /api/patients/{id}/prescription-demographics:
+    post:
+      tags:
+      - patient-controller
+      operationId: completePrescriptionDemographics
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompletePrescriptionDemographicsRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PatientResponse"
+  /api/patients/prescription-only:
+    post:
+      tags:
+      - patient-controller
+      operationId: registerPrescriptionOnly
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterPrescriptionPatientRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PatientResponse"
   /api/narcotic-watchlist:
     get:
       tags:
@@ -11369,6 +11369,8 @@ components:
           format: date-time
         demographicsReady:
           type: boolean
+        region:
+          type: string
         location:
           type: string
     VisitMedicationRequest:
@@ -11733,42 +11735,6 @@ components:
           type: string
         landmark:
           type: string
-    RegisterPrescriptionPatientRequest:
-      required:
-      - givenName
-      - familyName
-      - phone
-      - facilityId
-      type: object
-      properties:
-        givenName:
-          type: string
-        familyName:
-          type: string
-        phone:
-          type: string
-        location:
-          type: string
-        facilityId:
-          type: string
-          format: uuid
-    CompletePrescriptionDemographicsRequest:
-      required:
-      - ageYears
-      - facilityId
-      - gender
-      type: object
-      properties:
-        facilityId:
-          type: string
-          format: uuid
-        ageYears:
-          type: integer
-          format: int32
-          minimum: 0
-          maximum: 120
-        gender:
-          type: string
     RegisterPatientRequest:
       required:
       - facilityId
@@ -11913,6 +11879,44 @@ components:
         confirmationNote:
           type: string
         supersedesId:
+          type: string
+          format: uuid
+    CompletePrescriptionDemographicsRequest:
+      required:
+      - ageYears
+      - facilityId
+      - gender
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        ageYears:
+          maximum: 120
+          minimum: 0
+          type: integer
+          format: int32
+        gender:
+          type: string
+    RegisterPrescriptionPatientRequest:
+      required:
+      - facilityId
+      - familyName
+      - givenName
+      - phone
+      type: object
+      properties:
+        givenName:
+          type: string
+        familyName:
+          type: string
+        phone:
+          type: string
+        region:
+          type: string
+        location:
+          type: string
+        facilityId:
           type: string
           format: uuid
     AddWatchlistEntryRequest:

@@ -2,6 +2,7 @@ package com.adags.modules.patients.application;
 
 import com.adags.modules.patients.domain.DuplicateCandidate;
 import com.adags.modules.patients.domain.Patient;
+import com.adags.modules.patients.domain.PatientAddress;
 import com.adags.modules.patients.domain.PatientRepository;
 import com.adags.shared.authz.AuditRecorder;
 import com.adags.shared.events.DomainEventPublisher;
@@ -46,7 +47,7 @@ class RegisterPrescriptionPatientServiceTest {
                     draft.familyName(), null, false, null, null, null, draft.phone(), null, null, true, true, null);
         });
 
-        Patient result = service.register("Asha", "Mushi", "0712345678", "", facility, actor);
+        Patient result = service.register("Asha", "Mushi", "0712345678", "", "", facility, actor);
 
         assertThat(result.hospitalNo()).isEqualTo("H-000001");
         verify(patients, never()).insertAddress(any());
@@ -59,8 +60,28 @@ class RegisterPrescriptionPatientServiceTest {
                 UUID.randomUUID(), "H-1", "Asha Mushi", 1.0,
                 Set.of(com.adags.modules.patients.domain.MatchReason.FULL_NAME_EXACT))));
 
-        assertThatThrownBy(() -> service.register("Asha", "Mushi", "0712345678", null,
+        assertThatThrownBy(() -> service.register("Asha", "Mushi", "0712345678", null, null,
                 UUID.randomUUID(), UUID.randomUUID())).isInstanceOf(DuplicatePatientException.class);
         verifyNoInteractions(numbers);
+    }
+
+    @Test
+    void storesRegionAndLocationAsSeparateCurrentAddressFields() {
+        UUID facility = UUID.randomUUID();
+        UUID actor = UUID.randomUUID();
+        when(patients.findDuplicateCandidates(any())).thenReturn(List.of());
+        when(numbers.allocate("HOSPITAL_NO", facility, 2026, 6)).thenReturn("H-000002");
+        when(patients.insert(any(), eq(actor))).thenAnswer(invocation -> {
+            Patient draft = invocation.getArgument(0);
+            return new Patient(UUID.randomUUID(), draft.hospitalNo(), draft.givenName(), draft.middleName(),
+                    draft.familyName(), null, false, null, null, null, draft.phone(), null, null, true, true, null);
+        });
+
+        service.register("Asha", "Mushi", "0712345678", "Njombe", "Makambako", facility, actor);
+
+        var address = org.mockito.ArgumentCaptor.forClass(PatientAddress.class);
+        verify(patients).insertAddress(address.capture());
+        assertThat(address.getValue().region()).isEqualTo("Njombe");
+        assertThat(address.getValue().streetOrVillage()).isEqualTo("Makambako");
     }
 }

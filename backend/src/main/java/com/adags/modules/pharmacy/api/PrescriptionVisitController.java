@@ -66,7 +66,7 @@ public class PrescriptionVisitController {
                                 UUID facilityId, String route, String status, UUID assignedPrescriberId,
                                 String assignedPrescriberName, boolean hasDocument, String pregnancyStatus,
                                 String declinedReason, Instant createdAt, Instant completedAt,
-                                boolean demographicsReady, String location) {}
+                                boolean demographicsReady, String region, String location) {}
     public record VisitMedicationRequest(@NotNull UUID itemId, double quantityPrescribed,
                                          @NotBlank String dosageInstructions, boolean substitutionAllowed,
                                          @NotBlank String route, Double doseAmount, String doseUnit,
@@ -85,6 +85,8 @@ public class PrescriptionVisitController {
                    p.hospital_no, p.date_of_birth IS NOT NULL AND p.gender IS NOT NULL AS demographics_ready,
                    (SELECT a.street_or_village FROM patient_address a WHERE a.patient_id=p.id
                     AND a.address_type='CURRENT' ORDER BY a.created_at DESC LIMIT 1) AS patient_location,
+                   (SELECT a.region FROM patient_address a WHERE a.patient_id=p.id
+                    AND a.address_type='CURRENT' ORDER BY a.created_at DESC LIMIT 1) AS patient_region,
                    u.username AS prescriber_name
             FROM prescription_visit v JOIN patient p ON p.id=v.patient_id
             LEFT JOIN app_user u ON u.id=v.assigned_prescriber_id
@@ -98,7 +100,7 @@ public class PrescriptionVisitController {
                 rs.getString("document_object_key") != null, rs.getString("pregnancy_status"),
                 rs.getString("declined_reason"), rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("completed_at") == null ? null : rs.getTimestamp("completed_at").toInstant(),
-                rs.getBoolean("demographics_ready"), rs.getString("patient_location"));
+                rs.getBoolean("demographics_ready"), rs.getString("patient_region"), rs.getString("patient_location"));
     }
 
     private VisitResponse find(UUID id) {

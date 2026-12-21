@@ -36,7 +36,7 @@ public class RegisterPrescriptionPatientService {
     }
 
     @Transactional
-    public Patient register(String givenName, String familyName, String phone, String location,
+    public Patient register(String givenName, String familyName, String phone, String region, String location,
             UUID facilityId, UUID actorId) {
         var candidates = patients.findDuplicateCandidates(new DuplicateCheckQuery(givenName, null, familyName,
                 null, settings.getDouble("patients.duplicate_detection.high_similarity_threshold")));
@@ -44,9 +44,10 @@ public class RegisterPrescriptionPatientService {
         String hospitalNo = numbers.allocate("HOSPITAL_NO", facilityId, LocalDate.now(clock).getYear(), 6);
         Patient patient = patients.insert(new Patient(null, hospitalNo, givenName.trim(), null, familyName.trim(),
                 null, false, null, null, null, phone.trim(), null, null, true, true, null), actorId);
-        if (location != null && !location.isBlank())
-            patients.insertAddress(new PatientAddress(null, patient.id(), "CURRENT", null, null, null,
-                    location.trim(), null));
+        if ((region != null && !region.isBlank()) || (location != null && !location.isBlank()))
+            patients.insertAddress(new PatientAddress(null, patient.id(), "CURRENT",
+                    region == null || region.isBlank() ? null : region.trim(), null, null,
+                    location == null || location.isBlank() ? null : location.trim(), null));
         audit.record(actorId, "PRESCRIPTION_PATIENT_REGISTERED", "PATIENT", patient.id(), patient.id());
         events.publish("PatientRegistered", Map.of("patientId", patient.id().toString(), "hospitalNo", hospitalNo));
         return patient;

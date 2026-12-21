@@ -8,6 +8,8 @@ import { useAdminFacilityId } from '../../shared/auth/useFacilityScope';
 import { usePermission } from '../../shared/auth/usePermission';
 import { PageHeader } from '../../shared/components/PageHeader';
 import { formatDateTime } from '../../shared/format/date';
+import { isTanzaniaRegion } from '../../shared/tanzaniaRegions';
+import { RegionCombobox } from '../../shared/components/RegionCombobox';
 
 export function PrescriptionPatientsPage() {
   const { accessToken } = useAuth();
@@ -30,6 +32,7 @@ export function PrescriptionPatientsPage() {
   const [familyName, setFamilyName] = useState('');
   const [phone, setPhone] = useState('');
   const [location, setLocation] = useState('');
+  const [region, setRegion] = useState('');
   const [demographicsPatientId, setDemographicsPatientId] = useState<string | null>(null);
   const [ageYears, setAgeYears] = useState('');
   const [gender, setGender] = useState('');
@@ -52,7 +55,8 @@ export function PrescriptionPatientsPage() {
   const cancel = useMutation({ mutationFn: () => cancelPrescriptionVisit(cancelId as string, cancelReason.trim(), accessToken as string),
     onSuccess: () => { setMessage('Visit cancelled.'); setCancelId(null); setCancelReason(''); void queryClient.invalidateQueries({ queryKey: ['prescription-visits'] }); } });
   const quickRegister = useMutation({ mutationFn: () => registerPrescriptionPatient({ givenName: givenName.trim(),
-    familyName: familyName.trim(), phone: phone.trim(), location: location.trim() || undefined,
+    familyName: familyName.trim(), phone: phone.trim(), region: region.trim() || undefined,
+    location: location.trim() || undefined,
     facilityId: facilityId as string }, accessToken as string),
     onSuccess: patient => { setSelected({ id: patient.id, fullName: patient.fullName, hospitalNo: patient.hospitalNo,
       phone: patient.phone, dateOfBirth: patient.dateOfBirth, dobIsEstimated: patient.dobIsEstimated });
@@ -92,11 +96,13 @@ export function PrescriptionPatientsPage() {
           <label>Given name <input className="clinical-control" value={givenName} onChange={e => setGivenName(e.target.value)} required /></label>
           <label>Family name <input className="clinical-control" value={familyName} onChange={e => setFamilyName(e.target.value)} required /></label>
           <label>Phone <input className="clinical-control" value={phone} onChange={e => setPhone(e.target.value)} required /></label>
-          <label>Location (optional) <input className="clinical-control" value={location} onChange={e => setLocation(e.target.value)} placeholder="Pending" /></label>
+          <RegionCombobox label="Region (optional)" value={region} onChange={setRegion} />
+          {region && !isTanzaniaRegion(region) && <p role="alert">Choose a Tanzania region from the list.</p>}
+          <label>Location (optional) <input className="clinical-control" value={location} onChange={e => setLocation(e.target.value)} placeholder="Street or village" /></label>
           {quickRegister.isError && <p role="alert">{quickRegister.error instanceof DuplicatePatientError
             ? 'A similar patient already exists. Search and select the existing record.'
             : quickRegister.error instanceof Error ? quickRegister.error.message : 'Could not register patient.'}</p>}
-          <button className="btn btn-primary" type="submit" disabled={!facilityId || quickRegister.isPending}>Register patient</button>
+          <button className="btn btn-primary" type="submit" disabled={!facilityId || quickRegister.isPending || (!!region && !isTanzaniaRegion(region))}>Register patient</button>
         </form>}
       </div>}
       {selected && <div style={{ marginTop: 'var(--space-3)' }}>
@@ -135,7 +141,7 @@ export function PrescriptionPatientsPage() {
       {visits.isError && <p role="alert">Could not load prescription visits.</p>}
       {(visits.data ?? []).map(v => <div key={v.id} style={{ padding: 'var(--space-2) 0', borderBottom: '1px solid var(--border-subtle)' }}>
         <strong>{v.patientName}</strong> · {v.hospitalNumber} · {v.route === 'DIRECT_PHARMACY' ? 'Direct pharmacy' : 'Outside document'} · {v.status} · {v.createdAt ? formatDateTime(v.createdAt) : ''}
-        <p>Location: {v.location || 'Pending'} · Demographics: {v.demographicsReady ? 'Ready' : 'Age and gender pending'}</p>
+        <p>Region: {v.region || 'Pending'} · Location: {v.location || 'Pending'} · Demographics: {v.demographicsReady ? 'Ready' : 'Age and gender pending'}</p>
         {!v.demographicsReady && v.patientId && <button type="button" className="btn btn-secondary" onClick={() => setDemographicsPatientId(v.patientId as string)}>Record age and gender</button>}
         {demographicsPatientId === v.patientId && <form onSubmit={e => { e.preventDefault(); completeDemographics.mutate(); }}>
           <label>Age in years <input className="clinical-control" type="number" min="0" max="120" value={ageYears} onChange={e => setAgeYears(e.target.value)} required /></label>
