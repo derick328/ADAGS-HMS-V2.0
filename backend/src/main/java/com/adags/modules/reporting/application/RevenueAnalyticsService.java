@@ -61,7 +61,7 @@ public class RevenueAnalyticsService {
                 JOIN invoice i ON i.id = il.invoice_id
                 WHERE i.facility_id = :facilityId
                   AND i.state NOT IN ('DRAFT', 'VOID')
-                  AND il.created_at::date BETWEEN :from AND :to
+                  AND (il.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                 """, params);
 
         // Insurance is billed when the claim is raised. One claim row per
@@ -73,7 +73,7 @@ public class RevenueAnalyticsService {
                 JOIN invoice i ON i.id = il.invoice_id
                 WHERE i.facility_id = :facilityId
                   AND i.state NOT IN ('DRAFT', 'VOID')
-                  AND il.created_at::date BETWEEN :from AND :to
+                  AND (il.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                   AND EXISTS (SELECT 1 FROM insurance_claim c WHERE c.invoice_id = i.id)
                 """, params);
 
@@ -112,7 +112,7 @@ public class RevenueAnalyticsService {
                 FROM invoice i
                 WHERE i.facility_id = :facilityId
                   AND i.state NOT IN ('DRAFT', 'VOID')
-                  AND i.created_at::date BETWEEN :from AND :to
+                  AND (i.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                 """, params);
 
         // The collection rate's cohort: the patient portion billed in this
@@ -128,7 +128,7 @@ public class RevenueAnalyticsService {
                 LEFT JOIN (%s) s ON s.invoice_line_id = il.id
                 WHERE i.facility_id = :facilityId
                   AND i.state NOT IN ('DRAFT', 'VOID')
-                  AND il.created_at::date BETWEEN :from AND :to
+                  AND (il.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                 """.formatted(SETTLED_PER_LINE), params);
 
         return new RevenueSummary(
@@ -227,7 +227,7 @@ public class RevenueAnalyticsService {
                 JOIN service_item si ON si.id = il.service_item_id
                 WHERE i.facility_id = :facilityId
                   AND i.state NOT IN ('DRAFT', 'VOID')
-                  AND il.created_at::date BETWEEN :from AND :to
+                  AND (il.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                 GROUP BY 1
                 """.formatted(RevenueCategory.CASE_SQL), params, rs -> {
             billed.put(RevenueCategory.valueOf(rs.getString("category")), new long[]{
@@ -283,13 +283,13 @@ public class RevenueAnalyticsService {
         }
 
         jdbcTemplate.query("""
-                SELECT date_trunc(:granularity, il.created_at)::date AS bucket_start,
+                SELECT date_trunc(:granularity, il.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date AS bucket_start,
                        COALESCE(SUM(il.gross_minor), 0) AS billed_minor
                 FROM invoice_line il
                 JOIN invoice i ON i.id = il.invoice_id
                 WHERE i.facility_id = :facilityId
                   AND i.state NOT IN ('DRAFT', 'VOID')
-                  AND il.created_at::date BETWEEN :from AND :to
+                  AND (il.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                 GROUP BY 1
                 """, params, rs -> {
             long[] slot = byBucket.get(rs.getObject("bucket_start", LocalDate.class));
@@ -346,7 +346,7 @@ public class RevenueAnalyticsService {
                 LEFT JOIN (%s) s     ON s.invoice_line_id = il.id
                 WHERE i.facility_id = :facilityId
                   AND i.state NOT IN ('DRAFT', 'VOID')
-                  AND il.created_at::date BETWEEN :from AND :to
+                  AND (il.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date BETWEEN :from AND :to
                   AND %s = :category
                 GROUP BY si.id, si.code, si.name, it.strength, it.form
                 """.formatted(SETTLED_PER_LINE, RevenueCategory.CASE_SQL), params, rs -> {

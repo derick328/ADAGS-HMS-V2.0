@@ -33,6 +33,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayInputStream;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -56,7 +57,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RevenueAnalyticsServiceTest extends IntegrationTestSupport {
 
     private static final UUID BOOTSTRAP_FACILITY_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    private static final LocalDate TODAY = LocalDate.now();
+    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Africa/Dar_es_Salaam"));
     private static final LocalDate YESTERDAY = TODAY.minusDays(1);
     private static final LocalDate TOMORROW = TODAY.plusDays(1);
 
@@ -528,12 +529,23 @@ class RevenueAnalyticsServiceTest extends IntegrationTestSupport {
         UUID line = postCharge(f, consultItem(40_000), 1);
         pay(f, line, 40_000);
 
+        // Both events are on January 15 UTC, but belong to January 16 in the
+        // facility's reporting timezone.
+        MapSqlParameterSource params = new MapSqlParameterSource("line", line);
+        jdbcTemplate.update("UPDATE invoice_line SET created_at = '2024-01-15T22:30:00Z' WHERE id = :line", params);
+        jdbcTemplate.update("""
+                UPDATE payment SET received_at = '2024-01-15T22:30:00Z'
+                WHERE id IN (SELECT payment_id FROM payment_allocation WHERE invoice_line_id = :line)
+                """, params);
+
+        LocalDate reportingDay = LocalDate.of(2024, 1, 16);
+
         List<RevenueTrendPoint> points = analytics.trend(
-                TODAY.minusDays(2), TODAY, BOOTSTRAP_FACILITY_ID, TrendGranularity.DAY);
+                reportingDay.minusDays(2), reportingDay, BOOTSTRAP_FACILITY_ID, TrendGranularity.DAY);
 
         assertThat(points).hasSize(3);
         assertThat(points).extracting(RevenueTrendPoint::bucketStart)
-                .containsExactly(TODAY.minusDays(2), TODAY.minusDays(1), TODAY);
+                .containsExactly(reportingDay.minusDays(2), reportingDay.minusDays(1), reportingDay);
         assertThat(points.get(0).billedMinor()).isZero();
         assertThat(points.get(2).billedMinor()).isEqualTo(40_000);
         assertThat(points.get(2).collectedMinor()).isEqualTo(40_000);
