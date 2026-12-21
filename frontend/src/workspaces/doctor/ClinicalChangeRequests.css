@@ -1,0 +1,42 @@
+.clinical-change-card,
+.hod-approval-card { min-width: 0; }
+
+.clinical-change-header { padding: var(--space-5) var(--space-6); border-bottom: 1px solid var(--border); }
+.app-content .clinical-change-header h2 { margin: 0; padding: 0; border: 0; font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.clinical-change-header p { margin: var(--space-2) 0 0; color: var(--text-secondary); }
+.clinical-change-form { display: grid; gap: var(--space-4); padding: var(--space-6); }
+.clinical-change-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.clinical-change-grid label { display: grid; gap: var(--space-2); min-width: 0; }
+.clinical-change-grid .clinical-control { width: 100%; }
+.clinical-change-form > label { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-secondary); }
+.clinical-change-form > textarea.clinical-control,
+.hod-approval-card textarea.clinical-control { min-height: 112px; width: 100%; }
+.clinical-change-form .form-error { margin: calc(-1 * var(--space-2)) 0 0; }
+.clinical-change-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-3); }
+.clinical-change-actions .btn { width: auto; max-width: 100%; }
+.clinical-change-body { padding: var(--space-5) var(--space-6); margin: 0; }
+.clinical-change-notice { margin: 0; color: var(--text-secondary); }
+.approved-correction-editor { margin-bottom: var(--space-5); }
+.approved-correction-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); padding: var(--space-6); }
+.approved-correction-form label { display: grid; gap: var(--space-2); min-width: 0; color: var(--text-secondary); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.approved-correction-form textarea.clinical-control { width: 100%; min-height: 112px; }
+.approved-correction-form .clinical-change-actions,
+.approved-correction-form .form-error { grid-column: 1 / -1; }
+
+.hod-approval-list { display: grid; gap: var(--space-5); }
+.hod-approval-card > :not(h2) { margin-left: var(--space-6); margin-right: var(--space-6); }
+.hod-approval-card > :last-child { margin-bottom: var(--space-6); }
+.hod-approval-card > h2 { padding-inline: var(--space-6) !important; }
+.hod-approval-card > p:first-of-type { color: var(--text-secondary); }
+.hod-approval-card > label { display: grid; gap: var(--space-2); margin-top: var(--space-5); color: var(--text-secondary); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.hod-approval-card > details { margin-top: var(--space-4); }
+.hod-approval-card > details summary { cursor: pointer; font-weight: var(--weight-medium); }
+.hod-approval-card .clinical-change-actions { margin-top: var(--space-4); }
+
+@media (max-width: 640px) {
+  .clinical-change-grid { grid-template-columns: minmax(0, 1fr); }
+  .approved-correction-form { grid-template-columns: minmax(0, 1fr); padding: var(--space-5); }
+  .clinical-change-header, .clinical-change-form { padding: var(--space-5); }
+  .hod-approval-card > :not(h2) { margin-left: var(--space-5); margin-right: var(--space-5); }
+  .hod-approval-card > h2 { padding-inline: var(--space-5) !important; }
+}

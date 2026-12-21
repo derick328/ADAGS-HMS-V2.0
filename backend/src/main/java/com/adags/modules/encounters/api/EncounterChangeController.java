@@ -149,6 +149,8 @@ public class EncounterChangeController {
     public EncounterChangeRequest request(@PathVariable UUID encounterId, @Valid @RequestBody ChangeRequestBody body,
                                           @AuthenticationPrincipal Actor actor) {
         requireClinician(actor);
+        if (body.reason() == null || body.reason().trim().split("\\s+").length < 10)
+            throw new IllegalArgumentException("Explain the reason for change in at least 10 words.");
         if (!clinical.hasAuthoredConsultation(encounterId, actor.userId()))
             throw new AccessDeniedException("You may request changes only for an encounter you attended.");
         if (body.targetState() == null && body.targetProviderId() == null)

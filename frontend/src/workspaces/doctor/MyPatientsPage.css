@@ -1,0 +1,5 @@
+.approved-corrections-heading { padding: var(--space-5) var(--space-6); border-bottom: 1px solid var(--border); }
+.app-content .approved-corrections-heading h2 { margin: 0; padding: 0; border: 0; font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.approved-corrections-heading p { margin: var(--space-2) 0 0; color: var(--text-secondary); }
+.approved-corrections .workspace-row { gap: var(--space-4); }
+@media (max-width: 640px) { .approved-corrections-heading { padding: var(--space-5); } }

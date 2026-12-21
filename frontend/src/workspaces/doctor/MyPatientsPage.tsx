@@ -16,6 +16,9 @@ import {
 } from '../../shared/api/patients';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { useMe } from '../../shared/auth/useMe';
+import { fetchMyCorrectionRequests } from '../../shared/api/consultationCorrections';
+import { fetchMyEncounterChanges } from '../../shared/api/encounterChanges';
+import './MyPatientsPage.css';
 
 // 08-doctor-navigation.md §3. Two lists — Active (this doctor's open
 // encounters) and All (search-first) — that hand off to the dedicated
@@ -31,11 +34,62 @@ export function MyPatientsPage() {
   const navigate = useNavigate();
   const openPatient = (patientId: string) => navigate(`/doctor/patients/${patientId}`);
   return <WorkspacePage title="My patients" description="Follow your active encounters or search for a patient's history.">
+    <HodDecisions />
     <Tabs aria-label="Patient lists" variant="underline" unmountInactivePanels items={[
       { id: 'active', label: 'Active', icon: Stethoscope, content: <ActiveTab onSelect={openPatient} /> },
       { id: 'all', label: 'All patients', icon: Users, content: <AllTab onSelect={openPatient} /> },
     ]} />
   </WorkspacePage>;
+}
+
+function HodDecisions() {
+  const { accessToken } = useAuth();
+  const navigate = useNavigate();
+  const { data: requests } = useQuery({
+    queryKey: ['consultation-corrections', 'mine'],
+    queryFn: () => fetchMyCorrectionRequests(accessToken as string),
+    enabled: !!accessToken,
+    refetchInterval: 30_000,
+  });
+  const { data: changes } = useQuery({
+    queryKey: ['encounter-changes', 'mine'],
+    queryFn: () => fetchMyEncounterChanges(accessToken as string),
+    enabled: !!accessToken,
+    refetchInterval: 30_000,
+  });
+  const approved = (requests ?? []).filter(request => request.status === 'APPROVED');
+  const applied = (changes ?? []).filter(request => request.status === 'APPROVED');
+  if (approved.length + applied.length === 0) return null;
+  return <section className="workspace-panel approved-corrections" aria-label="HOD approved requests">
+    <div className="approved-corrections-heading">
+      <h2>HOD approved requests</h2>
+      <p>Consultation corrections still need your edit. Approved encounter changes have already been applied.</p>
+    </div>
+    <ul className="workspace-list">
+      {approved.map(request => <li className="workspace-row" key={request.id}>
+        <div className="workspace-identity">
+          <strong>{request.patientName ?? 'Patient'}</strong>
+          <p className="workspace-meta">Consultation correction to complete · {request.reason}</p>
+        </div>
+        <div className="workspace-actions">
+          <button type="button" className="btn btn-primary" onClick={() => navigate(`/doctor/patients/${request.patientId}/encounters/${request.encounterId}#approved-correction`)}>
+            Open consultation correction
+          </button>
+        </div>
+      </li>)}
+      {applied.map(request => <li className="workspace-row" key={request.id}>
+        <div className="workspace-identity">
+          <strong>{request.patientName ?? 'Patient'}</strong>
+          <p className="workspace-meta">Encounter change applied · {request.reason}</p>
+        </div>
+        <div className="workspace-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => navigate(`/doctor/patients/${request.patientId}/encounters/${request.encounterId}`)}>
+            View encounter
+          </button>
+        </div>
+      </li>)}
+    </ul>
+  </section>;
 }
 
 type StateFilter = 'ALL' | 'AWAITING_CONSULT' | 'IN_CONSULT' | 'AWAITING_RESULTS' | 'OTHER';

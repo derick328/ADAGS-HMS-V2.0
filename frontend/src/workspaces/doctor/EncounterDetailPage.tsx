@@ -31,8 +31,9 @@ import { useMe } from '../../shared/auth/useMe';
 import { usePermission } from '../../shared/auth/usePermission';
 import { formatDate, formatDateTime } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
-import { ConsultationCorrectionPanel } from './ConsultationCorrectionPanel';
+import { ApprovedConsultationCorrectionPanel, ConsultationCorrectionPanel } from './ConsultationCorrectionPanel';
 import { EncounterChangePanel } from './EncounterChangePanel';
+import { fetchMyCorrectionRequests } from '../../shared/api/consultationCorrections';
 
 // Redesign brief §2-§12: the doctor's professional clinical record view
 // for one encounter. Prioritized order: identity → status → clinical
@@ -71,6 +72,11 @@ export function EncounterDetailPage() {
   const { data: notes } = useQuery({
     queryKey: ['consultation-records', 'by-encounter', encounterId],
     queryFn: () => fetchConsultationRecordsByEncounter(encounterId as string, accessToken as string),
+    enabled: accessToken != null && !!encounterId,
+  });
+  const { data: correctionRequests } = useQuery({
+    queryKey: ['consultation-corrections', 'mine'],
+    queryFn: () => fetchMyCorrectionRequests(accessToken as string),
     enabled: accessToken != null && !!encounterId,
   });
   const { data: diagnoses } = useQuery({
@@ -135,6 +141,7 @@ export function EncounterDetailPage() {
   const triageVitals = (vitals ?? []).find((v) => v.context === 'TRIAGE');
   const consultVitals = (vitals ?? []).find((v) => v.context === 'CONSULTATION');
   const encounterInvoices = invoices ?? [];
+  const approvedCorrections = (correctionRequests ?? []).filter(request => request.encounterId === encounterId && request.status === 'APPROVED');
 
   return (
     <div>
@@ -157,6 +164,8 @@ export function EncounterDetailPage() {
           <MetaItem label="Payer" value={encounter.payerType ?? '—'} />
         </dl>
       </header>
+
+      {approvedCorrections.map(request => <ApprovedConsultationCorrectionPanel key={request.id} request={request} />)}
 
       <EncounterStateGuidance
         state={encounter.state}

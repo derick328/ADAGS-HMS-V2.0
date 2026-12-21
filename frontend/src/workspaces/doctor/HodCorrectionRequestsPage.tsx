@@ -6,6 +6,7 @@ import { fetchHodEncounterChanges, decideEncounterChange, type EncounterChangeRe
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { ApiError } from '../../shared/api/client';
 import { formatDateTime } from '../../shared/format/date';
+import './ClinicalChangeRequests.css';
 
 export function HodCorrectionRequestsPage() {
   const { accessToken } = useAuth();
@@ -35,11 +36,11 @@ export function HodCorrectionRequestsPage() {
         {encounterChanges.isLoading ? <QueryState loading title="Loading requests…" /> : encounterChanges.isError ?
           <QueryState title="Unable to load encounter changes" onRetry={() => { void encounterChanges.refetch(); }} /> :
           view === 'pending' ? pending.length + pendingEncounters.length === 0 ? <p>No requests need your decision.</p> :
-            <div style={{ display: 'grid', gap: 'var(--space-4)' }}>
+            <div className="hod-approval-list">
               {pendingEncounters.map(r => <EncounterChangeReview key={r.id} request={r} />)}
               {pending.map(r => <CorrectionReview key={r.id} request={r} />)}
             </div> : history.length === 0 ? <p>No decisions recorded for this department yet.</p> :
-            <div style={{ display: 'grid', gap: 'var(--space-3)' }}>{history.map(item => <article className="workspace-panel" key={`${item.kind}-${item.id}`}>
+            <div className="hod-approval-list">{history.map(item => <article className="workspace-panel hod-approval-card" key={`${item.kind}-${item.id}`}>
               <h2>{item.patientName} · {item.kind}</h2>
               <p><strong>Requested by:</strong> {item.requesterName ?? 'Clinician'} · <strong>Status:</strong> {item.status === 'USED' ? 'Correction saved' : item.status}</p>
               <p><strong>Reason:</strong> {item.reason}</p>
@@ -61,14 +62,14 @@ function EncounterChangeReview({ request }: { request: EncounterChangeRequest })
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['encounter-changes', 'hod'] }); void qc.invalidateQueries({ queryKey: ['encounters', request.encounterId] }); },
   });
-  return <article className="workspace-panel">
+  return <article className="workspace-panel hod-approval-card">
     <h2>{request.patientName} · Encounter change</h2>
     <p><strong>Requested by:</strong> {request.requesterName ?? 'Clinician'} · {formatDateTime(request.createdAt)}</p>
     <p><strong>Reason:</strong> {request.reason}</p>
     {request.targetState && <p><strong>Status:</strong> {request.fromState?.replaceAll('_', ' ') ?? 'Unknown'} → {request.targetState.replaceAll('_', ' ')}</p>}
     {request.targetProviderId && <p><strong>Assigned provider:</strong> {request.fromProviderName ?? 'Unassigned'} → {request.targetProviderName ?? 'Unknown provider'}</p>}
     <label>Decision note<textarea className="clinical-control" rows={2} value={note} onChange={e => setNote(e.target.value)} /></label>
-    <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+    <div className="clinical-change-actions">
       <button className="btn btn-primary" disabled={decision.isPending} onClick={() => decision.mutate('APPROVED')}>Approve and apply</button>
       <button className="btn btn-secondary" disabled={decision.isPending || !note.trim()} onClick={() => decision.mutate('REJECTED')}>Reject with reason</button>
     </div>
@@ -87,7 +88,7 @@ function CorrectionReview({ request }: { request: ConsultationCorrectionRequest 
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['consultation-corrections', 'hod'] }); },
   });
-  return <article className="workspace-panel">
+  return <article className="workspace-panel hod-approval-card">
     <h2>{request.patientName} · Consultation correction</h2>
     <p><strong>Requested by:</strong> {request.requesterName ?? 'Clinician'} · {formatDateTime(request.createdAt)}</p>
     <p><strong>Requested correction:</strong> {request.reason}</p>
@@ -102,7 +103,7 @@ function CorrectionReview({ request }: { request: ConsultationCorrectionRequest 
       <p><strong>Treatment plan:</strong> {request.originalTreatmentPlan || '—'}</p>
     </details>
     <label>Decision note<textarea className="clinical-control" value={note} onChange={e => setNote(e.target.value)} rows={2} /></label>
-    <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+    <div className="clinical-change-actions">
       <button className="btn btn-primary" disabled={decision.isPending} onClick={() => decision.mutate('APPROVED')}>Approve correction</button>
       <button className="btn btn-secondary" disabled={decision.isPending || !note.trim()} onClick={() => decision.mutate('REJECTED')}>Reject with reason</button>
     </div>
