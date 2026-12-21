@@ -34,6 +34,14 @@ public class ArchiveCatalogItemService {
         State state = states.getFirst();
         if (state.archived()) return;
         if (state.active()) throw new IllegalArgumentException("Deactivate the item before deleting it");
+        Long remainingStock = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(sb.quantity), 0)
+                FROM stock_balance sb JOIN item i ON i.id = sb.item_id
+                WHERE i.code = :code
+                """, new MapSqlParameterSource("code", state.code()), Long.class);
+        if (remainingStock != null && remainingStock > 0) {
+            throw new IllegalArgumentException("Cannot archive an item while it has stock. Reconcile its inventory first.");
+        }
         if (state.code().equals("CONSULT_CLINICAL_OFFICER") || state.code().equals("CONSULT_GENERAL")
                 || state.code().equals("CONSULT_SPECIALIST")) {
             throw new IllegalArgumentException("Core consultation items cannot be deleted");

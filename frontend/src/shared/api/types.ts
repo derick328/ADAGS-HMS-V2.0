@@ -132,6 +132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/reconciliation/expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["correctExpense"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/overview/procurement/{id}/cost": {
         parameters: {
             query?: never;
@@ -1584,6 +1600,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/reconciliation/discrepancies/{expenseId}/{receiptId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["discrepancyHistory"];
+        put?: never;
+        post: operations["reviewDiscrepancy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/payroll/batches": {
         parameters: {
             query?: never;
@@ -2439,7 +2471,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_18"];
+        get: operations["list_19"];
         put?: never;
         post: operations["record_6"];
         delete?: never;
@@ -2471,7 +2503,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_19"];
+        get: operations["list_20"];
         put?: never;
         post: operations["record_8"];
         delete?: never;
@@ -4108,6 +4140,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_15"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/reconciliation/expenses/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/reconciliation/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/payroll/preview": {
         parameters: {
             query?: never;
@@ -4284,6 +4364,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/overview/invoice-lines/{id}/department-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["departmentHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/overview/clinics": {
         parameters: {
             query?: never;
@@ -4307,7 +4403,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_15"];
+        get: operations["list_16"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4627,7 +4723,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_16"];
+        get: operations["list_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4867,7 +4963,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_17"];
+        get: operations["list_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5091,7 +5187,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_20"];
+        get: operations["list_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5123,7 +5219,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_21"];
+        get: operations["list_22"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5367,7 +5463,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_22"];
+        get: operations["list_23"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5545,6 +5641,29 @@ export interface components {
             testName?: string;
             /** Format: double */
             defaultQuantity?: number;
+        };
+        ExpenseCorrection: {
+            /** Format: uuid */
+            facilityId?: string;
+            department?: string;
+            reason?: string;
+        };
+        Change: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            expenseId?: string;
+            /** Format: uuid */
+            previousFacilityId?: string;
+            /** Format: uuid */
+            correctedFacilityId?: string;
+            previousDepartment?: string;
+            correctedDepartment?: string;
+            reason?: string;
+            /** Format: uuid */
+            correctedBy?: string;
+            /** Format: date-time */
+            correctedAt?: string;
         };
         CostCorrection: {
             /** Format: int64 */
@@ -7051,6 +7170,10 @@ export interface components {
             /** Format: int32 */
             expectedVersion: number;
         };
+        ReviewRequest: {
+            decision?: string;
+            reason?: string;
+        };
         GeneratePayrollBatchRequest: {
             /** Format: int32 */
             month?: number;
@@ -7096,11 +7219,6 @@ export interface components {
         DisburseBatchRequest: {
             /** @enum {string} */
             paymentMethod: "CASH" | "DEBIT_CARD" | "CREDIT_CARD" | "MOBILE_MONEY" | "BANK_TRANSFER" | "CHEQUE";
-        };
-        ReviewRequest: {
-            /** Format: uuid */
-            facilityId?: string;
-            note?: string;
         };
         MonthReport: {
             /** Format: date */
@@ -9337,6 +9455,30 @@ export interface components {
             code?: string;
             name?: string;
         };
+        Issue: {
+            kind?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            relatedId?: string;
+            /** Format: uuid */
+            facilityId?: string;
+            reference?: string;
+            description?: string;
+            department?: string;
+            /** Format: int64 */
+            amountMinor?: number;
+            /** Format: date */
+            financialDate?: string;
+        };
+        DiscrepancyReview: {
+            decision?: string;
+            reason?: string;
+            /** Format: uuid */
+            reviewedBy?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+        };
         PayrollBatchPreviewResponse: {
             /** Format: int32 */
             month?: number;
@@ -9511,6 +9653,15 @@ export interface components {
             billedMinor?: number;
             /** Format: date-time */
             createdAt?: string;
+        };
+        DepartmentChange: {
+            previousDepartment?: string;
+            correctedDepartment?: string;
+            reason?: string;
+            /** Format: uuid */
+            correctedBy?: string;
+            /** Format: date-time */
+            correctedAt?: string;
         };
         ClinicPerformance: {
             /** Format: uuid */
@@ -10382,6 +10533,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Association"][];
+                };
+            };
+        };
+    };
+    correctExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseCorrection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Change"];
                 };
             };
         };
@@ -13166,6 +13343,54 @@ export interface operations {
             };
         };
     };
+    discrepancyHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DiscrepancyReview"][];
+                };
+            };
+        };
+    };
+    reviewDiscrepancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     generate: {
         parameters: {
             query?: never;
@@ -14672,7 +14897,7 @@ export interface operations {
             };
         };
     };
-    list_18: {
+    list_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -14746,7 +14971,7 @@ export interface operations {
             };
         };
     };
-    list_19: {
+    list_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -17063,6 +17288,77 @@ export interface operations {
             };
         };
     };
+    list_15: {
+        parameters: {
+            query: {
+                facilityId?: string;
+                kind: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Issue"][];
+                };
+            };
+        };
+    };
+    history_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Change"][];
+                };
+            };
+        };
+    };
+    counts: {
+        parameters: {
+            query: {
+                facilityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
     preview_1: {
         parameters: {
             query: {
@@ -17328,6 +17624,28 @@ export interface operations {
             };
         };
     };
+    departmentHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DepartmentChange"][];
+                };
+            };
+        };
+    };
     clinics: {
         parameters: {
             query: {
@@ -17352,7 +17670,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    list_16: {
         parameters: {
             query: {
                 facilityId: string;
@@ -17800,7 +18118,7 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    list_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -18112,7 +18430,7 @@ export interface operations {
             };
         };
     };
-    list_17: {
+    list_18: {
         parameters: {
             query?: {
                 payerCategory?: "CASH" | "NHIF" | "PRIVATE_SCHEME" | "CORPORATE" | "STAFF";
@@ -18412,7 +18730,7 @@ export interface operations {
             };
         };
     };
-    list_20: {
+    list_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -18456,7 +18774,7 @@ export interface operations {
             };
         };
     };
-    list_21: {
+    list_22: {
         parameters: {
             query?: never;
             header?: never;
@@ -18818,7 +19136,7 @@ export interface operations {
             };
         };
     };
-    list_22: {
+    list_23: {
         parameters: {
             query?: never;
             header?: never;
