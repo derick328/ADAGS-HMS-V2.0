@@ -8027,6 +8027,7 @@ export interface components {
             departmentId?: string;
             /** Format: uuid */
             requestedBy?: string;
+            requesterName?: string;
             /** Format: int32 */
             expectedVersion?: number;
             fromState?: string;
@@ -8156,6 +8157,7 @@ export interface components {
             departmentId?: string;
             /** Format: uuid */
             requestedBy?: string;
+            requesterName?: string;
             reason?: string;
             status?: string;
             /** Format: uuid */

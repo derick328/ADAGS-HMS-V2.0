@@ -45,7 +45,7 @@ public class EncounterChangeController {
                                     @NotBlank @Size(min = 10) String reason) {}
     public record ChangeDecisionBody(@NotBlank String decision, String note) {}
     public record EncounterChangeRequest(UUID id, UUID encounterId, UUID patientId, String patientName,
-                                         UUID departmentId, UUID requestedBy, int expectedVersion,
+                                         UUID departmentId, UUID requestedBy, String requesterName, int expectedVersion,
                                          String fromState, UUID fromProviderId, String fromProviderName,
                                          String targetState, UUID targetProviderId, String targetProviderName,
                                          String reason, String status,
@@ -54,17 +54,19 @@ public class EncounterChangeController {
 
     private static final String SELECT = """
             SELECT r.*, e.patient_id, concat_ws(' ', p.given_name, p.middle_name, p.family_name) AS patient_name,
-                   previous.username AS from_provider_name, target.username AS target_provider_name
+                   previous.username AS from_provider_name, target.username AS target_provider_name,
+                   requester.username AS requester_name
             FROM encounter_change_request r JOIN encounter e ON e.id=r.encounter_id
             JOIN patient p ON p.id=e.patient_id
             LEFT JOIN app_user previous ON previous.id=r.from_provider_id
             LEFT JOIN app_user target ON target.id=r.target_provider_id
+            JOIN app_user requester ON requester.id=r.requested_by
             """;
 
     private EncounterChangeRequest map(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         return new EncounterChangeRequest((UUID) rs.getObject("id"), (UUID) rs.getObject("encounter_id"),
                 (UUID) rs.getObject("patient_id"), rs.getString("patient_name"),
-                (UUID) rs.getObject("department_id"), (UUID) rs.getObject("requested_by"),
+                (UUID) rs.getObject("department_id"), (UUID) rs.getObject("requested_by"), rs.getString("requester_name"),
                 rs.getInt("expected_version"), rs.getString("from_state"),
                 (UUID) rs.getObject("from_provider_id"), rs.getString("from_provider_name"), rs.getString("target_state"),
                 (UUID) rs.getObject("target_provider_id"), rs.getString("target_provider_name"), rs.getString("reason"),
@@ -184,7 +186,13 @@ public class EncounterChangeController {
     @GetMapping("/hod")
     public List<EncounterChangeRequest> hod(@AuthenticationPrincipal Actor actor) {
         requireClinician(actor);
-        return jdbc.query(SELECT + " WHERE r.status='PENDING' AND r.department_id IN (SELECT department_id FROM department_hod WHERE user_id=:user AND ended_at IS NULL) ORDER BY r.created_at DESC",
+        Integer appointed = jdbc.queryForObject("""
+                SELECT count(*) FROM department_hod h JOIN department d ON d.id=h.department_id
+                WHERE h.user_id=:user AND h.ended_at IS NULL AND d.active
+                """, new MapSqlParameterSource("user", actor.userId()), Integer.class);
+        if (appointed == null || appointed == 0)
+            throw new AccessDeniedException("An active HOD appointment is required.");
+        return jdbc.query(SELECT + " WHERE r.department_id IN (SELECT h.department_id FROM department_hod h JOIN department d ON d.id=h.department_id WHERE h.user_id=:user AND h.ended_at IS NULL AND d.active) AND r.requested_by<>:user ORDER BY CASE WHEN r.status='PENDING' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 200",
                 new MapSqlParameterSource("user", actor.userId()), this::map);
     }
 

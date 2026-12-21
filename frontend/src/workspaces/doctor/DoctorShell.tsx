@@ -77,22 +77,23 @@ function OutsidePrescriptionPatientsLink() {
 
 function HodApprovalsLink() {
   const { accessToken } = useAuth();
-  const { data: me } = useMe();
-  const { data } = useQuery({
+  const canPractice = usePermission('CONSULTATION_CREATE');
+  const { data, isSuccess } = useQuery({
     queryKey: ['consultation-corrections', 'hod'],
     queryFn: () => fetchHodCorrectionRequests(accessToken as string),
-    enabled: !!accessToken,
+    enabled: canPractice && !!accessToken,
     refetchInterval: 30_000,
+    retry: false,
   });
   const { data: encounterChanges } = useQuery({
     queryKey: ['encounter-changes', 'hod'], queryFn: () => fetchHodEncounterChanges(accessToken as string),
-    enabled: !!accessToken, refetchInterval: 30_000,
+    enabled: isSuccess && !!accessToken, refetchInterval: 30_000,
   });
-  const count = (data ?? []).filter(r => r.status === 'PENDING' && r.requestedBy !== me?.userId).length
-    + (encounterChanges ?? []).filter(r => r.status === 'PENDING' && r.requestedBy !== me?.userId).length;
-  if (!count) return null;
+  const count = (data ?? []).filter(r => r.status === 'PENDING').length
+    + (encounterChanges ?? []).filter(r => r.status === 'PENDING').length;
+  if (!isSuccess) return null;
   return <NavLink to="/doctor/correction-approvals" className={({ isActive }) => isActive ? 'nav-item nav-item-active' : 'nav-item'}>
-    <span className="nav-item-label"><span className="nav-item-label-text"><WorkspaceNavIcon path="/doctor/correction-approvals" />Clinical approvals</span><span className="badge badge-neutral">{count}</span></span>
+    <span className="nav-item-label"><span className="nav-item-label-text"><WorkspaceNavIcon path="/doctor/correction-approvals" />HOD approvals</span>{count > 0 && <span className="badge badge-neutral">{count}</span>}</span>
   </NavLink>;
 }
 

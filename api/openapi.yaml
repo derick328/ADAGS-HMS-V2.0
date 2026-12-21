@@ -13453,6 +13453,8 @@ components:
         requestedBy:
           type: string
           format: uuid
+        requesterName:
+          type: string
         expectedVersion:
           type: integer
           format: int32
@@ -13689,6 +13691,8 @@ components:
         requestedBy:
           type: string
           format: uuid
+        requesterName:
+          type: string
         reason:
           type: string
         status:

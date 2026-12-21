@@ -36,7 +36,7 @@ public class ConsultationCorrectionController {
     }
 
     public record CorrectionRequest(UUID id, UUID consultationRecordId, UUID encounterId, UUID patientId, String patientName, UUID departmentId,
-                                    UUID requestedBy, String reason, String status, UUID decidedBy,
+                                    UUID requestedBy, String requesterName, String reason, String status, UUID decidedBy,
                                     String decisionNote, Instant decidedAt, UUID correctionRecordId,
                                     Instant createdAt, String originalHpi, String originalPastMedicalHistory,
                                     String originalPastSurgicalHistory, String originalComorbidities,
@@ -53,7 +53,7 @@ public class ConsultationCorrectionController {
     private static final String SELECT = """
             SELECT req.id, req.consultation_record_id, req.encounter_id, e.patient_id,
                    concat_ws(' ', p.given_name, p.middle_name, p.family_name) AS patient_name, req.department_id,
-                   req.requested_by, req.reason, req.status, req.decided_by, req.decision_note,
+                   req.requested_by, requester.username AS requester_name, req.reason, req.status, req.decided_by, req.decision_note,
                    req.decided_at, req.correction_record_id, req.created_at,
                    cr.history_of_presenting_illness AS original_hpi,
                    cr.past_medical_history AS original_past_medical_history,
@@ -66,13 +66,14 @@ public class ConsultationCorrectionController {
             JOIN encounter e ON e.id=req.encounter_id
             JOIN patient p ON p.id=e.patient_id
             JOIN consultation_record cr ON cr.id=req.consultation_record_id
+            JOIN app_user requester ON requester.id=req.requested_by
             """;
 
     private CorrectionRequest map(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         return new CorrectionRequest((UUID) rs.getObject("id"), (UUID) rs.getObject("consultation_record_id"),
                 (UUID) rs.getObject("encounter_id"), (UUID) rs.getObject("patient_id"), rs.getString("patient_name"),
                 (UUID) rs.getObject("department_id"),
-                (UUID) rs.getObject("requested_by"), rs.getString("reason"), rs.getString("status"),
+                (UUID) rs.getObject("requested_by"), rs.getString("requester_name"), rs.getString("reason"), rs.getString("status"),
                 (UUID) rs.getObject("decided_by"), rs.getString("decision_note"),
                 rs.getTimestamp("decided_at") == null ? null : rs.getTimestamp("decided_at").toInstant(),
                 (UUID) rs.getObject("correction_record_id"), rs.getTimestamp("created_at").toInstant(),
@@ -160,7 +161,13 @@ public class ConsultationCorrectionController {
     @GetMapping("/hod")
     public List<CorrectionRequest> hodQueue(@AuthenticationPrincipal Actor actor) {
         requireClinician(actor);
-        return jdbc.query(SELECT + " WHERE req.status='PENDING' AND req.department_id IN (SELECT department_id FROM department_hod WHERE user_id=:user AND ended_at IS NULL) ORDER BY req.created_at DESC",
+        Integer appointed = jdbc.queryForObject("""
+                SELECT count(*) FROM department_hod h JOIN department d ON d.id=h.department_id
+                WHERE h.user_id=:user AND h.ended_at IS NULL AND d.active
+                """, new MapSqlParameterSource("user", actor.userId()), Integer.class);
+        if (appointed == null || appointed == 0)
+            throw new AccessDeniedException("An active HOD appointment is required.");
+        return jdbc.query(SELECT + " WHERE req.department_id IN (SELECT h.department_id FROM department_hod h JOIN department d ON d.id=h.department_id WHERE h.user_id=:user AND h.ended_at IS NULL AND d.active) AND req.requested_by<>:user ORDER BY CASE WHEN req.status='PENDING' THEN 0 ELSE 1 END, req.created_at DESC LIMIT 200",
                 new MapSqlParameterSource("user", actor.userId()), this::map);
     }
 
