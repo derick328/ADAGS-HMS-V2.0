@@ -59,6 +59,12 @@ export function StockPage() {
     <div className="stock-workspace">
       <PageHeader title={<>Stock</>} description={<>Review available batches, expiry dates, and incoming stock.</>} />
 
+      <label className="stock-mobile-view">Stock view
+        <select className="clinical-control" value={tab} onChange={(event) => selectTab(event.target.value as Tab)}>
+          {TABS.map(({ key, label }) => <option key={key} value={key} disabled={key === 'stockIn' && !canRestock}>{label}</option>)}
+        </select>
+      </label>
+
       <Tabs aria-label="Stock views" variant="underline" value={tab} onChange={(value) => selectTab(value as Tab)}
         items={TABS.map(({ key, label }) => ({ id: key, label, disabled: key === 'stockIn' && !canRestock, content: visited[key] ? {
           current: <CurrentStockView onStockIn={() => selectTab('stockIn')} canRestock={canRestock} />,

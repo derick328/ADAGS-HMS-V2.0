@@ -25,23 +25,26 @@
 .admin-logout:hover { color: var(--white); background: var(--sidebar-active); }
 .admin-shell .admin-content { flex: 1; min-width: 0; background: var(--bg-page); }
 .admin-mobile-header, .admin-drawer-close, .admin-drawer-scrim { display: none; }
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .admin-shell { display: block; }
   .admin-mobile-header { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: var(--space-2) var(--space-4); background: var(--green-900); }
   .admin-mobile-header .workspace-brand { padding: 0; }
   .admin-mobile-header .workspace-brand-mark { width: 36px; height: 36px; }
   .admin-mobile-toggle, .admin-drawer-close { display: grid; place-items: center; width: 42px; height: 42px; color: var(--white); background: transparent; border: 1px solid var(--green-200); border-radius: var(--radius); cursor: pointer; }
   .admin-brand-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
-  .admin-shell .admin-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 51; width: min(320px, 88vw); height: 100dvh; padding: var(--space-4); transform: translateX(-105%); transition: transform var(--duration-base) var(--ease-standard); }
-  .admin-shell .admin-sidebar-open { transform: translateX(0); }
+  .admin-shell.app-shell .admin-sidebar.app-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 51; width: min(320px, 88vw); height: 100dvh; padding: var(--space-4); transform: translateX(-105%); transition: transform var(--duration-base) var(--ease-standard); }
+  .admin-shell.app-shell .admin-sidebar-open.app-sidebar { transform: translateX(0); }
   .admin-shell .admin-sidebar .admin-nav { display: flex; flex-direction: column; overflow-y: auto; padding-bottom: var(--space-4); }
   .admin-shell .admin-sidebar .admin-sidebar-footer { display: grid; }
+  .admin-shell.app-shell .admin-sidebar .admin-nav.app-nav { flex-direction: column; flex: 1; overflow-y: auto; }
+  .admin-shell.app-shell .admin-sidebar .admin-nav .nav-item { flex-shrink: 1; white-space: normal; }
+  .admin-shell.app-shell .admin-sidebar .admin-sidebar-footer.app-sidebar-footer { display: grid; }
   .admin-drawer-scrim { display: block; position: fixed; inset: 0; z-index: 50; width: 100%; background: var(--gray-900); opacity: .55; border: 0; cursor: pointer; }
-  .admin-shell .admin-content { padding: var(--space-6) var(--space-4); }
+  .admin-shell.app-shell .admin-content.app-content { padding: 20px var(--space-4); }
 }
 @media (prefers-reduced-motion: reduce) { .admin-shell .admin-sidebar, .admin-nav-toggle svg { transition: none; } }
 @media print { .admin-mobile-header, .admin-shell .admin-sidebar { display: none; } }
-@media (max-width: 900px) {
-  .admin-shell .admin-sidebar { visibility: hidden; }
-  .admin-shell .admin-sidebar-open { visibility: visible; }
+@media (max-width: 1024px) {
+  .admin-shell.app-shell .admin-sidebar.app-sidebar { visibility: hidden; }
+  .admin-shell.app-shell .admin-sidebar-open.app-sidebar { visibility: visible; }
 }

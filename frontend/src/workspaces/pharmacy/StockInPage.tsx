@@ -302,9 +302,9 @@ export function StockInPage() {
       {(draftId || editCount > 0) && <p role="status">{saveStatus || `Editing draft · revision ${draftRevision ?? 0}`}</p>}
       {drafts.length > 0 && <ul>{drafts.map((draft) => {
         const form = draft.formState as unknown as DraftForm;
-        return <li key={draft.id}>{form.invoiceNumber || form.deliveryNoteNumber || 'Untitled delivery'}
-          {' · '}{new Date(draft.updatedAt).toLocaleString()}
-          {' '}<button type="button" className="btn btn-secondary" onClick={() => { void (async () => {
+        return <li key={draft.id} className="stock-in-draft"><span className="stock-in-draft-details"><strong>{form.invoiceNumber || form.deliveryNoteNumber || 'Untitled delivery'}</strong>
+          <span>{new Date(draft.updatedAt).toLocaleString()}</span></span>
+          <span className="stock-in-draft-actions"><button type="button" className="btn btn-secondary" onClick={() => { void (async () => {
             if (draftIdRef.current && editCount) await saveDraft(snapshot());
             await saveQueue.current;
             openDraft(await fetchStockReceiptDraft(draft.id, accessToken as string));
@@ -314,7 +314,7 @@ export function StockInPage() {
             await deleteStockReceiptDraft(draft.id, accessToken as string);
             if (draft.id === draftIdRef.current) newDelivery();
             await refetchDrafts();
-          })().catch((reason: Error) => setError(`Could not delete draft: ${reason.message}`)); }}>Delete</button></li>;
+          })().catch((reason: Error) => setError(`Could not delete draft: ${reason.message}`)); }}>Delete</button></span></li>;
       })}</ul>}
       <button type="button" className="btn btn-secondary" disabled={!store} onClick={() => { void (async () => {
         if (editCount) await saveDraft(snapshot());

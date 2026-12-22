@@ -23,4 +23,8 @@
 .stock-in-total { font-weight: var(--weight-bold); text-align: right; font-variant-numeric: tabular-nums; }
 .stock-in-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: flex-end; padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .stock-alert-list { display: grid; gap: var(--space-2); }
+.stock-in-draft { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-block: var(--space-2); }
+.stock-in-draft-details { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+.stock-in-draft-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 480px) { .stock-in-draft { display: grid; } .stock-in-draft-actions .btn { flex: 1; } }
 @media (max-width: 720px) { .stock-in-grid { grid-template-columns: minmax(0, 1fr); } .stock-in-card, .stock-in-line { padding: var(--space-4); } .stock-in-actions .btn { flex: 1 1 180px; } .stock-in-add-supplier-controls { flex-wrap: wrap; } }

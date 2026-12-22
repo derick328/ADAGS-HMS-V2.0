@@ -84,7 +84,7 @@ export function AdminShell() {
     {drawerOpen && <button type="button" className="admin-drawer-scrim" aria-label="Close navigation" onClick={closeDrawer} />}
     <aside id="admin-sidebar" className={`admin-sidebar app-sidebar${drawerOpen ? ' admin-sidebar-open' : ''}`}>
       <div className="admin-brand-row"><WorkspaceBrand workspace="Administration" /><button type="button" className="admin-drawer-close" aria-label="Close navigation" onClick={closeDrawer}><X size={20} /></button></div>
-      <nav className="admin-nav app-nav" aria-label="Administration navigation">{NAV.map(group => <NavigationGroup key={group.title} group={group} pathname={pathname} onNavigate={() => { setDrawerOpen(false); if (window.matchMedia('(max-width: 900px)').matches) document.getElementById('workspace-main')?.focus(); }} />)}</nav>
+      <nav className="admin-nav app-nav" aria-label="Administration navigation">{NAV.map(group => <NavigationGroup key={group.title} group={group} pathname={pathname} onNavigate={() => { setDrawerOpen(false); if (window.matchMedia('(max-width: 1024px)').matches) document.getElementById('workspace-main')?.focus(); }} />)}</nav>
       <div className="admin-sidebar-footer app-sidebar-footer"><div className="admin-user"><span className="admin-user-avatar" aria-hidden="true">{me?.username?.slice(0, 1).toUpperCase() || 'A'}</span><span><strong>{me?.username || 'Administrator'}</strong><small>Administration</small></span></div><button type="button" className="admin-logout app-logout" onClick={logout}><LogOut size={17} aria-hidden="true" />Sign out</button></div>
     </aside>
     <main id="workspace-main" tabIndex={-1} className="admin-content app-content"><div className="workspace-body"><Outlet /></div></main>

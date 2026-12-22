@@ -1,8 +1,10 @@
 import { WorkspaceUser } from '../../shared/components/WorkspaceUser';
 import { WorkspaceNavIcon } from '../../shared/components/WorkspaceNavIcon';
 import { WorkspaceBrand } from '../../shared/components/WorkspaceBrand';
+import { Menu, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { fetchPendingLabStockRequests } from '../../shared/api/labStockRequests';
 import { fetchPrescriptionQueue } from '../../shared/api/prescriptions';
 import { fetchStockAlerts } from '../../shared/api/stockAlerts';
@@ -21,13 +23,39 @@ import './PharmacyShell.css';
 export function PharmacyShell() {
   const { logout } = useAuth();
   const { data: me } = useMe();
+  const { pathname } = useLocation();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => {
+    if (drawerOpen) document.getElementById('workspace-main')?.focus();
+    setDrawerOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDrawerOpen(false);
+        document.getElementById('pharmacy-mobile-toggle')?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    document.getElementById('pharmacy-mobile-toggle')?.focus();
+  };
 
   return (
     <div className="pharmacy-shell-outer">
       <div className="pharmacy-shell app-shell">
         <a className="skip-link" href="#workspace-main">Skip to content</a>
-        <aside className="pharmacy-sidebar app-sidebar staff-sidebar">
+        <header className="pharmacy-mobile-header">
           <WorkspaceBrand workspace="Pharmacy" />
+          <button id="pharmacy-mobile-toggle" type="button" aria-label="Open pharmacy navigation" aria-expanded={drawerOpen} aria-controls="pharmacy-sidebar" onClick={() => setDrawerOpen(true)}><Menu size={22} /></button>
+        </header>
+        {drawerOpen && <button type="button" className="pharmacy-drawer-scrim" aria-label="Close pharmacy navigation" onClick={closeDrawer} />}
+        <aside id="pharmacy-sidebar" className={`pharmacy-sidebar app-sidebar staff-sidebar${drawerOpen ? ' pharmacy-sidebar-open' : ''}`}>
+          <div className="pharmacy-brand-row"><WorkspaceBrand workspace="Pharmacy" /><button type="button" className="pharmacy-drawer-close" aria-label="Close pharmacy navigation" onClick={closeDrawer}><X size={20} /></button></div>
           <nav className="pharmacy-nav app-nav" aria-label="Pharmacy navigation">
             <DashboardLink />
             <DispensingQueueLink />
