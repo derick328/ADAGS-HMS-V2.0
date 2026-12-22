@@ -96,7 +96,7 @@ Patient checks in through Patient Intake as normal. The system matches them agai
 
 ### 3.4 Persistent problem return
 
-When a patient checks in within six calendar days after a completed consultation (including day six), reception asks whether the same problem persists. The date is measured in the facility's Tanzania time zone. A "yes" permits one free consultation with the last clinician who completed a consultation on that earlier visit, provided that consultation was paid or covered. An unpaid or waived consultation does not qualify. A "no" opens a regular priced visit. An appointment with a different clinician cannot use the free return.
+When a patient checks in within exactly 72 hours after a completed consultation, reception asks whether the same problem persists. The deadline is measured from the consultation completion time. A "yes" permits one free consultation with the last clinician who completed a consultation on that earlier visit, provided that consultation was paid or covered. An unpaid or waived consultation does not qualify. A "no" opens a regular priced visit. An appointment with a different clinician cannot use the free return.
 
 Every new encounter goes through triage for fresh vitals. For a qualifying "yes," triage routes to the original clinician and sends the patient directly to the consultation queue without posting a second consultation charge. Other services and any later paid internal referral keep their normal billing rules. The receptionist's answer and the source consultation are recorded with the new encounter; a database constraint prevents a second free use of the same source consultation.
 

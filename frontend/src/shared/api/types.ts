@@ -10593,7 +10593,7 @@ export interface components {
             completedAt?: string;
             /** Format: date */
             completedDate?: string;
-            /** Format: date */
+            /** Format: date-time */
             eligibleThrough?: string;
         };
         EligibleProvider: {

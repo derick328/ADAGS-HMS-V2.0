@@ -36,7 +36,8 @@ import { formatDate, formatDateTime, formatWeekdayDate } from '../../shared/form
 import { formatPhone } from '../../shared/format/phone';
 import { Modal } from '../../shared/components/Modal';
 import { BOOTSTRAP_FACILITY_ID } from '../../shared/facility';
-import { isTanzaniaRegion } from '../../shared/tanzaniaRegions';
+import { isTanzaniaRegion, TANZANIA_REGIONS } from '../../shared/tanzaniaRegions';
+import { TANZANIA_DISTRICT_WARDS } from '../../shared/tanzaniaAddressOptions';
 import { RegionCombobox } from '../../shared/components/RegionCombobox';
 
 // 05-receptionist.md §4/§5.2. Two things this screen deliberately does
@@ -194,7 +195,7 @@ function SendToTriageControl({ patientId, onSent, appointment }: { patientId: st
       {returnEligibility.isError && <div className="form-error" role="alert">Could not check return eligibility. Please try again.</div>}
       {sendToTriage.error && <div className="form-error" role="alert">{sendToTriage.error instanceof ApiError ? sendToTriage.error.message : 'Could not send this patient to triage. Please try again.'}</div>}
       <Modal open={returnPromptOpen} onClose={() => setReturnPromptOpen(false)} title="Is the same problem persisting?" size="md">
-        <p>The patient completed a consultation with {returnEligibility.data?.providerName} on {returnEligibility.data?.completedDate}. One free return to that clinician is available through {returnEligibility.data?.eligibleThrough}.</p>
+        <p>The patient completed a consultation with {returnEligibility.data?.providerName} on {returnEligibility.data?.completedDate}. One free return to that clinician is available through {formatDateTime(returnEligibility.data?.eligibleThrough)}.</p>
         {appointment?.providerId && appointment.providerId !== returnEligibility.data?.providerId &&
           <p role="alert">This appointment is with another clinician. A free return requires the original clinician.</p>}
         <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
@@ -484,6 +485,8 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
   const [duplicateCandidates, setDuplicateCandidates] = useState<DuplicateCandidate[] | null>(null);
   const [registered, setRegistered] = useState<PatientResponse | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [districtManual, setDistrictManual] = useState(false);
+  const [wardManual, setWardManual] = useState(false);
 
   const { data: schemes } = useQuery({
     queryKey: ['insurance-schemes'],
@@ -510,6 +513,10 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
   const ageYears = watch('ageYears');
   const dateOfBirth = watch('dateOfBirth');
   const nokRelationship = watch('nokRelationship');
+  const currentRegion = watch('currentRegion');
+  const currentDistrict = watch('currentDistrict');
+  const districtOptions = TANZANIA_DISTRICT_WARDS[currentRegion] ?? null;
+  const wardOptions = districtOptions?.[currentDistrict] ?? null;
   const computedAge = dobKnown === 'exact' ? ageFromDobString(dateOfBirth) : ageYears;
   const isMinor = computedAge != null && computedAge <= MINOR_MAX_AGE;
 
@@ -731,9 +738,32 @@ function RegistrationForm({ onRegistered }: { onRegistered: () => void }) {
 
       <FormSection title="Current address" columns={2}>
 
-        <Controller name="currentRegion" control={control} render={({ field }) => <RegionCombobox label="Region" value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} name={field.name} error={errors.currentRegion?.message} />} />
-        <FormRow label="District" error={errors.currentDistrict?.message}><input className="clinical-control" {...register('currentDistrict')} style={fieldStyle} /></FormRow>
-        <FormRow label="Ward" error={errors.currentWard?.message}><input className="clinical-control" {...register('currentWard')} style={fieldStyle} /></FormRow>
+        <FormRow label="Region" error={errors.currentRegion?.message}>
+          <select className="clinical-control" {...register('currentRegion', { onChange: () => { setValue('currentDistrict', ''); setValue('currentWard', ''); setDistrictManual(false); setWardManual(false); } })} style={fieldStyle}>
+            <option value="">Choose a region</option>
+            {TANZANIA_REGIONS.map(region => <option key={region} value={region}>{region}</option>)}
+          </select>
+        </FormRow>
+        <FormRow label="District" error={errors.currentDistrict?.message}>
+          {districtOptions && !districtManual
+            ? <select className="clinical-control" value={currentDistrict ?? ''} onChange={event => { setValue('currentDistrict', event.target.value, { shouldValidate: true }); setValue('currentWard', ''); setWardManual(false); if (event.target.value === '__manual__') { setDistrictManual(true); setValue('currentDistrict', ''); } }} style={fieldStyle}>
+                <option value="">Choose a district</option>
+                {Object.keys(districtOptions).map(district => <option key={district} value={district}>{district}</option>)}
+                <option value="__manual__">District unavailable — type manually</option>
+              </select>
+            : <input className="clinical-control" {...register('currentDistrict')} style={fieldStyle} placeholder={districtOptions ? 'Type district name' : undefined} />}
+          {districtOptions && districtManual && <button type="button" className="btn btn-ghost" onClick={() => { setValue('currentDistrict', ''); setValue('currentWard', ''); setDistrictManual(false); setWardManual(false); }}>Choose from list</button>}
+        </FormRow>
+        <FormRow label="Ward" error={errors.currentWard?.message}>
+          {wardOptions && !wardManual
+            ? <select className="clinical-control" value={watch('currentWard') ?? ''} onChange={event => { if (event.target.value === '__manual__') { setWardManual(true); setValue('currentWard', ''); } else setValue('currentWard', event.target.value, { shouldValidate: true }); }} style={fieldStyle}>
+                <option value="">Choose a ward</option>
+                {wardOptions.map(ward => <option key={ward} value={ward}>{ward}</option>)}
+                <option value="__manual__">Ward unavailable — type manually</option>
+              </select>
+            : <input className="clinical-control" {...register('currentWard')} style={fieldStyle} placeholder={wardOptions ? 'Type ward name' : undefined} />}
+          {wardOptions && wardManual && <button type="button" className="btn btn-ghost" onClick={() => { setValue('currentWard', ''); setWardManual(false); }}>Choose from list</button>}
+        </FormRow>
         <FormRow label="Street or village" error={errors.currentStreetOrVillage?.message}><input className="clinical-control" {...register('currentStreetOrVillage')} style={fieldStyle} /></FormRow>
         <FormRow label="Landmark (optional)"><input className="clinical-control" {...register('currentLandmark')} style={fieldStyle} /></FormRow>
       </FormSection>

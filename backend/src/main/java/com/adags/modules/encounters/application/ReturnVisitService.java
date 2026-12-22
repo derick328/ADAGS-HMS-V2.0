@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Instant;
+import java.sql.Timestamp;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -50,7 +51,7 @@ public class ReturnVisitService {
 
     public record Eligibility(UUID sourceEncounterId, UUID sourceRecordId, UUID providerId,
                               String providerName, String category, Instant completedAt, LocalDate completedDate,
-                              LocalDate eligibleThrough) {}
+                              Instant eligibleThrough) {}
     public record Screening(UUID sourceRecordId, UUID providerId, String category, boolean sameProblem) {}
     private record ReferralLine(UUID destinationProviderId, String category, UUID invoiceLineId) {}
 
@@ -63,7 +64,6 @@ public class ReturnVisitService {
         if (open.isPresent() && !open.get().id().equals(newEncounterId)
                 && open.get().state() != EncounterState.CONSULT_COMPLETE
                 && open.get().state() != EncounterState.PENDING_SETTLEMENT) return Optional.empty();
-        LocalDate today = LocalDate.now(clock.withZone(FACILITY_ZONE));
         for (Encounter earlier : encounters.findByPatientId(patientId)) {
             if (earlier.id().equals(newEncounterId) || !earlier.facilityId().equals(facilityId)
                     || !List.of(EncounterState.CONSULT_COMPLETE, EncounterState.PENDING_SETTLEMENT,
@@ -75,8 +75,9 @@ public class ReturnVisitService {
                     "CONSULTATION_CREATE", earlier.scope())) continue;
             if (!isAvailableForReturn(last.clinicianId())) continue;
             LocalDate completedDate = last.completedAt().atZone(FACILITY_ZONE).toLocalDate();
-            long days = ChronoUnit.DAYS.between(completedDate, today);
-            if (days < 0 || days > 6 || alreadyUsed(last.recordId())) continue;
+            Instant now = clock.instant();
+            if (now.isBefore(last.completedAt()) || now.isAfter(last.completedAt().plus(3, ChronoUnit.DAYS))
+                    || alreadyUsed(last.recordId())) continue;
             Optional<ReferralLine> referral = latestReferral(earlier.id());
             UUID lineId;
             String category;
@@ -93,7 +94,7 @@ public class ReturnVisitService {
             if (!billing.isConsultationLinePaidOrCovered(lineId)) continue;
             return Optional.of(new Eligibility(earlier.id(), last.recordId(), last.clinicianId(),
                     identity.findUsername(last.clinicianId()).orElse("Clinician"), category, last.completedAt(),
-                    completedDate, completedDate.plusDays(6)));
+                    completedDate, last.completedAt().plus(3, ChronoUnit.DAYS)));
         }
         return Optional.empty();
     }
@@ -116,7 +117,7 @@ public class ReturnVisitService {
                 .addValue("sourceEncounter", current.sourceEncounterId())
                 .addValue("sourceRecord", current.sourceRecordId())
                 .addValue("provider", current.providerId()).addValue("category", current.category())
-                .addValue("completedAt", current.completedAt())
+                .addValue("completedAt", Timestamp.from(current.completedAt()))
                 .addValue("sameProblem", sameProblem).addValue("actor", actorId));
     }
 

@@ -260,7 +260,7 @@ function FollowUpRow({ appointment, onCheckInResult }: {
         {cancel.error && <span className="form-error">Could not cancel appointment.</span>}</td>
     </tr>
       <Modal open={returnPromptOpen} onClose={() => setReturnPromptOpen(false)} title="Is the same problem persisting?" size="md">
-        <p>One free return to {returnEligibility.data?.providerName} is available through {returnEligibility.data?.eligibleThrough}.</p>
+        <p>One free return to {returnEligibility.data?.providerName} is available through {formatDateTime(returnEligibility.data?.eligibleThrough)}.</p>
         {appointment.providerId && appointment.providerId !== returnEligibility.data?.providerId && <p role="alert">This appointment is with another clinician. A free return requires the original clinician.</p>}
         <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
           <button type="button" className="btn btn-primary" disabled={checkIn.isPending || (!!appointment.providerId && appointment.providerId !== returnEligibility.data?.providerId)} onClick={() => checkIn.mutate(true)}>Yes · free consultation</button>

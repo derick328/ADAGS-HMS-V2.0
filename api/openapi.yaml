@@ -18037,7 +18037,7 @@ components:
           format: date
         eligibleThrough:
           type: string
-          format: date
+          format: date-time
     EligibleProvider:
       type: object
       properties:
