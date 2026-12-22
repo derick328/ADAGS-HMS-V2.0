@@ -1,4 +1,9 @@
 export const dosageForms = [
+  'PIECE',
+  'PAIR',
+  'ROLL',
+  'SET',
+  'PACK',
   'TABLET',
   'CAPSULE',
   'CAPLET',
@@ -171,6 +176,11 @@ export const dosageForms = [
 ] as const;
 
 export const dosageFormLabels: Record<string, string> = {
+  PIECE: 'Piece',
+  PAIR: 'Pair',
+  ROLL: 'Roll',
+  SET: 'Set',
+  PACK: 'Pack',
   TABLET: 'Tablet',
   CAPSULE: 'Capsule',
   CAPLET: 'Caplet',

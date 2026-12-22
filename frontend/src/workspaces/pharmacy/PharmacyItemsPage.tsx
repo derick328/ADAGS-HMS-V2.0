@@ -220,7 +220,7 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
       <label>Dosage form <select className="clinical-control" value={selectedForm} onChange={(event) => {
         const nextForm = event.target.value;
         setSelectedForm(nextForm);
-        if (isAutomaticForm(nextForm)) setCorrectedBaseUnit(baseUnitForForm(nextForm) ?? '');
+        if (isAutomaticForm(nextForm) || ['PIECE', 'PAIR', 'ROLL', 'SET', 'PACK'].includes(nextForm)) setCorrectedBaseUnit(baseUnitForForm(nextForm) ?? '');
         else if (['UNIT', 'TABLET', 'CAPSULE', 'CAPLET'].includes(correctedBaseUnit.trim().toUpperCase())) setCorrectedBaseUnit('');
         setPresentation(isAutomaticForm(nextForm) ? 'BLISTER_PACK' : 'OTHER');
         setCanSplit(isAutomaticForm(nextForm));

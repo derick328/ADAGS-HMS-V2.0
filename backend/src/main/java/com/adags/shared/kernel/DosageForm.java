@@ -4,6 +4,11 @@ import java.util.Locale;
 
 /** Supported medicine presentations and their supply-quantity policy. */
 public enum DosageForm {
+    PIECE,
+    PAIR,
+    ROLL,
+    SET,
+    PACK,
     TABLET,
     CAPSULE,
     CAPLET,

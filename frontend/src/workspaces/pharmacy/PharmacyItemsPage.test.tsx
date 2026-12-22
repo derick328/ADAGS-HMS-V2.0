@@ -104,6 +104,21 @@ describe('pharmacy medicine packaging', () => {
     expect(within(panel).getByPlaceholderText('BOTTLE_100')).toBeInTheDocument();
   });
 
+  it('offers countable forms and suggests their matching base unit', async () => {
+    vi.mocked(searchItems).mockResolvedValue([{ id: 'supply-1', name: 'Bandage', form: '—', unit: 'unit',
+      regulatorySchedule: 'PRESCRIPTION_ONLY', selectable: false }]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><PharmacyItemsPage /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('tab', { name: 'Packaging' }));
+    const panel = screen.getByRole('tabpanel');
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Medicine' }), { target: { value: 'Bandage' } });
+    fireEvent.mouseDown(await within(panel).findByRole('option', { name: /Bandage/ }));
+    for (const form of ['Piece', 'Pair', 'Roll', 'Set', 'Pack']) {
+      fireEvent.change(within(panel).getByLabelText('Dosage form'), { target: { value: form.toUpperCase() } });
+      expect(within(panel).getByLabelText('Base inventory unit for selected form')).toHaveValue(form.toUpperCase());
+    }
+  });
+
   it('lists approved packaging and medicines with no approved package', async () => {
     const packaged = { id: 'medicine-1', code: 'MED-1', name: 'Amoxicillin', form: 'tablet', strength: '500 mg',
         baseUnit: 'tablet', active: true, packages: [{ id: 'pack-1', itemId: 'medicine-1', unit: 'PACK_50',

@@ -2,6 +2,7 @@ package com.adags.modules.pharmacy.application;
 
 import com.adags.modules.pharmacy.domain.PrescriptionFrequency;
 import com.adags.shared.kernel.ItemSummary;
+import com.adags.shared.kernel.DosageForm;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -11,6 +12,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PrescriptionQuantityPolicyTest {
     private final UUID itemId = UUID.randomUUID();
+
+    @Test
+    void acceptsCountableItemFormsForCatalogueConfiguration() {
+        for (String name : new String[] {"PIECE", "PAIR", "ROLL", "SET", "PACK"}) {
+            var form = DosageForm.requireSupported(name.toLowerCase());
+            org.assertj.core.api.Assertions.assertThat(form.baseUnit()).isEqualTo(name);
+            org.assertj.core.api.Assertions.assertThat(form.automaticQuantity()).isFalse();
+        }
+    }
 
     private ItemSummary item(String form, String baseUnit) {
         return new ItemSummary(itemId, "MED-1", "Test medicine", baseUnit, "PHARMACY",
