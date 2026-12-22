@@ -33,8 +33,10 @@ import {
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { usePermission } from '../../shared/auth/usePermission';
 import { approveMedicinePackaging, fetchPendingMedicinePackaging, rejectMedicinePackaging } from '../../shared/api/medicinePackaging';
+import { approveMedicineSupplyRule, fetchPendingMedicineSupplyRules, rejectMedicineSupplyRule, type MedicineSupplyRule } from '../../shared/api/medicineSupplyRules';
 import { formatDateTime } from '../../shared/format/date';
 import { formatMoney } from '../../shared/format/money';
+import { fetchUnpricedStock } from '../../shared/api/stockReports';
 import { QueueShell, type QueueRow } from '../../shared/components/QueueShell';
 import { MedicationSettings } from './MedicationSettings';
 import { useMe } from '../../shared/auth/useMe';
@@ -88,7 +90,7 @@ export function PricingPage({ approvalsOnly = false }: { approvalsOnly?: boolean
   return (
     <div>
       {!approvalsOnly && <><CatalogueImportSection /><CatalogueItemsBrowser /></>}
-      {approvalsOnly && <PackagingApprovalSection />}
+      {approvalsOnly && <><PackagingApprovalSection /><SupplyRuleApprovals /></>}
 
       {approvalsOnly && (isError ? <p role="alert">Could not load medicine catalogue proposals. <button type="button" className="link-button" onClick={() => void refetch()}>Retry</button></p> :
         <QueueShell
@@ -171,7 +173,47 @@ function PackagingApprovalSection() {
 export function PackagingApprovalsPage() {
   return <div>
     <PackagingApprovalSection />
+    <SupplyRuleApprovals />
   </div>;
+}
+
+function SupplyRuleApprovals() {
+  const { accessToken } = useAuth();
+  const canApprove = usePermission('PHARMACY_ITEM_APPROVE');
+  const cache = useQueryClient();
+  const { data: pending = [], isLoading, isError, refetch } = useQuery({ queryKey: ['medicine-supply-rule', 'pending'],
+    queryFn: () => fetchPendingMedicineSupplyRules(accessToken as string), enabled: !!accessToken && canApprove });
+  const [modes, setModes] = useState<Record<string, MedicineSupplyRule['mode']>>({});
+  const [rejectReason, setRejectReason] = useState<Record<string, string>>({});
+  const approve = useMutation({ mutationFn: (rule: MedicineSupplyRule) => approveMedicineSupplyRule(
+    rule.id, modes[rule.id] ?? rule.mode, accessToken as string),
+    onSuccess: () => { void cache.invalidateQueries({ queryKey: ['medicine-supply-rule'] }); void cache.invalidateQueries({ queryKey: ['catalog-items'] }); } });
+  const reject = useMutation({ mutationFn: (rule: MedicineSupplyRule) => rejectMedicineSupplyRule(
+    rule.id, rejectReason[rule.id] ?? '', accessToken as string),
+    onSuccess: () => void cache.invalidateQueries({ queryKey: ['medicine-supply-rule'] }) });
+  if (!canApprove) return null;
+  return <section>
+    <h2>Medicine selling rules</h2>
+    <p>Approval creates an unpriced pack entry in the price catalogue. Assign its selling price there before prescribing by pack.</p>
+    {isLoading ? <FeedbackState loading>Loading selling rules…</FeedbackState> :
+      isError ? <p role="alert">Could not load selling rules. <button className="btn btn-secondary" onClick={() => void refetch()}>Retry</button></p> :
+      pending.length === 0 ? <FeedbackState>No selling rules pending.</FeedbackState> :
+      <TableRegion label="Pending medicine selling rules"><table className="table"><thead><tr>
+        <th>Medicine</th><th>Pack</th><th>Reason</th><th>Approved mode</th><th>Decision</th>
+      </tr></thead><tbody>{pending.map(rule => <tr key={rule.id}>
+        <td>{rule.itemName}</td><td>{rule.unit} · {rule.factor} base units</td><td>{rule.reason}</td>
+        <td><select className="clinical-control" aria-label={`Mode for ${rule.unit}`} value={modes[rule.id] ?? rule.mode}
+          onChange={event => setModes(current => ({ ...current, [rule.id]: event.target.value as MedicineSupplyRule['mode'] }))}>
+          <option value="PACK_ONLY">Full packs only</option><option value="PILLS_OR_PACKS">Pills or full packs</option>
+        </select></td><td><button className="btn btn-primary" onClick={() => approve.mutate(rule)} disabled={approve.isPending}>Approve</button>
+          <input className="clinical-control" aria-label={`Rejection reason for ${rule.unit}`} placeholder="Reason to reject"
+            value={rejectReason[rule.id] ?? ''} onChange={event => setRejectReason(current => ({ ...current, [rule.id]: event.target.value }))} />
+          <button className="btn btn-secondary" onClick={() => reject.mutate(rule)} disabled={reject.isPending || !(rejectReason[rule.id] ?? '').trim()}>Reject</button>
+        </td>
+      </tr>)}</tbody></table></TableRegion>}
+    {(approve.isError || reject.isError) && <p role="alert">{approve.error instanceof ApiError
+      ? approve.error.message : reject.error instanceof ApiError ? reject.error.message : 'Could not review the selling rule.'}</p>}
+  </section>;
 }
 
 function ReviewPanel({
@@ -573,6 +615,9 @@ function CatalogueItemsBrowser() {
   const [billingCategory, setBillingCategory] = useState('');
   const [activeOnly, setActiveOnly] = useState(true);
   const [unpricedOnly, setUnpricedOnly] = useState(false);
+  const [stockedUnpricedOnly, setStockedUnpricedOnly] = useState(false);
+  const { data: unpricedStock = [] } = useQuery({ queryKey: ['stock-reports', 'unpriced-stock'],
+    queryFn: () => fetchUnpricedStock(accessToken as string), enabled: stockedUnpricedOnly && !!accessToken });
   const [page, setPage] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editing, setEditing] = useState<CatalogItem | null>(null);
@@ -664,7 +709,7 @@ function CatalogueItemsBrowser() {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['catalog-items', { q: submittedQ, type, billingCategory, activeOnly, unpricedOnly, page }],
+    queryKey: ['catalog-items', { q: submittedQ, type, billingCategory, activeOnly, unpricedOnly, stockedUnpricedOnly, page }],
     queryFn: () =>
       searchCatalogItems(
         {
@@ -673,6 +718,7 @@ function CatalogueItemsBrowser() {
           billingCategory: billingCategory || undefined,
           activeOnly,
           unpricedOnly,
+          stockedUnpricedOnly,
           page,
           pageSize,
         },
@@ -813,6 +859,11 @@ function CatalogueItemsBrowser() {
         </select>
         <Checkbox  className="clinical-choice" checked={activeOnly} onChange={(e) => { setActiveOnly(e.target.checked); setPage(0); }} label={<>Active only</>} />
         <Checkbox className="clinical-choice" checked={unpricedOnly} onChange={(e) => { setUnpricedOnly(e.target.checked); setPage(0); }} label={<>Unassigned CASH price only</>} />
+        <Checkbox className="clinical-choice" checked={stockedUnpricedOnly} onChange={(e) => {
+          setStockedUnpricedOnly(e.target.checked);
+          if (e.target.checked) setType('PHARMACY');
+          setPage(0);
+        }} label={<>Pharmacy stock without CASH price</>} />
         <button type="submit" className="btn btn-secondary">Search</button>
       </form>
 
@@ -838,6 +889,7 @@ function CatalogueItemsBrowser() {
                 <th>Type</th>
                 <th>Category</th>
                 <th>Current CASH price</th>
+                {stockedUnpricedOnly && <th>Available stock</th>}
                 <th>Active</th>
                 <th>Action</th>
               </tr>
@@ -859,6 +911,7 @@ function CatalogueItemsBrowser() {
                       formatMoney(item.currentCashPriceMinor, item.currencyCode)
                     )}
                   </td>
+                  {stockedUnpricedOnly && <td>{unpricedStock.find(row => row.itemCode === item.code)?.availableQuantity ?? '—'} {unpricedStock.find(row => row.itemCode === item.code)?.baseUnit ?? ''}</td>}
                   <td>
                     <span className={`badge ${item.isActive ? 'badge-success' : 'badge-neutral'}`}>
                       {item.isActive ? 'active' : 'inactive'}
@@ -875,7 +928,7 @@ function CatalogueItemsBrowser() {
                       onClick={() => confirmDeactivate([item.id])}>Deactivate</button>}
                     {!item.isActive && <button type="button" className="btn btn-danger" disabled={archiveItem.isPending}
                       onClick={() => { if (window.confirm(`Delete ${item.name} from the catalogue? Its historical records will be retained.`)) archiveItem.mutate(item); }}>Delete</button>}
-                    {(item.type === 'PHARMACY' || item.billingCategory === 'MEDICINES_AND_CONSUMABLES') &&
+                    {(item.type === 'PHARMACY' || item.billingCategory === 'MEDICINES_AND_CONSUMABLES') && !item.code.startsWith('PACK-') &&
                       <button type="button" className="btn btn-secondary" onClick={() => setMedicationSettings(item)}>Packaging & costs</button>}
                   </td>
                 </tr>

@@ -9,6 +9,7 @@ import com.adags.modules.pharmacy.domain.PrescriptionLine;
 import com.adags.modules.pharmacy.domain.PrescriptionLineRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionOrder;
 import com.adags.modules.pharmacy.domain.PrescriptionOrderRepository;
+import com.adags.modules.pharmacy.infrastructure.MedicinePackBatchReadModel;
 import com.adags.shared.kernel.AllergySummary;
 import com.adags.shared.kernel.BatchAvailability;
 import com.adags.shared.kernel.ItemSummary;
@@ -29,17 +30,20 @@ public class DispenseContextService {
     private final PrescriptionOrderRepository prescriptionOrderRepository;
     private final InventoryFacade inventoryFacade;
     private final ClinicalFacade clinicalFacade;
+    private final MedicinePackBatchReadModel packBatches;
 
     public DispenseContextService(
             PrescriptionLineRepository prescriptionLineRepository,
             PrescriptionOrderRepository prescriptionOrderRepository,
             InventoryFacade inventoryFacade,
-            ClinicalFacade clinicalFacade
+            ClinicalFacade clinicalFacade,
+            MedicinePackBatchReadModel packBatches
     ) {
         this.prescriptionLineRepository = prescriptionLineRepository;
         this.prescriptionOrderRepository = prescriptionOrderRepository;
         this.inventoryFacade = inventoryFacade;
         this.clinicalFacade = clinicalFacade;
+        this.packBatches = packBatches;
     }
 
     public DispenseContext build(UUID prescriptionLineId) {
@@ -56,11 +60,21 @@ public class DispenseContextService {
         List<AllergySummary> allergies = clinicalFacade.findAllergies(order.patientId());
 
         List<BatchAvailability> availableBatches = inventoryFacade.findFefoBatches(line.itemId(), order.facilityId());
+        var unitSnapshot = prescriptionLineRepository.findUnitSnapshot(line.id())
+                .orElse(new com.adags.modules.pharmacy.domain.PrescriptionUnitSnapshot(
+                        line.id(), line.quantityPrescribed(), item.unit(), 1, item.unit()));
+        var supply = prescriptionLineRepository.findSupplyTerms(line.id())
+                .orElse(new PrescriptionLineRepository.SupplyTerms(line.quantityPrescribed(), "PILL", null));
+        if ("PACK".equals(supply.mode()))
+            availableBatches = packBatches.eligible(availableBatches, supply.packagingId());
 
         List<BatchAllocation> fefoSuggestion = List.of();
         if (line.remaining() > 0) {
             try {
-                fefoSuggestion = FefoAllocator.allocate(line.itemId(), availableBatches, line.remaining());
+                fefoSuggestion = "PACK".equals(supply.mode())
+                        ? packBatches.allocateFullPacks(line.itemId(), availableBatches,
+                                line.remaining(), unitSnapshot.conversionFactor(), supply.packagingId())
+                        : FefoAllocator.allocate(line.itemId(), availableBatches, line.remaining());
             } catch (InsufficientBatchStockException notEnoughStock) {
                 // Best-effort display — the pharmacist still needs to see
                 // the patient's allergies and what stock does exist even
@@ -76,10 +90,7 @@ public class DispenseContextService {
         Double weightKg = order.encounterId() == null ? null
                 : clinicalFacade.findLatestWeightKg(order.encounterId()).orElse(null);
 
-        var unitSnapshot = prescriptionLineRepository.findUnitSnapshot(line.id())
-                .orElse(new com.adags.modules.pharmacy.domain.PrescriptionUnitSnapshot(
-                        line.id(), line.quantityPrescribed(), item.unit(), 1, item.unit()));
         return new DispenseContext(line, item, allergies, availableBatches, fefoSuggestion,
-                weightKg, unitSnapshot);
+                weightKg, unitSnapshot, supply.treatmentQuantity(), supply.mode());
     }
 }

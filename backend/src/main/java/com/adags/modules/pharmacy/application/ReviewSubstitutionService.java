@@ -16,6 +16,8 @@ import com.adags.shared.kernel.EncounterContext;
 import com.adags.shared.kernel.ItemSummary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 import java.time.Instant;
 import java.util.NoSuchElementException;
@@ -43,6 +45,7 @@ public class ReviewSubstitutionService {
     private final EncounterFacade encounterFacade;
     private final InventoryFacade inventoryFacade;
     private final BillingFacade billingFacade;
+    private final NamedParameterJdbcTemplate jdbc;
 
     public ReviewSubstitutionService(
             SubstitutionProposalRepository substitutionProposalRepository,
@@ -50,7 +53,8 @@ public class ReviewSubstitutionService {
             PrescriptionOrderRepository prescriptionOrderRepository,
             EncounterFacade encounterFacade,
             InventoryFacade inventoryFacade,
-            BillingFacade billingFacade
+            BillingFacade billingFacade,
+            NamedParameterJdbcTemplate jdbc
     ) {
         this.substitutionProposalRepository = substitutionProposalRepository;
         this.prescriptionLineRepository = prescriptionLineRepository;
@@ -58,6 +62,7 @@ public class ReviewSubstitutionService {
         this.encounterFacade = encounterFacade;
         this.inventoryFacade = inventoryFacade;
         this.billingFacade = billingFacade;
+        this.jdbc = jdbc;
     }
 
     @Transactional
@@ -84,6 +89,15 @@ public class ReviewSubstitutionService {
 
         PrescriptionLine originalLine = prescriptionLineRepository.findById(proposal.prescriptionLineId())
                 .orElseThrow(() -> new NoSuchElementException("Prescription line not found: " + proposal.prescriptionLineId()));
+        Integer packOnly = jdbc.queryForObject("""
+                SELECT count(*) FROM medicine_supply_rule
+                WHERE item_id=:item AND status='APPROVED' AND mode='PACK_ONLY'
+                """, new MapSqlParameterSource("item", proposal.proposedItemId()), Integer.class);
+        if (packOnly != null && packOnly > 0)
+            throw new IllegalArgumentException("Replacement requires full-pack pricing. Place a new prescription for this medicine.");
+        double treatmentQuantity = prescriptionLineRepository.findSupplyTerms(originalLine.id())
+                .map(PrescriptionLineRepository.SupplyTerms::treatmentQuantity)
+                .orElse(originalLine.quantityPrescribed());
         PrescriptionLine cancelledLine = prescriptionLineRepository.update(
                 originalLine.cancelForSubstitution("Substituted: " + proposal.reason()));
 
@@ -100,7 +114,7 @@ public class ReviewSubstitutionService {
         UUID replacementLineId = UUID.randomUUID();
         UUID newInvoiceLineId = billingFacade.postServiceCharge(
                 order.encounterId(), encounterContext.patientId(), encounterContext.facilityId(),
-                encounterContext.payerType(), replacementItem.code(), originalLine.quantityPrescribed(),
+                encounterContext.payerType(), replacementItem.code(), treatmentQuantity,
                 SUBSTITUTION_APPROVED_EVENT, replacementLineId, command.reviewedBy());
 
         // substitutionAllowed defaults to false on the replacement — a
@@ -108,7 +122,7 @@ public class ReviewSubstitutionService {
         // substituting it again, rather than an unbounded chain inheriting
         // the original permission.
         PrescriptionLine replacementLine = prescriptionLineRepository.insert(PrescriptionLine.create(
-                order.id(), proposal.proposedItemId(), originalLine.quantityPrescribed(),
+                order.id(), proposal.proposedItemId(), treatmentQuantity,
                 originalLine.dosageInstructions(), newInvoiceLineId, false,
                 originalLine.route(), originalLine.doseAmount(), originalLine.doseUnit(),
                 originalLine.frequency(), originalLine.durationDays()).withId(replacementLineId));

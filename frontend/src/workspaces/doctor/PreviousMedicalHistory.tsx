@@ -66,7 +66,7 @@ function HistoryEncounter({ encounter }: { encounter: EncounterResponse }) {
         <h3>Diagnoses</h3>
         {(diagnoses.data ?? []).length === 0 ? <p>None recorded.</p> : <ul>{diagnoses.data?.map(d => <li key={d.id}>{d.icd10Code} {d.icd10TitleSnapshot}{d.freeTextClarifier ? ` — ${d.freeTextClarifier}` : ''}{d.isPrimary ? ' (primary)' : ''}</li>)}</ul>}
         <h3>Prescribed medicines</h3>
-        {(medicines.data ?? []).length === 0 ? <p>None recorded.</p> : <ul>{medicines.data?.map(m => <li key={m.prescriptionLineId}><strong>{m.itemName}</strong> · {m.dosageInstructions ?? `${m.doseAmount ?? '—'} ${m.doseUnit ?? ''} ${m.route ?? ''} ${m.frequency ?? ''} for ${m.durationDays ?? '—'} days`} · prescribed {m.quantityPrescribed ?? '—'}, dispensed {m.quantityDispensed ?? 0}</li>)}</ul>}
+        {(medicines.data ?? []).length === 0 ? <p>None recorded.</p> : <ul>{medicines.data?.map(m => <li key={m.prescriptionLineId}><strong>{m.itemName}</strong> · {m.dosageInstructions ?? `${m.doseAmount ?? '—'} ${m.doseUnit ?? ''} ${m.route ?? ''} ${m.frequency ?? ''} for ${m.durationDays ?? '—'} days`} · treatment {m.treatmentQuantity ?? m.quantityPrescribed ?? '—'}, supplied quantity {m.quantityPrescribed ?? '—'}, dispensed {m.quantityDispensed ?? 0}</li>)}</ul>}
         <h3>Laboratory requests</h3>
         {(labs.data ?? []).length === 0 ? <p>None recorded.</p> : labs.data?.map(order => <div key={order.id}><strong>{order.labTestName}</strong> · {order.status}{order.id && <ReleasedResults orderId={order.id} />}</div>)}
       </>}

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { PackagingApprovalsPage } from './PricingPage';
 import { approveMedicinePackaging, fetchPendingMedicinePackaging, rejectMedicinePackaging } from '../../shared/api/medicinePackaging';
+import { approveMedicineSupplyRule, fetchPendingMedicineSupplyRules } from '../../shared/api/medicineSupplyRules';
 
 vi.mock('../../shared/auth/AuthProvider', () => ({ useAuth: () => ({ accessToken: 'test-token' }) }));
 vi.mock('../../shared/auth/usePermission', () => ({ usePermission: () => true }));
@@ -12,6 +13,11 @@ vi.mock('../../shared/api/medicinePackaging', () => ({
   fetchPendingMedicinePackaging: vi.fn(),
   approveMedicinePackaging: vi.fn().mockResolvedValue({}),
   rejectMedicinePackaging: vi.fn().mockResolvedValue({}),
+}));
+vi.mock('../../shared/api/medicineSupplyRules', () => ({
+  fetchPendingMedicineSupplyRules: vi.fn().mockResolvedValue([]),
+  approveMedicineSupplyRule: vi.fn().mockResolvedValue({}),
+  rejectMedicineSupplyRule: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe('packaging approvals', () => {
@@ -55,5 +61,20 @@ describe('packaging approvals', () => {
 
     await waitFor(() => expect(rejectMedicinePackaging).toHaveBeenCalledWith(
       'pack-3', 'Package label shows four tablets', 'test-token'));
+  });
+
+  it('lets the admin choose the approved selling mode', async () => {
+    vi.mocked(fetchPendingMedicinePackaging).mockResolvedValue([]);
+    vi.mocked(fetchPendingMedicineSupplyRules).mockResolvedValueOnce([{
+      id: 'rule-1', itemId: 'drug-1', itemName: 'Test medicine', packagingId: 'pack-1',
+      unit: 'PACK_3', factor: 3, mode: 'PACK_ONLY', status: 'PROPOSED',
+      packServiceCode: null, reason: 'Manufacturer pack',
+    }]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<MemoryRouter><QueryClientProvider client={client}><PackagingApprovalsPage /></QueryClientProvider></MemoryRouter>);
+    const mode = await screen.findByLabelText('Mode for PACK_3');
+    fireEvent.change(mode, { target: { value: 'PILLS_OR_PACKS' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(approveMedicineSupplyRule).toHaveBeenCalledWith('rule-1', 'PILLS_OR_PACKS', 'test-token'));
   });
 });

@@ -143,6 +143,7 @@ export interface CatalogItemsSearchParams {
   billingCategory?: string;
   activeOnly?: boolean;
   unpricedOnly?: boolean;
+  stockedUnpricedOnly?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -210,6 +211,7 @@ export function searchCatalogItems(
   if (params.billingCategory) query.set('billingCategory', params.billingCategory);
   if (params.activeOnly === false) query.set('activeOnly', 'false');
   if (params.unpricedOnly) query.set('unpricedOnly', 'true');
+  if (params.stockedUnpricedOnly) query.set('stockedUnpricedOnly', 'true');
   if (params.page != null) query.set('page', String(params.page));
   if (params.pageSize != null) query.set('pageSize', String(params.pageSize));
   const qs = query.toString();

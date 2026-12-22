@@ -33,6 +33,17 @@ public class JdbcPrescriptionLineRepository implements PrescriptionLineRepositor
     }
 
     @Override
+    public Optional<SupplyTerms> findSupplyTerms(UUID prescriptionLineId) {
+        return jdbcTemplate.query("""
+                SELECT COALESCE(treatment_quantity, quantity_prescribed) AS treatment_quantity,
+                       COALESCE(supply_mode, 'PILL') AS supply_mode, supply_packaging_id
+                FROM prescription_line WHERE id=:id
+                """, new MapSqlParameterSource("id", prescriptionLineId),
+                (rs, row) -> new SupplyTerms(rs.getDouble(1), rs.getString(2),
+                        (UUID) rs.getObject(3))).stream().findFirst();
+    }
+
+    @Override
     public void insertUnitSnapshot(PrescriptionUnitSnapshot snapshot) {
         jdbcTemplate.update("""
                 INSERT INTO prescription_unit_snapshot

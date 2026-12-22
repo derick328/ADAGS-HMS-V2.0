@@ -16,7 +16,9 @@ public record DispenseContextResponse(
         double conversionFactor,
         String baseUnit,
         String dosageForm,
-        String productStrength
+        String productStrength,
+        double treatmentQuantity,
+        String supplyMode
 ) {
 
     public static DispenseContextResponse from(DispenseContext context) {
@@ -29,6 +31,6 @@ public record DispenseContextResponse(
                 context.weightKg(), context.unitSnapshot().requestedQuantity(),
                 context.unitSnapshot().requestedUnit(), context.unitSnapshot().conversionFactor(),
                 context.unitSnapshot().baseUnit(), context.unitSnapshot().dosageForm(),
-                context.unitSnapshot().productStrength());
+                context.unitSnapshot().productStrength(), context.treatmentQuantity(), context.supplyMode());
     }
 }

@@ -20,6 +20,8 @@ public record DispenseContext(
         List<BatchAvailability> availableBatches,
         List<BatchAllocation> fefoSuggestion,
         Double weightKg,
-        PrescriptionUnitSnapshot unitSnapshot
+        PrescriptionUnitSnapshot unitSnapshot,
+        double treatmentQuantity,
+        String supplyMode
 ) {
 }

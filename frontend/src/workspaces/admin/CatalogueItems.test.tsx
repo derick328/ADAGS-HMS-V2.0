@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { PricingPage } from './PricingPage';
 import { archiveCatalogItem, createCatalogItem, deactivateSelectedCatalogItems, searchCatalogItems, updateCatalogItem } from '../../shared/api/catalogImport';
+import { fetchUnpricedStock } from '../../shared/api/stockReports';
 
 vi.mock('../../shared/auth/AuthProvider', () => ({ useAuth: () => ({ accessToken: 'test-token' }) }));
 vi.mock('../../shared/auth/usePermission', () => ({ usePermission: () => true }));
@@ -14,6 +15,9 @@ vi.mock('../../shared/api/pricing', () => ({
 vi.mock('../../shared/api/medicinePackaging', () => ({
   fetchPendingMedicinePackaging: vi.fn().mockResolvedValue([]), approveMedicinePackaging: vi.fn(), rejectMedicinePackaging: vi.fn(),
 }));
+vi.mock('../../shared/api/stockReports', () => ({ fetchUnpricedStock: vi.fn().mockResolvedValue([
+  { itemCode: 'DRG42', availableQuantity: 6, baseUnit: 'TABLET' },
+]) }));
 vi.mock('../../shared/api/catalogImport', async importOriginal => ({
   ...await importOriginal<typeof import('../../shared/api/catalogImport')>(),
   searchCatalogItems: vi.fn(), listCatalogImports: vi.fn().mockResolvedValue([]),
@@ -54,6 +58,18 @@ describe('admin catalogue items', () => {
     fireEvent.click(await screen.findByLabelText('Unassigned CASH price only'));
     await waitFor(() => expect(searchCatalogItems).toHaveBeenCalledWith(
       expect.objectContaining({ unpricedOnly: true, page: 0 }), 'test-token'));
+  });
+
+  it('shows stocked pharmacy items with missing CASH prices and their available quantity', async () => {
+    vi.mocked(searchCatalogItems).mockResolvedValue({ page: 0, pageSize: 50, totalCount: 1, items: [{
+      ...item, id: 'drug-1', code: 'DRG42', name: 'Test medicine', type: 'PHARMACY',
+    }] });
+    renderPage();
+    fireEvent.click(await screen.findByLabelText('Pharmacy stock without CASH price'));
+    await waitFor(() => expect(searchCatalogItems).toHaveBeenCalledWith(
+      expect.objectContaining({ stockedUnpricedOnly: true, page: 0 }), 'test-token'));
+    expect(await screen.findByText('6 TABLET')).toBeInTheDocument();
+    expect(fetchUnpricedStock).toHaveBeenCalledWith('test-token');
   });
 
   it('opens an unpriced item and saves all editable fields with the original snapshot', async () => {

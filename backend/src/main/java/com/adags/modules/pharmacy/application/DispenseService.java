@@ -15,6 +15,7 @@ import com.adags.modules.pharmacy.domain.PrescriptionLine;
 import com.adags.modules.pharmacy.domain.PrescriptionLineRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionOrderRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionSource;
+import com.adags.modules.pharmacy.infrastructure.MedicinePackBatchReadModel;
 import com.adags.shared.kernel.BatchAvailability;
 import com.adags.shared.kernel.Money;
 import org.springframework.dao.DuplicateKeyException;
@@ -56,6 +57,7 @@ public class DispenseService {
     private final InventoryFacade inventoryFacade;
     private final BillingFacade billingFacade;
     private final NamedParameterJdbcTemplate jdbc;
+    private final MedicinePackBatchReadModel packBatches;
 
     public DispenseService(
             PrescriptionLineRepository prescriptionLineRepository,
@@ -64,7 +66,8 @@ public class DispenseService {
             DispenseLineRepository dispenseLineRepository,
             InventoryFacade inventoryFacade,
             BillingFacade billingFacade,
-            NamedParameterJdbcTemplate jdbc
+            NamedParameterJdbcTemplate jdbc,
+            MedicinePackBatchReadModel packBatches
     ) {
         this.prescriptionLineRepository = prescriptionLineRepository;
         this.prescriptionOrderRepository = prescriptionOrderRepository;
@@ -73,6 +76,7 @@ public class DispenseService {
         this.inventoryFacade = inventoryFacade;
         this.billingFacade = billingFacade;
         this.jdbc = jdbc;
+        this.packBatches = packBatches;
     }
 
     @Transactional
@@ -116,6 +120,13 @@ public class DispenseService {
                 new DispenseLineInput(n.input().batchId(), n.baseQuantity(), n.input().overrideReason())).toList();
         double totalQuantity = baseLines.stream().map(DispenseLineInput::quantity)
                 .reduce(0d, com.adags.shared.kernel.DecimalQuantity::add);
+        var packFactors = jdbc.query("""
+                SELECT supply_factor FROM prescription_line
+                WHERE id=:id AND supply_mode='PACK'
+                """, new MapSqlParameterSource("id", prescriptionLine.id()),
+                (rs, row) -> rs.getDouble(1));
+        if (!packFactors.isEmpty() && !com.adags.shared.kernel.DecimalQuantity.multiple(totalQuantity, packFactors.getFirst()))
+            throw new IllegalArgumentException("Dispense a whole number of the prescribed packs");
         // §4.4's three-way rule — pure, no side effects, before anything is touched.
         PrescriptionLine updatedLine = prescriptionLine.applyDispense(totalQuantity);
 
@@ -139,11 +150,19 @@ public class DispenseService {
         for (DispenseLineInput input : baseLines) {
             inventoryFacade.assertBatchFacility(input.batchId(), facilityId);
         }
-        requireOverrideReasonIfFefoWasNotFollowed(prescriptionLine.itemId(), facilityId, baseLines, totalQuantity);
-
         Map<UUID, Double> quantitiesByBatch = new HashMap<>();
         baseLines.forEach(line -> quantitiesByBatch.merge(line.batchId(), line.quantity(), com.adags.shared.kernel.DecimalQuantity::add));
+        if (!packFactors.isEmpty()) {
+            UUID packagingId = prescriptionLineRepository.findSupplyTerms(prescriptionLine.id())
+                    .map(PrescriptionLineRepository.SupplyTerms::packagingId).orElse(null);
+            packBatches.assertEligible(quantitiesByBatch.keySet(), packagingId);
+            packBatches.assertFullPacks(quantitiesByBatch, packFactors.getFirst());
+        }
         inventoryFacade.assertDispensePackaging(prescriptionLine.itemId(), quantitiesByBatch);
+        requireOverrideReasonIfFefoWasNotFollowed(prescriptionLine.itemId(), facilityId, baseLines, totalQuantity,
+                packFactors.isEmpty() ? null : packFactors.getFirst(),
+                packFactors.isEmpty() ? null : prescriptionLineRepository.findSupplyTerms(prescriptionLine.id())
+                        .map(PrescriptionLineRepository.SupplyTerms::packagingId).orElse(null));
 
         // §5.1: evaluated NOW, never cached from prescribing time. Throws
         // BillingGateRejectedException (-> 402) if unsatisfied; nothing
@@ -204,11 +223,14 @@ public class DispenseService {
     // guessing which one "caused" it, and a blanket requirement is no
     // easier to satisfy honestly.
     private void requireOverrideReasonIfFefoWasNotFollowed(UUID itemId, UUID facilityId,
-                                                             List<DispenseLineInput> lines, double totalQuantity) {
+                                                             List<DispenseLineInput> lines, double totalQuantity,
+                                                             Double packFactor, UUID packagingId) {
         List<BatchAvailability> available = inventoryFacade.findFefoBatches(itemId, facilityId);
+        if (packFactor != null) available = packBatches.eligible(available, packagingId);
         List<BatchAllocation> suggested;
         try {
-            suggested = FefoAllocator.allocate(itemId, available, totalQuantity);
+            suggested = packFactor == null ? FefoAllocator.allocate(itemId, available, totalQuantity)
+                    : packBatches.allocateFullPacks(itemId, available, totalQuantity, packFactor, packagingId);
         } catch (InsufficientBatchStockException noFefoSuggestionPossible) {
             // findFefoBatches only returns ACTIVE, not-yet-expired batches
             // — if the *active* pool alone can't cover totalQuantity

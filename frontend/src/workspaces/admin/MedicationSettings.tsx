@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { searchItems } from '../../shared/api/items';
 import { fetchMedicinePackaging, proposeMedicinePackaging } from '../../shared/api/medicinePackaging';
+import { fetchMedicineSupplyRule } from '../../shared/api/medicineSupplyRules';
 import { fetchMedicinePurchaseCost, fetchMedicinePurchaseCostHistory, updateMedicinePurchaseCost } from '../../shared/api/medicinePurchaseCost';
 import { fetchCatalogPriceHistory, type CatalogItem } from '../../shared/api/catalogImport';
 import { formatMoney } from '../../shared/format/money';
@@ -38,6 +39,8 @@ export function MedicationSettings({ catalogueItem, onClose }: { catalogueItem: 
   const itemId = medicine?.id as string | undefined;
   const { data: packages } = useQuery({ queryKey: ['medicine-packaging', itemId],
     queryFn: () => fetchMedicinePackaging(itemId as string, token), enabled: !!itemId });
+  const { data: supplyRules = [] } = useQuery({ queryKey: ['medicine-supply-rule', itemId],
+    queryFn: () => fetchMedicineSupplyRule(itemId as string, token), enabled: !!itemId });
   const { data: routeConfiguration } = useQuery({ queryKey: ['medicine-routes', itemId],
     queryFn: () => fetchMedicineRoutes(itemId as string, token), enabled: !!itemId });
   const approvedRoutes = routeConfiguration?.routes ?? [];
@@ -75,6 +78,7 @@ export function MedicationSettings({ catalogueItem, onClose }: { catalogueItem: 
       <p><strong>{medicine.name}</strong> · {medicine.strength || 'Strength unspecified'} · Dosage form: {dosageFormLabel(medicine.form)} · Base inventory unit: {medicine.unit}</p>
       <h4>Approved packaging</h4>
       <ul>{options.map(unit => { const p = packages?.find(p => p.unit === unit); return <li key={unit}>{unit} = {p?.factor ?? 1} {medicine.unit}{p?.blistersPerPack && p.unitsPerBlister ? ` (${p.blistersPerPack} blisters × ${p.unitsPerBlister} ${medicine.unit} per blister)` : ''}</li>; })}</ul>
+      <p>Selling rule: {supplyRules[0] ? `${supplyRules[0].mode === 'PACK_ONLY' ? 'Full packs only' : 'Pills or packs'} · ${supplyRules[0].unit}. Set the separate pack selling price on catalogue code ${supplyRules[0].packServiceCode}.` : `Per ${medicine.unit} by default.`}</p>
       <form onSubmit={event => { event.preventDefault(); setError('');
         const routes = routeInput.split(',').map(value => value.trim().toUpperCase()).filter(Boolean);
         if (!routes.length || !routeReason.trim()) { setError('Enter approved routes and a reason.'); return; }

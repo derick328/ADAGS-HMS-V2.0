@@ -14,6 +14,7 @@ public record CatalogItemQuery(
         CatalogBillingCategory billingCategory,
         boolean activeOnly,
         boolean unpricedOnly,
+        boolean stockedUnpricedOnly,
         int page,
         int pageSize
 ) {
@@ -24,5 +25,10 @@ public record CatalogItemQuery(
     public CatalogItemQuery {
         page = Math.max(0, page);
         pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, pageSize == 0 ? DEFAULT_PAGE_SIZE : pageSize));
+    }
+
+    public CatalogItemQuery(String query, CatalogItemType type, CatalogBillingCategory billingCategory,
+                            boolean activeOnly, boolean unpricedOnly, int page, int pageSize) {
+        this(query, type, billingCategory, activeOnly, unpricedOnly, false, page, pageSize);
     }
 }

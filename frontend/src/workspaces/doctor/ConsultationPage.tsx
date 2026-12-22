@@ -50,6 +50,7 @@ import { fetchVisitSummaries } from '../../shared/api/presence';
 import { searchPriceCatalog, type PriceCatalogItemResponse } from '../../shared/api/priceCatalog';
 import { placePrescription, type PrescriptionFrequency } from '../../shared/api/prescriptions';
 import { fetchMedicinePackaging } from '../../shared/api/medicinePackaging';
+import { fetchMedicineSupplyRule } from '../../shared/api/medicineSupplyRules';
 import { fetchMedicineRoutes } from '../../shared/api/medicineRoutes';
 import { automaticSupply, dosageForm, dosageFormLabel, isAutomaticForm, isLiquidOralForm } from './prescriptionQuantity';
 import { fetchCurrentStock, type CurrentStockResponse } from '../../shared/api/stockReports';
@@ -1690,8 +1691,10 @@ interface DraftRxLine {
   item: ItemSearchResultResponse;
   priceMinor: number | null;
   quantity: number;
+  treatmentQuantity: number;
   requestedQuantity: number;
   requestedUnit: string;
+  supplyMode: 'PILL' | 'PACK';
   dosageInstructions: string;
   route: string;
   doseAmount?: number;
@@ -1734,6 +1737,7 @@ export function PrescriptionTab({
   const priceSearchRequestId = useRef(0);
   const [pending, setPending] = useState<ItemSearchResultResponse | null>(null);
   const [priceMinor, setPriceMinor] = useState<number | null>(null);
+  const [supplyMode, setSupplyMode] = useState<'PILL' | 'PACK'>('PILL');
   const [wholeQuantity, setWholeQuantity] = useState(1);
   const [quantityPerDose, setQuantityPerDose] = useState(1);
   const [doseUnit, setDoseUnit] = useState('');
@@ -1748,6 +1752,18 @@ export function PrescriptionTab({
     queryFn: () => fetchMedicinePackaging(pending?.id as string, accessToken as string),
     enabled: Boolean(pending?.id && accessToken && !isAutomaticForm(pending.form)),
   });
+  const { data: sellingRules = [], isLoading: ruleLoading, isError: ruleError } = useQuery({
+    queryKey: ['medicine-supply-rule', pending?.id],
+    queryFn: () => fetchMedicineSupplyRule(pending?.id as string, accessToken as string),
+    enabled: Boolean(pending?.id && accessToken),
+  });
+  const sellingRule = sellingRules[0];
+  const effectiveSupplyMode = sellingRule?.mode === 'PACK_ONLY' ? 'PACK' : supplyMode;
+  const { data: packQuote = [] } = useQuery({ queryKey: ['medicine-pack-price', sellingRule?.packServiceCode, encounterId],
+    queryFn: () => searchPriceCatalog(sellingRule?.packServiceCode as string, encounterId, accessToken as string),
+    enabled: Boolean(sellingRule?.packServiceCode && accessToken),
+  });
+  const packPriceMinor = packQuote.find(row => row.code === sellingRule?.packServiceCode)?.priceMinor ?? null;
   const { data: routeConfiguration, isLoading: routesLoading, isError: routesError } = useQuery({
     queryKey: ['medicine-routes', pending?.id],
     queryFn: () => fetchMedicineRoutes(pending?.id as string, accessToken as string),
@@ -1796,10 +1812,16 @@ export function PrescriptionTab({
   const selectedPackage = approvedPackages.find(p => p.status === 'APPROVED' && p.unit === supplyUnit);
   const packageFactor = automatic || supplyUnit === baseUnit ? 1 : selectedPackage?.factor ?? 0;
   const computedQuantity = decimalQuantity(requestedQuantity * packageFactor) ?? 0;
+  const suppliedQuantity = effectiveSupplyMode === 'PACK' && sellingRule
+    ? Math.ceil(computedQuantity / sellingRule.factor) * sellingRule.factor : computedQuantity;
+  const chargeMinor = effectiveSupplyMode === 'PACK' && sellingRule && packPriceMinor != null
+    ? Math.ceil(computedQuantity / sellingRule.factor) * packPriceMinor
+    : priceMinor == null ? null : computedQuantity * priceMinor;
   const overCeiling = requestedQuantity > QUANTITY_SANITY_CEILING;
 
   function addLine() {
-    if (!pending || stockStatus(pending.id).reason || injectionNeedsSetup || routesLoading || routesError || (!automatic && (packagingLoading || packagingError))
+    if (!pending || stockStatus(pending.id).reason || injectionNeedsSetup || routesLoading || routesError || ruleLoading || ruleError || (!automatic && (packagingLoading || packagingError))
+      || (effectiveSupplyMode === 'PACK' && (!sellingRule || packPriceMinor == null))
       || decimalQuantity(computedQuantity) == null || computedQuantity <= 0
       || decimalQuantity(requestedQuantity) == null || (automatic && !Number.isSafeInteger(requestedQuantity)) || requestedQuantity <= 0 || !requestedUnit
       || !Number.isFinite(quantityPerDose) || quantityPerDose <= 0 || (automatic && !Number.isInteger(quantityPerDose))
@@ -1811,10 +1833,12 @@ export function PrescriptionTab({
       {
         key: `${pending.id}-${Date.now()}`,
         item: pending,
-        priceMinor,
-        quantity: computedQuantity,
+        priceMinor: chargeMinor == null ? null : chargeMinor / suppliedQuantity,
+        quantity: suppliedQuantity,
+        treatmentQuantity: computedQuantity,
         requestedQuantity,
         requestedUnit,
+        supplyMode: effectiveSupplyMode,
         dosageInstructions: dosageInstructions || `${quantityPerDose} ${doseUnit} ${route}, ${frequency}${frequency === 'STAT' ? ' once' : frequency === 'PRN' ? ' as needed' : ` for ${durationDays} days`}`,
         route,
         doseAmount: quantityPerDose,
@@ -1851,9 +1875,10 @@ export function PrescriptionTab({
           {
             encounterId,
             itemId: line.item.id as string,
-            quantityPrescribed: line.quantity,
+            quantityPrescribed: line.treatmentQuantity,
             requestedQuantity: line.requestedQuantity,
             requestedUnit: line.requestedUnit,
+            supplyMode: line.supplyMode,
             dosageInstructions: line.dosageInstructions,
             route: line.route,
             doseAmount: line.doseAmount,
@@ -1919,6 +1944,7 @@ export function PrescriptionTab({
           onSelect={(o) => {
             setPending(o);
             setPriceMinor(latestPriceByCode.current[o.code as string]?.priceMinor ?? null);
+            setSupplyMode('PILL');
             setSupplyUnit('');
             const form = dosageForm(o.form);
             const topical = form === 'CREAM' || form === 'GEL' || form === 'LOTION' || form === 'PASTE';
@@ -1945,6 +1971,7 @@ export function PrescriptionTab({
           {dosageForm(pending.form) === 'INJECTION' && <p role="note">Verify the dose and route against this product’s concentration and presentation before prescribing.</p>}
           {injectionNeedsSetup && !routesLoading && <p role="alert" className="field-error">Injection prescribing requires a recorded concentration and approved product routes in the catalogue.</p>}
           {(routesError || packagingError) && <p role="alert" className="field-error">Could not load this medicine’s approved route or packaging configuration. Try again.</p>}
+          {ruleError && <p role="alert" className="field-error">Could not check this medicine’s selling rule. Try again.</p>}
 
           {patientAge != null && patientAge < 18 && (
             <div style={{ fontSize: 'var(--text-sm)', color: 'var(--info)', marginBottom: 'var(--space-2)' }}>
@@ -1990,6 +2017,13 @@ export function PrescriptionTab({
           </FormRow>
           <h3>Quantity to Dispense</h3>
           <p>Supply the pharmacist must issue; separate from the dose administered each time.</p>
+          {sellingRule && <FormRow label="Supply as">
+            <select className="clinical-control" value={effectiveSupplyMode} disabled={sellingRule.mode === 'PACK_ONLY'}
+              onChange={event => setSupplyMode(event.target.value as 'PILL' | 'PACK')} style={fieldStyle}>
+              {sellingRule.mode === 'PILLS_OR_PACKS' && <option value="PILL">Individual {baseUnit}</option>}
+              <option value="PACK">Full {sellingRule.unit}</option>
+            </select>
+          </FormRow>}
           {automatic && !explicitSupply ? (
             <p><strong>{calculated ?? 'Enter a valid whole dose and duration'} {baseUnit}</strong> (Auto-calculated)</p>
           ) : <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
@@ -2006,9 +2040,11 @@ export function PrescriptionTab({
             </FormRow>}
           </div>}
           {!automatic && requestedUnit && <p>Base inventory quantity: {computedQuantity} {baseUnit}</p>}
+          {effectiveSupplyMode === 'PACK' && sellingRule && <p>Clinical treatment: {computedQuantity} {baseUnit}. Supply: {suppliedQuantity} {baseUnit} ({suppliedQuantity / sellingRule.factor} {sellingRule.unit}).</p>}
+          <p>Charge before payment: {chargeMinor == null ? 'Price not assigned for this supply unit' : formatMoney(chargeMinor, 'TZS')}</p>
           {overCeiling && <p className="field-error">Dispensing quantity looks unusually high — double-check before adding.</p>}
 
-          <button type="button" className="btn btn-primary" onClick={addLine} disabled={overCeiling || !!stockStatus(pending.id).reason || injectionNeedsSetup || routesLoading || routesError || (!automatic && (packagingLoading || packagingError)) || computedQuantity <= 0 || !requestedUnit || !doseUnit.trim() || !route.trim() || (frequency === 'OTHER' && !dosageInstructions.trim()) || (approvedRoutes.length > 0 && !approvedRoutes.includes(route.toUpperCase()))} style={{ marginTop: 'var(--space-2)' }}>
+          <button type="button" className="btn btn-primary" onClick={addLine} disabled={overCeiling || !!stockStatus(pending.id).reason || injectionNeedsSetup || routesLoading || routesError || ruleLoading || ruleError || chargeMinor == null || (!automatic && (packagingLoading || packagingError)) || computedQuantity <= 0 || !requestedUnit || !doseUnit.trim() || !route.trim() || (frequency === 'OTHER' && !dosageInstructions.trim()) || (approvedRoutes.length > 0 && !approvedRoutes.includes(route.toUpperCase()))} style={{ marginTop: 'var(--space-2)' }}>
             Add to prescription
           </button>
           <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', marginTop: 'var(--space-2)' }}>

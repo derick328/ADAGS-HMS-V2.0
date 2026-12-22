@@ -206,6 +206,37 @@ public class JdbcCatalogItemLookup implements CatalogItemLookupPort {
                     + "WHERE price.service_item_id = si.id AND cash.payer_category = 'CASH' "
                     + "AND price.valid_to IS NULL) ");
         }
+        if (query.stockedUnpricedOnly()) {
+            where.append(" AND si.type = 'PHARMACY' AND si.is_active = TRUE "
+                    + " AND NOT EXISTS (SELECT 1 FROM price_list_entry price "
+                    + " JOIN price_list cash ON cash.id = price.price_list_id "
+                    + " WHERE price.service_item_id = si.id AND cash.payer_category = 'CASH' "
+                    + " AND price.valid_to IS NULL) "
+                    + " AND (EXISTS (SELECT 1 FROM item i "
+                    + " JOIN stock_balance sb ON sb.item_id = i.id "
+                    + " JOIN stock_batch b ON b.id = sb.batch_id "
+                    + " JOIN store s ON s.id = sb.store_id "
+                    + " WHERE i.code = si.code AND i.active = TRUE AND sb.quantity > 0 "
+                    + " AND s.type = 'MAIN_PHARMACY' AND s.active = TRUE "
+                    + " AND i.regulatory_schedule <> 'CONTROLLED' "
+                    + " AND b.status = 'ACTIVE' AND "
+                    + " (b.expiry_date IS NULL OR b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date)) "
+                    + " OR EXISTS (SELECT 1 FROM medicine_supply_rule r "
+                    + " JOIN medicine_packaging p ON p.id=r.packaging_id "
+                    + " JOIN item i ON i.id=r.item_id "
+                    + " JOIN stock_balance sb ON sb.item_id=i.id "
+                    + " JOIN stock_batch b ON b.id=sb.batch_id "
+                    + " LEFT JOIN stock_receipt_line l ON l.id=b.receipt_line_id "
+                    + " JOIN store s ON s.id=sb.store_id "
+                    + " WHERE r.pack_service_code=si.code AND r.status='APPROVED' "
+                    + " AND i.active=TRUE AND i.regulatory_schedule<>'CONTROLLED' "
+                    + " AND s.type='MAIN_PHARMACY' AND s.active=TRUE "
+                    + " AND sb.quantity>0 AND b.status='ACTIVE' "
+                    + " AND (l.packaging_id IS NULL OR l.packaging_id=r.packaging_id) "
+                    + " AND (b.expiry_date IS NULL OR b.expiry_date > (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date) "
+                    + " GROUP BY COALESCE(b.receipt_line_id,b.id), p.quantity_in_base_units "
+                    + " HAVING SUM(sb.quantity)>=p.quantity_in_base_units)) ");
+        }
         if (query.query() != null && !query.query().isBlank()) {
             // Admin browse: match against name, the effective storage
             // code, AND the raw source code — so a search for "DIS0001"

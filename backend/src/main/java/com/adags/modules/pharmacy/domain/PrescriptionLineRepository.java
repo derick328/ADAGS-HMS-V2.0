@@ -10,6 +10,10 @@ public interface PrescriptionLineRepository {
 
     java.util.Optional<PrescriptionUnitSnapshot> findUnitSnapshot(java.util.UUID prescriptionLineId);
 
+    record SupplyTerms(double treatmentQuantity, String mode, UUID packagingId) {}
+
+    Optional<SupplyTerms> findSupplyTerms(UUID prescriptionLineId);
+
     PrescriptionLine insert(PrescriptionLine line);
 
     Optional<PrescriptionLine> findById(UUID id);

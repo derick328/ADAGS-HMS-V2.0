@@ -37,4 +37,46 @@ public final class FefoAllocator {
         }
         return result;
     }
+
+    /** FEFO allocation that takes intact packages from each batch. */
+    public static List<BatchAllocation> allocateFullPacks(UUID itemId, List<BatchAvailability> batchesByExpiry,
+                                                           double quantity, double packSize) {
+        return allocateFullPacks(itemId, batchesByExpiry, quantity, packSize, java.util.Map.of());
+    }
+
+    /** Cost tranches from one receipt share a physical package boundary. */
+    public static List<BatchAllocation> allocateFullPacks(UUID itemId, List<BatchAvailability> batchesByExpiry,
+                                                           double quantity, double packSize,
+                                                           java.util.Map<UUID, UUID> groupByBatch) {
+        if (quantity <= 0 || !com.adags.shared.kernel.DecimalQuantity.multiple(quantity, packSize))
+            throw new IllegalArgumentException("Requested supply must be a whole number of packs");
+        List<BatchAllocation> result = new ArrayList<>();
+        double remaining = quantity;
+        java.util.Map<UUID, List<BatchAvailability>> groups = new java.util.LinkedHashMap<>();
+        for (BatchAvailability batch : batchesByExpiry) {
+            groups.computeIfAbsent(groupByBatch.getOrDefault(batch.batchId(), batch.batchId()),
+                    ignored -> new ArrayList<>()).add(batch);
+        }
+        for (List<BatchAvailability> group : groups.values()) {
+            if (remaining <= 0) break;
+            double available = group.stream().mapToDouble(BatchAvailability::quantityAvailable).sum();
+            double fullPacks = java.math.BigDecimal.valueOf(available)
+                    .divideToIntegralValue(java.math.BigDecimal.valueOf(packSize)).doubleValue();
+            double take = Math.min(remaining, com.adags.shared.kernel.DecimalQuantity.multiply(fullPacks, packSize));
+            if (take > 0) {
+                double groupRemainder = take;
+                for (BatchAvailability batch : group) {
+                    if (groupRemainder <= 0) break;
+                    double batchTake = Math.min(groupRemainder, batch.quantityAvailable());
+                    if (batchTake > 0) {
+                        result.add(new BatchAllocation(batch.batchId(), batchTake));
+                        groupRemainder = com.adags.shared.kernel.DecimalQuantity.subtract(groupRemainder, batchTake);
+                    }
+                }
+                remaining = com.adags.shared.kernel.DecimalQuantity.subtract(remaining, take);
+            }
+        }
+        if (remaining > 0) throw new InsufficientBatchStockException(itemId, quantity, quantity - remaining);
+        return result;
+    }
 }

@@ -57,4 +57,34 @@ class FefoAllocatorTest {
         assertThatThrownBy(() -> FefoAllocator.allocate(UUID.randomUUID(), List.of(), 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void allocatesOnlyIntactPacksFromEachBatch() {
+        UUID itemId = UUID.randomUUID();
+        UUID early = UUID.randomUUID();
+        UUID later = UUID.randomUUID();
+        List<BatchAvailability> batches = List.of(
+                new BatchAvailability(early, itemId, "A", LocalDate.now().plusMonths(1), 5),
+                new BatchAvailability(later, itemId, "B", LocalDate.now().plusMonths(2), 4));
+
+        assertThat(FefoAllocator.allocateFullPacks(itemId, batches, 6, 3))
+                .containsExactly(new BatchAllocation(early, 3), new BatchAllocation(later, 3));
+        assertThatThrownBy(() -> FefoAllocator.allocateFullPacks(itemId, batches, 9, 3))
+                .isInstanceOf(InsufficientBatchStockException.class);
+    }
+
+    @Test
+    void combinesCostTranchesFromOneReceiptIntoAFullPack() {
+        UUID itemId = UUID.randomUUID();
+        UUID receipt = UUID.randomUUID();
+        UUID lowCost = UUID.randomUUID();
+        UUID highCost = UUID.randomUUID();
+        List<BatchAvailability> tranches = List.of(
+                new BatchAvailability(lowCost, itemId, "A", LocalDate.now().plusMonths(1), 2),
+                new BatchAvailability(highCost, itemId, "A", LocalDate.now().plusMonths(1), 1));
+
+        assertThat(FefoAllocator.allocateFullPacks(itemId, tranches, 3, 3,
+                java.util.Map.of(lowCost, receipt, highCost, receipt)))
+                .containsExactly(new BatchAllocation(lowCost, 2), new BatchAllocation(highCost, 1));
+    }
 }

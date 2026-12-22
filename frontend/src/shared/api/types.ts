@@ -1344,6 +1344,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medicine-supply-rules/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["medicineSupplyRuleForItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicine-supply-rules/items/{itemId}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["proposeMedicineSupplyRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicine-supply-rules/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pendingMedicineSupplyRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicine-supply-rules/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveMedicineSupplyRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicine-supply-rules/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rejectMedicineSupplyRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medicine-packaging/{id}/reject": {
         parameters: {
             query?: never;
@@ -7065,6 +7145,8 @@ export interface components {
             /** Format: double */
             requestedQuantity?: number;
             requestedUnit?: string;
+            /** @enum {string} */
+            supplyMode?: "PILL" | "PACK";
         };
         CreateVisitRequest: {
             /** Format: uuid */
@@ -7119,6 +7201,8 @@ export interface components {
             /** Format: double */
             requestedQuantity?: number;
             requestedUnit?: string;
+            /** @enum {string} */
+            supplyMode?: "PILL" | "PACK";
             pregnancyStatus?: string;
         };
         VisitOrderLine: {
@@ -7129,6 +7213,8 @@ export interface components {
             itemName?: string;
             /** Format: double */
             quantityPrescribed?: number;
+            /** Format: double */
+            treatmentQuantity?: number;
             /** Format: double */
             quantityDispensed?: number;
             status?: string;
@@ -7408,6 +7494,30 @@ export interface components {
             concentration?: string;
         };
         RejectRequest: {
+            reason: string;
+        };
+        MedicineSupplyRule: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: uuid */
+            packagingId?: string;
+            unit?: string;
+            /** Format: double */
+            factor?: number;
+            /** @enum {string} */
+            mode?: "PACK_ONLY" | "PILLS_OR_PACKS";
+            status?: string;
+            packServiceCode?: string;
+            reason?: string;
+        };
+        MedicineSupplyRuleProposal: {
+            /** Format: uuid */
+            packagingId: string;
+            /** @enum {string} */
+            mode: "PACK_ONLY" | "PILLS_OR_PACKS";
             reason: string;
         };
         Packaging: {
@@ -9428,6 +9538,8 @@ export interface components {
             itemName?: string;
             /** Format: double */
             quantityPrescribed?: number;
+            /** Format: double */
+            treatmentQuantity?: number;
             /** Format: uuid */
             prescribedBy?: string;
             /** Format: date-time */
@@ -9490,6 +9602,9 @@ export interface components {
             baseUnit?: string;
             dosageForm?: string;
             productStrength?: string;
+            /** Format: double */
+            treatmentQuantity?: number;
+            supplyMode?: string;
         };
         ItemSummaryResponse: {
             /** Format: uuid */
@@ -13638,6 +13753,129 @@ export interface operations {
             };
         };
     };
+    medicineSupplyRuleForItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved selling rule, or an empty list for per-unit default */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSupplyRule"][];
+                };
+            };
+        };
+    };
+    proposeMedicineSupplyRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicineSupplyRuleProposal"];
+            };
+        };
+        responses: {
+            /** @description Proposed selling rule */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSupplyRule"];
+                };
+            };
+        };
+    };
+    pendingMedicineSupplyRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending selling rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSupplyRule"][];
+                };
+            };
+        };
+    };
+    approveMedicineSupplyRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode?: "PACK_ONLY" | "PILLS_OR_PACKS";
+                };
+            };
+        };
+        responses: {
+            /** @description Approved selling rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSupplyRule"];
+                };
+            };
+        };
+    };
+    rejectMedicineSupplyRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     reject: {
         parameters: {
             query?: never;
@@ -16222,6 +16460,7 @@ export interface operations {
                 billingCategory?: "SURGICAL_CHARGES" | "MEDICINES_AND_CONSUMABLES" | "DIAGNOSTIC_EXAMINATIONS" | "PROCEDURAL_CHARGES" | "INPATIENT_CHARGES" | "REGISTRATION_CONSULTATION_CHARGES" | "OTHER_CHARGES" | "ADVANCE_PAYMENT";
                 activeOnly?: boolean;
                 unpricedOnly?: boolean;
+                stockedUnpricedOnly?: boolean;
                 page?: number;
                 pageSize?: number;
             };

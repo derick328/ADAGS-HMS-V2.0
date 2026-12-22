@@ -88,7 +88,7 @@ function UnpricedStockView() {
     <TableShell isLoading={isLoading} isError={isError} onRetry={() => void refetch()}
       isEmpty={rows.length === 0} emptyMessage="No unpriced items in available stock.">
       <thead><tr><th>Item</th><th>Strength</th><th>Form</th><th>Available quantity</th></tr></thead>
-      <tbody>{rows.map((row) => <tr key={row.itemId}>
+      <tbody>{rows.map((row) => <tr key={row.itemCode}>
         <td>{row.itemName} <span style={{ color: 'var(--text-muted)' }}>· {row.itemCode}</span></td>
         <td>{row.strength ?? '—'}</td><td>{row.form ?? '—'}</td>
         <td className="tabular">{row.availableQuantity} {row.baseUnit}</td>

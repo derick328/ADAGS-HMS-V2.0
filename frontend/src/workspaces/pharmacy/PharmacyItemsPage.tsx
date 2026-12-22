@@ -18,6 +18,7 @@ import { usePermission } from '../../shared/auth/usePermission';
 import { fetchMedicinePackaging, fetchMedicinePackagingCatalogue, proposeMedicinePackaging,
   type PackagingConfigurationFilter, type MedicinePackaging, type MedicinePackagingCatalogueItem } from '../../shared/api/medicinePackaging';
 import { ApiError } from '../../shared/api/client';
+import { fetchMedicineSupplyRule, proposeMedicineSupplyRule, type MedicineSupplyRule } from '../../shared/api/medicineSupplyRules';
 import './StockInPage.css';
 
 type Tab = 'overview' | 'newItem' | 'priceChange' | 'packaging';
@@ -162,12 +163,21 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
   const [unitsPerBlister, setUnitsPerBlister] = useState(edit?.pack.unitsPerBlister != null ? String(edit.pack.unitsPerBlister) : '');
   const [canSplit, setCanSplit] = useState(edit?.pack.canSplit ?? true);
   const [error, setError] = useState('');
+  const [salePackagingId, setSalePackagingId] = useState('');
+  const [saleMode, setSaleMode] = useState<MedicineSupplyRule['mode']>('PACK_ONLY');
+  const [saleReason, setSaleReason] = useState('');
   const presentationNeedsApproval = !!item &&
     (selectedForm !== (dosageForm(item.form) ?? '') || correctedBaseUnit.trim().toUpperCase() !== item.unit?.trim().toUpperCase());
   const displayBaseUnit = presentationNeedsApproval ? correctedBaseUnit.trim() || 'base units' : item?.unit ?? 'base units';
   const { data: approved } = useQuery({ queryKey: ['medicine-packaging', item?.id],
     queryFn: () => fetchMedicinePackaging(item?.id as string, accessToken as string),
     enabled: item?.id != null && accessToken != null });
+  const { data: sellingRule } = useQuery({ queryKey: ['medicine-supply-rule', item?.id],
+    queryFn: () => fetchMedicineSupplyRule(item?.id as string, accessToken as string),
+    enabled: item?.id != null && accessToken != null });
+  const submitSellingRule = useMutation({ mutationFn: () => proposeMedicineSupplyRule(
+    item?.id as string, salePackagingId, saleMode, saleReason, accessToken as string),
+    onSuccess: () => { setSaleReason(''); queryClient.invalidateQueries({ queryKey: ['medicine-supply-rule'] }); } });
   const blisterTotal = Number(blistersPerPack) * Number(unitsPerBlister);
   const submit = useMutation({ mutationFn: () => proposeMedicinePackaging(item?.id as string,
     presentation === 'BLISTER_PACK'
@@ -287,6 +297,25 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
       if (invalidOther) { setError('Enter a package name and a positive quantity with up to six decimal places per package.'); return; }
       setError(''); submit.mutate();
     }}>{edit ? 'Save edited packaging' : 'Save packaging'}</button>
+    {item && <section>
+      <h4>How this medicine is sold</h4>
+      <p>Without an approved selling rule, each {item.unit} is priced individually. Packaging alone does not change the patient's charge.</p>
+      {sellingRule?.[0] && <p>Approved: {sellingRule[0].mode === 'PACK_ONLY' ? 'Full packs only' : 'Pills or full packs'} · {sellingRule[0].unit}</p>}
+      <form onSubmit={event => { event.preventDefault(); if (salePackagingId && saleReason.trim()) submitSellingRule.mutate(); }}>
+        <label>Pack size <select className="clinical-control" value={salePackagingId} onChange={event => setSalePackagingId(event.target.value)} required>
+          <option value="">Choose approved pack</option>
+          {(approved ?? []).filter(pack => pack.status === 'APPROVED' && pack.factor > 1).map(pack =>
+            <option key={pack.id} value={pack.id as string}>{pack.unit} · {pack.factor} {item.unit}</option>)}
+        </select></label>
+        <label>Dispensing rule <select className="clinical-control" value={saleMode} onChange={event => setSaleMode(event.target.value as MedicineSupplyRule['mode'])}>
+          <option value="PACK_ONLY">Full packs only</option><option value="PILLS_OR_PACKS">Pills or full packs</option>
+        </select></label>
+        <label>Reason <input className="clinical-control" value={saleReason} onChange={event => setSaleReason(event.target.value)} required /></label>
+        <button type="submit" className="btn btn-secondary" disabled={!salePackagingId || !saleReason.trim() || submitSellingRule.isPending}>Propose selling rule</button>
+        {submitSellingRule.isSuccess && <p role="status">Selling rule submitted for admin approval.</p>}
+        {submitSellingRule.isError && <p role="alert" className="field-error">Could not submit selling rule.</p>}
+      </form>
+    </section>}
   </div>;
 }
 

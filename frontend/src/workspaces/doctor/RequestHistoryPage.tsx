@@ -77,7 +77,7 @@ export function RequestHistoryPage() {
       id: r.prescriptionLineId as string,
       type: 'RX' as const,
       patientId: r.patientId as string,
-      label: `${r.itemName ?? r.itemCode ?? 'Drug'} × ${r.quantityPrescribed}`,
+      label: `${r.itemName ?? r.itemCode ?? 'Drug'} · treatment ${r.treatmentQuantity ?? r.quantityPrescribed}, supply ${r.quantityPrescribed}`,
       status: r.status as string,
       occurredAt: r.prescribedAt,
       prescription: r,

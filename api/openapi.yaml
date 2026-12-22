@@ -2414,6 +2414,92 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RouteConfiguration"
+  /api/medicine-supply-rules/items/{itemId}:
+    get:
+      operationId: medicineSupplyRuleForItem
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Approved selling rule, or an empty list for per-unit default
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MedicineSupplyRule' }
+  /api/medicine-supply-rules/items/{itemId}/proposals:
+    post:
+      operationId: proposeMedicineSupplyRule
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MedicineSupplyRuleProposal' }
+      responses:
+        '201':
+          description: Proposed selling rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MedicineSupplyRule' }
+  /api/medicine-supply-rules/pending:
+    get:
+      operationId: pendingMedicineSupplyRules
+      responses:
+        '200':
+          description: Pending selling rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MedicineSupplyRule' }
+  /api/medicine-supply-rules/{id}/approve:
+    post:
+      operationId: approveMedicineSupplyRule
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode: { type: string, enum: [PACK_ONLY, PILLS_OR_PACKS] }
+      responses:
+        '200':
+          description: Approved selling rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MedicineSupplyRule' }
+  /api/medicine-supply-rules/{id}/reject:
+    post:
+      operationId: rejectMedicineSupplyRule
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        '200': { description: Rejected }
   /api/medicine-packaging/{id}/reject:
     post:
       tags:
@@ -4881,6 +4967,12 @@ paths:
           type: boolean
           default: true
       - name: unpricedOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: stockedUnpricedOnly
         in: query
         required: false
         schema:
@@ -11424,6 +11516,9 @@ components:
           format: double
         requestedUnit:
           type: string
+        supplyMode:
+          type: string
+          enum: [PILL, PACK]
     CreateVisitRequest:
       required:
       - facilityId
@@ -11529,6 +11624,9 @@ components:
           format: double
         requestedUnit:
           type: string
+        supplyMode:
+          type: string
+          enum: [PILL, PACK]
         pregnancyStatus:
           type: string
     VisitOrderLine:
@@ -11543,6 +11641,9 @@ components:
         itemName:
           type: string
         quantityPrescribed:
+          type: number
+          format: double
+        treatmentQuantity:
           type: number
           format: double
         quantityDispensed:
@@ -12133,6 +12234,26 @@ components:
       properties:
         reason:
           type: string
+    MedicineSupplyRule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        itemId: { type: string, format: uuid }
+        itemName: { type: string }
+        packagingId: { type: string, format: uuid }
+        unit: { type: string }
+        factor: { type: number, format: double }
+        mode: { type: string, enum: [PACK_ONLY, PILLS_OR_PACKS] }
+        status: { type: string }
+        packServiceCode: { type: string }
+        reason: { type: string }
+    MedicineSupplyRuleProposal:
+      type: object
+      required: [packagingId, mode, reason]
+      properties:
+        packagingId: { type: string, format: uuid }
+        mode: { type: string, enum: [PACK_ONLY, PILLS_OR_PACKS] }
+        reason: { type: string }
     Packaging:
       type: object
       properties:
@@ -15992,6 +16113,9 @@ components:
         quantityPrescribed:
           type: number
           format: double
+        treatmentQuantity:
+          type: number
+          format: double
         prescribedBy:
           type: string
           format: uuid
@@ -16107,6 +16231,11 @@ components:
         dosageForm:
           type: string
         productStrength:
+          type: string
+        treatmentQuantity:
+          type: number
+          format: double
+        supplyMode:
           type: string
     ItemSummaryResponse:
       type: object

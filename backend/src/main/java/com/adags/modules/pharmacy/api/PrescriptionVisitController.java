@@ -73,8 +73,8 @@ public class PrescriptionVisitController {
                                          @NotBlank String route, Double doseAmount, String doseUnit,
                                          com.adags.modules.pharmacy.domain.PrescriptionFrequency frequency,
                                          Integer durationDays, Double requestedQuantity, String requestedUnit,
-                                         String pregnancyStatus) {}
-    public record VisitOrderLine(UUID id, UUID itemId, String itemName, double quantityPrescribed,
+                                         String pregnancyStatus, String supplyMode) {}
+    public record VisitOrderLine(UUID id, UUID itemId, String itemName, double quantityPrescribed, double treatmentQuantity,
                                  double quantityDispensed, String status, UUID invoiceLineId) {}
     public record DeclineRequest(@NotBlank String reason) {}
     public record AllowlistItem(UUID itemId, String itemName, String schedule, boolean enabled, String reason) {}
@@ -274,7 +274,7 @@ public class PrescriptionVisitController {
         var command = new PlacePrescriptionCommand(null, body.itemId(), body.quantityPrescribed(),
                 body.dosageInstructions(), false, actor.userId(), body.route(),
                 body.doseAmount(), body.doseUnit(), body.frequency(), body.durationDays(),
-                body.requestedQuantity(), body.requestedUnit());
+                body.requestedQuantity(), body.requestedUnit(), body.supplyMode());
         PrescriptionLine line = prescriptions.placeVisitOrder(command, id, visit.patientId(), visit.facilityId(),
                 direct ? PrescriptionSource.DIRECT_SUPPLY : PrescriptionSource.EXTERNAL_DOCUMENT,
                 direct ? body.pregnancyStatus()
@@ -290,12 +290,14 @@ public class PrescriptionVisitController {
     public List<VisitOrderLine> orders(@PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
         get(id, actor);
         return jdbc.query("""
-                SELECT l.id,l.item_id,i.name AS item_name,l.quantity_prescribed,l.quantity_dispensed,l.status,l.invoice_line_id
+                SELECT l.id,l.item_id,i.name AS item_name,l.quantity_prescribed,
+                       COALESCE(l.treatment_quantity,l.quantity_prescribed) AS treatment_quantity,
+                       l.quantity_dispensed,l.status,l.invoice_line_id
                 FROM prescription_order o JOIN prescription_line l ON l.prescription_order_id=o.id
                 LEFT JOIN item i ON i.id=l.item_id WHERE o.prescription_visit_id=:id ORDER BY l.created_at
                 """, new MapSqlParameterSource("id", id), (rs,row) -> new VisitOrderLine(
                 (UUID) rs.getObject("id"), (UUID) rs.getObject("item_id"), rs.getString("item_name"),
-                rs.getDouble("quantity_prescribed"), rs.getDouble("quantity_dispensed"), rs.getString("status"),
+                rs.getDouble("quantity_prescribed"), rs.getDouble("treatment_quantity"), rs.getDouble("quantity_dispensed"), rs.getString("status"),
                 (UUID) rs.getObject("invoice_line_id")));
     }
 
@@ -312,11 +314,13 @@ public class PrescriptionVisitController {
 
     private VisitOrderLine line(UUID id) {
         return jdbc.query("""
-                SELECT l.id,l.item_id,i.name AS item_name,l.quantity_prescribed,l.quantity_dispensed,l.status,l.invoice_line_id
+                SELECT l.id,l.item_id,i.name AS item_name,l.quantity_prescribed,
+                       COALESCE(l.treatment_quantity,l.quantity_prescribed) AS treatment_quantity,
+                       l.quantity_dispensed,l.status,l.invoice_line_id
                 FROM prescription_line l LEFT JOIN item i ON i.id=l.item_id WHERE l.id=:id
                 """, new MapSqlParameterSource("id", id), (rs,row) -> new VisitOrderLine(
                 (UUID) rs.getObject("id"), (UUID) rs.getObject("item_id"), rs.getString("item_name"),
-                rs.getDouble("quantity_prescribed"), rs.getDouble("quantity_dispensed"), rs.getString("status"),
+                rs.getDouble("quantity_prescribed"), rs.getDouble("treatment_quantity"), rs.getDouble("quantity_dispensed"), rs.getString("status"),
                 (UUID) rs.getObject("invoice_line_id"))).getFirst();
     }
 

@@ -6,6 +6,8 @@ import com.adags.modules.encounters.EncounterFacade;
 import com.adags.modules.inpatient.InpatientFacade;
 import com.adags.modules.inventory.InventoryFacade;
 import com.adags.modules.pharmacy.domain.ItemNotDispensableException;
+import com.adags.modules.pharmacy.domain.FefoAllocator;
+import com.adags.modules.pharmacy.infrastructure.MedicinePackBatchReadModel;
 import com.adags.modules.pharmacy.domain.PrescriptionLine;
 import com.adags.modules.pharmacy.domain.PrescriptionLineRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionUnitSnapshot;
@@ -48,6 +50,7 @@ public class PlacePrescriptionService {
     private final ClinicalFacade clinicalFacade;
     private final DomainEventPublisher eventPublisher;
     private final NamedParameterJdbcTemplate jdbc;
+    private final MedicinePackBatchReadModel packBatches;
 
     public PlacePrescriptionService(
             PrescriptionOrderRepository prescriptionOrderRepository,
@@ -58,7 +61,8 @@ public class PlacePrescriptionService {
             InpatientFacade inpatientFacade,
             ClinicalFacade clinicalFacade,
             DomainEventPublisher eventPublisher,
-            NamedParameterJdbcTemplate jdbc
+            NamedParameterJdbcTemplate jdbc,
+            MedicinePackBatchReadModel packBatches
     ) {
         this.prescriptionOrderRepository = prescriptionOrderRepository;
         this.prescriptionLineRepository = prescriptionLineRepository;
@@ -69,6 +73,7 @@ public class PlacePrescriptionService {
         this.clinicalFacade = clinicalFacade;
         this.eventPublisher = eventPublisher;
         this.jdbc = jdbc;
+        this.packBatches = packBatches;
     }
 
     @Transactional
@@ -148,6 +153,34 @@ public class PlacePrescriptionService {
         }
 
         validateQuantityPolicy(item, command, requestedQuantity, requestedUnit);
+        record SupplyRule(UUID packagingId, String unit, double factor, String mode, String code) {}
+        var activeRules = jdbc.query("""
+                SELECT r.packaging_id, p.packaging_unit, p.quantity_in_base_units, r.mode, r.pack_service_code
+                FROM medicine_supply_rule r JOIN medicine_packaging p ON p.id=r.packaging_id
+                WHERE r.item_id=:item AND r.status='APPROVED'
+                """, new MapSqlParameterSource("item", command.itemId()), (rs, n) ->
+                new SupplyRule((UUID) rs.getObject(1), rs.getString(2), rs.getDouble(3),
+                        rs.getString(4), rs.getString(5)));
+        SupplyRule rule = activeRules.isEmpty() ? null : activeRules.getFirst();
+        String supplyMode = command.supplyMode() == null
+                ? rule != null && "PACK_ONLY".equals(rule.mode()) ? "PACK" : "PILL"
+                : command.supplyMode();
+        if (!"PACK".equals(supplyMode) && !"PILL".equals(supplyMode))
+            throw new IllegalArgumentException("Choose pill or pack supply");
+        if ("PACK".equals(supplyMode) && rule == null)
+            throw new IllegalArgumentException("This medicine has no approved pack selling rule");
+        if ("PILL".equals(supplyMode) && rule != null && "PACK_ONLY".equals(rule.mode()))
+            throw new IllegalArgumentException("This medicine must be supplied as a full pack");
+        double supplyBaseQuantity = "PACK".equals(supplyMode)
+                ? roundedPackSupply(command.quantityPrescribed(), rule.factor())
+                : command.quantityPrescribed();
+        double chargeQuantity = "PACK".equals(supplyMode) ? supplyBaseQuantity / rule.factor() : supplyBaseQuantity;
+        String chargeCode = "PACK".equals(supplyMode) ? rule.code() : item.code();
+        if ("PACK".equals(supplyMode)) {
+            packBatches.allocateFullPacks(command.itemId(),
+                    inventoryFacade.findFefoBatches(command.itemId(), facilityId),
+                    supplyBaseQuantity, rule.factor(), rule.packagingId());
+        }
         var approvedRoutes = inventoryFacade.approvedAdministrationRoutes(command.itemId());
         String productStrength = DosageForm.fromCatalogue(item.form()) == DosageForm.INJECTION
                 ? inventoryFacade.productStrength(command.itemId()) : null;
@@ -169,7 +202,7 @@ public class PlacePrescriptionService {
         // a prescription with nothing to gate against.
         UUID invoiceLineId = billingFacade.postServiceCharge(
                 command.encounterId(), patientId, facilityId,
-                payerType, item.code(), command.quantityPrescribed(), PRESCRIPTION_ISSUED_EVENT,
+                payerType, chargeCode, chargeQuantity, PRESCRIPTION_ISSUED_EVENT,
                 prescriptionOrderId, command.prescribedBy());
 
         PrescriptionOrder order = (source == PrescriptionSource.ENCOUNTER
@@ -181,11 +214,22 @@ public class PlacePrescriptionService {
         PrescriptionOrder savedOrder = prescriptionOrderRepository.insert(order);
 
         PrescriptionLine line = PrescriptionLine.create(savedOrder.id(), command.itemId(),
-                command.quantityPrescribed(), command.dosageInstructions(), invoiceLineId, command.substitutionAllowed(),
+                supplyBaseQuantity, command.dosageInstructions(), invoiceLineId, command.substitutionAllowed(),
                 command.route(), command.doseAmount(), command.doseUnit(), command.frequency(), command.durationDays());
         PrescriptionLine savedLine = prescriptionLineRepository.insert(line);
+        jdbc.update("""
+                UPDATE prescription_line SET treatment_quantity=:treatment, supply_mode=:mode,
+                    supply_packaging_id=:packaging, supply_factor=:factor,
+                    supply_unit_price_minor=(SELECT gross_minor/quantity FROM invoice_line WHERE id=:invoice)
+                WHERE id=:id
+                """, new MapSqlParameterSource().addValue("treatment", command.quantityPrescribed())
+                .addValue("mode", supplyMode).addValue("packaging", rule == null || !"PACK".equals(supplyMode) ? null : rule.packagingId())
+                .addValue("factor", rule == null || !"PACK".equals(supplyMode) ? 1 : rule.factor())
+                .addValue("invoice", invoiceLineId).addValue("id", savedLine.id()));
         prescriptionLineRepository.insertUnitSnapshot(new PrescriptionUnitSnapshot(savedLine.id(),
-                requestedQuantity, requestedUnit, factor, item.unit(), item.form(),
+                "PACK".equals(supplyMode) ? chargeQuantity : requestedQuantity,
+                "PACK".equals(supplyMode) ? rule.unit() : requestedUnit,
+                "PACK".equals(supplyMode) ? rule.factor() : factor, item.unit(), item.form(),
                 productStrength == null ? inventoryFacade.productStrength(command.itemId()) : productStrength));
 
         var event = new java.util.HashMap<String, Object>();
@@ -216,6 +260,15 @@ public class PlacePrescriptionService {
         }
 
         return savedLine;
+    }
+
+    static double roundedPackSupply(double treatmentQuantity, double packFactor) {
+        if (treatmentQuantity <= 0 || packFactor <= 0)
+            throw new IllegalArgumentException("Treatment quantity and pack size must be positive");
+        var packs = java.math.BigDecimal.valueOf(treatmentQuantity).divide(
+                java.math.BigDecimal.valueOf(packFactor), 0, java.math.RoundingMode.CEILING);
+        return com.adags.shared.kernel.DecimalQuantity.require(
+                packs.multiply(java.math.BigDecimal.valueOf(packFactor)).doubleValue());
     }
 
     static void validateQuantityPolicy(ItemSummary item, PlacePrescriptionCommand command,

@@ -20,13 +20,22 @@ public record PlacePrescriptionCommand(
         PrescriptionFrequency frequency,
         Integer durationDays,
         Number requestedQuantity,
-        String requestedUnit
+        String requestedUnit,
+        String supplyMode
 ) {
+    public PlacePrescriptionCommand(UUID encounterId, UUID itemId, double quantityPrescribed,
+            String dosageInstructions, boolean substitutionAllowed, UUID prescribedBy,
+            String route, Double doseAmount, String doseUnit, PrescriptionFrequency frequency,
+            Integer durationDays, Number requestedQuantity, String requestedUnit) {
+        this(encounterId, itemId, quantityPrescribed, dosageInstructions, substitutionAllowed,
+                prescribedBy, route, doseAmount, doseUnit, frequency, durationDays,
+                requestedQuantity, requestedUnit, null);
+    }
     public PlacePrescriptionCommand(UUID encounterId, UUID itemId, double quantityPrescribed,
             String dosageInstructions, boolean substitutionAllowed, UUID prescribedBy,
             String route, Double doseAmount, String doseUnit,
             PrescriptionFrequency frequency, Integer durationDays) {
         this(encounterId, itemId, quantityPrescribed, dosageInstructions, substitutionAllowed,
-                prescribedBy, route, doseAmount, doseUnit, frequency, durationDays, null, null);
+                prescribedBy, route, doseAmount, doseUnit, frequency, durationDays, null, null, null);
     }
 }

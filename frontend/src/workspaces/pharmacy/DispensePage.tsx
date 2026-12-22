@@ -222,6 +222,10 @@ export function DispensePage() {
             {context.dosageForm?.toUpperCase() === 'INJECTION' &&
               <p role="note">Verify dose, concentration, route and product presentation before dispensing.</p>}
             <dl className="clinical-grid">
+              {context.supplyMode === 'PACK' && <div>
+                <dt style={{ color: 'var(--text-muted)' }}>Clinical treatment quantity</dt>
+                <dd style={{ margin: 0 }}>{context.treatmentQuantity} {context.baseUnit ?? context.item?.unit}. Supply the full prescribed pack quantity below.</dd>
+              </div>}
               <div>
                 <dt style={{ color: 'var(--text-muted)' }}>Prescribed quantity to dispense</dt>
                 <dd style={{ margin: 0 }}>
@@ -307,7 +311,8 @@ export function DispensePage() {
                             <option value={baseUnit}>{baseUnit}</option>
                             {context.requestedUnit !== baseUnit && context.requestedUnit && !packages.some(p => p.status === 'APPROVED' && p.unit === context.requestedUnit) &&
                               <option value={context.requestedUnit}>{context.requestedUnit} ({context.conversionFactor} {baseUnit}, prescribed)</option>}
-                            {packages.filter((p) => p.status === 'APPROVED' && p.unit !== baseUnit).map((p) =>
+                            {packages.filter((p) => p.status === 'APPROVED' && p.unit !== baseUnit &&
+                              (context.supplyMode !== 'PACK' || p.unit === context.requestedUnit)).map((p) =>
                               <option key={p.id} value={p.unit}>{p.unit} ({p.factor} {baseUnit})</option>)}
                           </select>
                           <small>{(Number(watchedLines?.[index]?.quantity) || 0) * factorFor(watchedLines?.[index]?.requestedUnit)} {baseUnit}</small>
@@ -335,7 +340,7 @@ export function DispensePage() {
                 type="button"
                 className="btn btn-secondary"
                 style={{ alignSelf: 'flex-start' }}
-                onClick={() => append({ batchId: '', quantity: 1, requestedUnit: baseUnit, overrideReason: '' })}
+                onClick={() => append({ batchId: '', quantity: 1, requestedUnit: context.supplyMode === 'PACK' ? context.requestedUnit ?? baseUnit : baseUnit, overrideReason: '' })}
               >
                 Add batch line
               </button>

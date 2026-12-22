@@ -102,7 +102,7 @@ public class PrescriptionController {
                 request.encounterId(), request.itemId(), request.quantityPrescribed(), request.dosageInstructions(),
                 request.substitutionAllowed(), actor.userId(), request.route(), request.doseAmount(),
                 request.doseUnit(), request.frequency(), request.durationDays(),
-                request.requestedQuantity(), request.requestedUnit()));
+                request.requestedQuantity(), request.requestedUnit(), request.supplyMode()));
         return PrescriptionLineResponse.from(line);
     }
 
@@ -207,16 +207,20 @@ public class PrescriptionController {
                             case CANCELLED, UNAVAILABLE -> "CANCELLED";
                         };
                     }
+                    var supply = prescriptionLineRepository.findSupplyTerms(line.id());
+                    double treatment = supply == null ? line.quantityPrescribed()
+                            : supply.map(PrescriptionLineRepository.SupplyTerms::treatmentQuantity)
+                                .orElse(line.quantityPrescribed());
                     return new PrescriptionHistoryResponse(line.id(), order.id(), order.encounterId(), order.patientId(),
                             item == null ? null : item.code(), item == null ? "Unknown item" : item.name(),
-                            line.quantityPrescribed(), order.prescribedBy(), order.prescribedAt(), status, line.doseAmount(), line.doseUnit(), line.route(), line.frequency(), line.durationDays(), line.quantityDispensed(), line.dosageInstructions());
+                            line.quantityPrescribed(), treatment, order.prescribedBy(), order.prescribedAt(), status, line.doseAmount(), line.doseUnit(), line.route(), line.frequency(), line.durationDays(), line.quantityDispensed(), line.dosageInstructions());
                 })
                 .toList();
     }
 
     public record PrescriptionHistoryResponse(
             UUID prescriptionLineId, UUID prescriptionOrderId, UUID encounterId, UUID patientId,
-            String itemCode, String itemName, double quantityPrescribed,
+            String itemCode, String itemName, double quantityPrescribed, double treatmentQuantity,
             UUID prescribedBy, java.time.Instant prescribedAt, String status, Double doseAmount, String doseUnit, String route, com.adags.modules.pharmacy.domain.PrescriptionFrequency frequency, Integer durationDays, double quantityDispensed, String dosageInstructions
     ) {
     }
