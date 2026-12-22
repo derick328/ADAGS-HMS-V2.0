@@ -8,6 +8,7 @@ import com.adags.modules.inventory.InventoryFacade;
 import com.adags.modules.pharmacy.domain.PrescriptionLineRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionOrderRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionSource;
+import com.adags.modules.pharmacy.infrastructure.MedicinePackBatchReadModel;
 import com.adags.shared.kernel.ItemSummary;
 import com.adags.shared.events.DomainEventPublisher;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,8 @@ class PrescriptionVisitPolicyTest {
     private final PlacePrescriptionService service = new PlacePrescriptionService(
             mock(PrescriptionOrderRepository.class), mock(PrescriptionLineRepository.class),
             mock(EncounterFacade.class), inventory, billing, mock(InpatientFacade.class),
-            mock(ClinicalFacade.class), mock(DomainEventPublisher.class), jdbc);
+            mock(ClinicalFacade.class), mock(DomainEventPublisher.class), jdbc,
+            mock(MedicinePackBatchReadModel.class));
     private final UUID itemId = UUID.randomUUID();
     private final UUID facilityId = UUID.randomUUID();
 

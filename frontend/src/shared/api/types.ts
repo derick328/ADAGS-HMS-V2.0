@@ -68,38 +68,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/prescription-visits/proposals/{facilityId}/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["proposeDirectSupply"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/prescription-visits/proposals/{id}/review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reviewDirectSupply"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/medicines/{itemId}/default-purchase-cost": {
         parameters: {
             query?: never;
@@ -1088,6 +1056,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/prescription-visits/proposals/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewDirectSupply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prescription-visits/proposals/{facilityId}/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["proposeDirectSupply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prescription-lines/{id}/substitution-proposals": {
         parameters: {
             query?: never;
@@ -1312,6 +1312,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medicine-supply-rules/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicine-supply-rules/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicine-supply-rules/items/{itemId}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["propose_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medicine-suggestions": {
         parameters: {
             query?: never;
@@ -1344,86 +1392,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/medicine-supply-rules/items/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["medicineSupplyRuleForItem"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/medicine-supply-rules/items/{itemId}/proposals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["proposeMedicineSupplyRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/medicine-supply-rules/pending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["pendingMedicineSupplyRules"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/medicine-supply-rules/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["approveMedicineSupplyRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/medicine-supply-rules/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["rejectMedicineSupplyRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/medicine-packaging/{id}/reject": {
         parameters: {
             query?: never;
@@ -1433,7 +1401,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["reject"];
+        post: operations["reject_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1449,7 +1417,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["approve"];
+        post: operations["approve_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1465,7 +1433,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["propose_1"];
+        post: operations["propose_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1513,7 +1481,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["reject_1"];
+        post: operations["reject_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1673,7 +1641,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["propose_2"];
+        post: operations["propose_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1993,7 +1961,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["approve_1"];
+        post: operations["approve_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3636,6 +3604,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/prescription-visits/proposals/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pendingDirectSupplyProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prescription-visits/proposals/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myDirectSupplyProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prescription-visits/prescribers": {
         parameters: {
             query?: never;
@@ -3692,38 +3692,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["allowlist"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/prescription-visits/proposals/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["myDirectSupplyProposals"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/prescription-visits/proposals/pending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["pendingDirectSupplyProposals"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3988,7 +3956,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/medicine-packaging/pending": {
+    "/api/medicine-supply-rules/pending": {
         parameters: {
             query?: never;
             header?: never;
@@ -4004,7 +3972,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/medicine-packaging/items/{itemId}": {
+    "/api/medicine-supply-rules/items/{itemId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4012,6 +3980,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["forItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicine-packaging/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pending_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicine-packaging/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["forItem_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4107,7 +4107,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_3"];
+        get: operations["pending_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5459,7 +5459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_4"];
+        get: operations["pending_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5491,7 +5491,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_5"];
+        get: operations["pending_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5539,7 +5539,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_6"];
+        get: operations["pending_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5571,7 +5571,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_7"];
+        get: operations["pending_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5603,7 +5603,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pending_8"];
+        get: operations["pending_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6108,44 +6108,6 @@ export interface components {
             /** Format: uuid */
             storeId: string;
             minimumQuantity: number;
-        };
-        DirectSupplyProposalRequest: {
-            enabled?: boolean;
-            reason: string;
-        };
-        DirectSupplyProposalReviewRequest: {
-            approved?: boolean;
-            note: string;
-        };
-        DirectSupplyProposal: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            facilityId?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemName?: string;
-            schedule?: string;
-            enabled?: boolean;
-            reason?: string;
-            status?: string;
-            /** Format: uuid */
-            proposedBy?: string;
-            /** Format: date-time */
-            proposedAt?: string;
-            /** Format: uuid */
-            reviewedBy?: string;
-            /** Format: date-time */
-            reviewedAt?: string;
-            reviewNote?: string;
-        };
-        AllowlistItem: {
-            /** Format: uuid */
-            itemId?: string;
-            itemName?: string;
-            schedule?: string;
-            enabled?: boolean;
-            reason?: string;
         };
         Update: {
             unit: string;
@@ -7145,8 +7107,7 @@ export interface components {
             /** Format: double */
             requestedQuantity?: number;
             requestedUnit?: string;
-            /** @enum {string} */
-            supplyMode?: "PILL" | "PACK";
+            supplyMode?: string;
         };
         CreateVisitRequest: {
             /** Format: uuid */
@@ -7201,9 +7162,8 @@ export interface components {
             /** Format: double */
             requestedQuantity?: number;
             requestedUnit?: string;
-            /** @enum {string} */
-            supplyMode?: "PILL" | "PACK";
             pregnancyStatus?: string;
+            supplyMode?: string;
         };
         VisitOrderLine: {
             /** Format: uuid */
@@ -7222,6 +7182,36 @@ export interface components {
             invoiceLineId?: string;
         };
         DeclineRequest: {
+            reason: string;
+        };
+        DirectSupplyProposalReviewRequest: {
+            approved?: boolean;
+            note: string;
+        };
+        DirectSupplyProposal: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            facilityId?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            schedule?: string;
+            enabled?: boolean;
+            reason?: string;
+            status?: string;
+            /** Format: uuid */
+            proposedBy?: string;
+            /** Format: date-time */
+            proposedAt?: string;
+            /** Format: uuid */
+            reviewedBy?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            reviewNote?: string;
+        };
+        DirectSupplyProposalRequest: {
+            enabled?: boolean;
             reason: string;
         };
         ProposeSubstitutionRequest: {
@@ -7470,6 +7460,34 @@ export interface components {
             /** Format: date */
             sourceDate?: string;
         };
+        Rejection: {
+            reason: string;
+        };
+        Approval: {
+            mode?: string;
+        };
+        Rule: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: uuid */
+            packagingId?: string;
+            unit?: string;
+            /** Format: double */
+            factor?: number;
+            mode?: string;
+            status?: string;
+            packServiceCode?: string;
+            reason?: string;
+        };
+        Proposal: {
+            /** Format: uuid */
+            packagingId: string;
+            mode: string;
+            reason: string;
+        };
         SuggestionRequest: {
             medicineName: string;
             details: string;
@@ -7494,30 +7512,6 @@ export interface components {
             concentration?: string;
         };
         RejectRequest: {
-            reason: string;
-        };
-        MedicineSupplyRule: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemName?: string;
-            /** Format: uuid */
-            packagingId?: string;
-            unit?: string;
-            /** Format: double */
-            factor?: number;
-            /** @enum {string} */
-            mode?: "PACK_ONLY" | "PILLS_OR_PACKS";
-            status?: string;
-            packServiceCode?: string;
-            reason?: string;
-        };
-        MedicineSupplyRuleProposal: {
-            /** Format: uuid */
-            packagingId: string;
-            /** @enum {string} */
-            mode: "PACK_ONLY" | "PILLS_OR_PACKS";
             reason: string;
         };
         Packaging: {
@@ -9565,6 +9559,14 @@ export interface components {
             id?: string;
             username?: string;
         };
+        AllowlistItem: {
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            schedule?: string;
+            enabled?: boolean;
+            reason?: string;
+        };
         AllergyResponse: {
             description?: string;
             reaction?: string;
@@ -11191,59 +11193,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    proposeDirectSupply: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                facilityId: string;
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DirectSupplyProposalRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DirectSupplyProposal"];
-                };
-            };
-        };
-    };
-    reviewDirectSupply: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DirectSupplyProposalReviewRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DirectSupplyProposal"];
-                };
             };
         };
     };
@@ -13245,6 +13194,59 @@ export interface operations {
             };
         };
     };
+    reviewDirectSupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectSupplyProposalReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectSupplyProposal"];
+                };
+            };
+        };
+    };
+    proposeDirectSupply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facilityId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectSupplyProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectSupplyProposal"];
+                };
+            };
+        };
+    };
     propose: {
         parameters: {
             query?: never;
@@ -13658,6 +13660,82 @@ export interface operations {
             };
         };
     };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rejection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Rule"];
+                };
+            };
+        };
+    };
+    propose_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Proposal"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Rule"];
+                };
+            };
+        };
+    };
     list_12: {
         parameters: {
             query?: {
@@ -13753,130 +13831,7 @@ export interface operations {
             };
         };
     };
-    medicineSupplyRuleForItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Approved selling rule, or an empty list for per-unit default */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MedicineSupplyRule"][];
-                };
-            };
-        };
-    };
-    proposeMedicineSupplyRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MedicineSupplyRuleProposal"];
-            };
-        };
-        responses: {
-            /** @description Proposed selling rule */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MedicineSupplyRule"];
-                };
-            };
-        };
-    };
-    pendingMedicineSupplyRules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pending selling rules */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MedicineSupplyRule"][];
-                };
-            };
-        };
-    };
-    approveMedicineSupplyRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    mode?: "PACK_ONLY" | "PILLS_OR_PACKS";
-                };
-            };
-        };
-        responses: {
-            /** @description Approved selling rule */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MedicineSupplyRule"];
-                };
-            };
-        };
-    };
-    rejectMedicineSupplyRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Rejected */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    reject: {
+    reject_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -13902,7 +13857,7 @@ export interface operations {
             };
         };
     };
-    approve: {
+    approve_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -13924,7 +13879,7 @@ export interface operations {
             };
         };
     };
-    propose_1: {
+    propose_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -14000,7 +13955,7 @@ export interface operations {
             };
         };
     };
-    reject_1: {
+    reject_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -14260,7 +14215,7 @@ export interface operations {
             };
         };
     };
-    propose_2: {
+    propose_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -14891,7 +14846,7 @@ export interface operations {
             };
         };
     };
-    approve_1: {
+    approve_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -17547,6 +17502,50 @@ export interface operations {
             };
         };
     };
+    pendingDirectSupplyProposals: {
+        parameters: {
+            query: {
+                facilityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectSupplyProposal"][];
+                };
+            };
+        };
+    };
+    myDirectSupplyProposals: {
+        parameters: {
+            query: {
+                facilityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectSupplyProposal"][];
+                };
+            };
+        };
+    };
     prescribers: {
         parameters: {
             query: {
@@ -17629,50 +17628,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AllowlistItem"][];
-                };
-            };
-        };
-    };
-    myDirectSupplyProposals: {
-        parameters: {
-            query: {
-                facilityId: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DirectSupplyProposal"][];
-                };
-            };
-        };
-    };
-    pendingDirectSupplyProposals: {
-        parameters: {
-            query: {
-                facilityId: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DirectSupplyProposal"][];
                 };
             };
         };
@@ -18050,12 +18005,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PendingPackaging"][];
+                    "*/*": components["schemas"]["Rule"][];
                 };
             };
         };
     };
     forItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Rule"][];
+                };
+            };
+        };
+    };
+    pending_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PendingPackaging"][];
+                };
+            };
+        };
+    };
+    forItem_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -18188,7 +18185,7 @@ export interface operations {
             };
         };
     };
-    pending_3: {
+    pending_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -20054,7 +20051,7 @@ export interface operations {
             };
         };
     };
-    pending_4: {
+    pending_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -20096,7 +20093,7 @@ export interface operations {
             };
         };
     };
-    pending_5: {
+    pending_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -20159,7 +20156,7 @@ export interface operations {
             };
         };
     };
-    pending_6: {
+    pending_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -20201,7 +20198,7 @@ export interface operations {
             };
         };
     };
-    pending_7: {
+    pending_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -20243,7 +20240,7 @@ export interface operations {
             };
         };
     };
-    pending_8: {
+    pending_9: {
         parameters: {
             query?: never;
             header?: never;

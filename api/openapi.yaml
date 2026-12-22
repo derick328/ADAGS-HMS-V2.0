@@ -169,62 +169,6 @@ paths:
       responses:
         "200":
           description: OK
-  /api/prescription-visits/proposals/{facilityId}/{itemId}:
-    post:
-      tags:
-      - prescription-visit-controller
-      operationId: proposeDirectSupply
-      parameters:
-      - name: facilityId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: itemId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DirectSupplyProposalRequest"
-        required: true
-      responses:
-        "201":
-          description: Created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/DirectSupplyProposal"
-  /api/prescription-visits/proposals/{id}/review:
-    post:
-      tags:
-      - prescription-visit-controller
-      operationId: reviewDirectSupply
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DirectSupplyProposalReviewRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/DirectSupplyProposal"
   /api/medicines/{itemId}/default-purchase-cost:
     get:
       tags:
@@ -1958,6 +1902,62 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/VisitResponse"
+  /api/prescription-visits/proposals/{id}/review:
+    post:
+      tags:
+      - prescription-visit-controller
+      operationId: reviewDirectSupply
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DirectSupplyProposalReviewRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DirectSupplyProposal"
+  /api/prescription-visits/proposals/{facilityId}/{itemId}:
+    post:
+      tags:
+      - prescription-visit-controller
+      operationId: proposeDirectSupply
+      parameters:
+      - name: facilityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DirectSupplyProposalRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DirectSupplyProposal"
   /api/prescription-lines/{id}/substitution-proposals:
     post:
       tags:
@@ -2325,6 +2325,77 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/WatchlistEntryResponse"
+  /api/medicine-supply-rules/{id}/reject:
+    post:
+      tags:
+      - medicine-supply-rule-controller
+      operationId: reject
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Rejection"
+        required: true
+      responses:
+        "200":
+          description: OK
+  /api/medicine-supply-rules/{id}/approve:
+    post:
+      tags:
+      - medicine-supply-rule-controller
+      operationId: approve
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Approval"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Rule"
+  /api/medicine-supply-rules/items/{itemId}/proposals:
+    post:
+      tags:
+      - medicine-supply-rule-controller
+      operationId: propose_1
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Proposal"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Rule"
   /api/medicine-suggestions:
     get:
       tags:
@@ -2414,97 +2485,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RouteConfiguration"
-  /api/medicine-supply-rules/items/{itemId}:
-    get:
-      operationId: medicineSupplyRuleForItem
-      parameters:
-      - name: itemId
-        in: path
-        required: true
-        schema: { type: string, format: uuid }
-      responses:
-        '200':
-          description: Approved selling rule, or an empty list for per-unit default
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/MedicineSupplyRule' }
-  /api/medicine-supply-rules/items/{itemId}/proposals:
-    post:
-      operationId: proposeMedicineSupplyRule
-      parameters:
-      - name: itemId
-        in: path
-        required: true
-        schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/MedicineSupplyRuleProposal' }
-      responses:
-        '201':
-          description: Proposed selling rule
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MedicineSupplyRule' }
-  /api/medicine-supply-rules/pending:
-    get:
-      operationId: pendingMedicineSupplyRules
-      responses:
-        '200':
-          description: Pending selling rules
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/MedicineSupplyRule' }
-  /api/medicine-supply-rules/{id}/approve:
-    post:
-      operationId: approveMedicineSupplyRule
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                mode: { type: string, enum: [PACK_ONLY, PILLS_OR_PACKS] }
-      responses:
-        '200':
-          description: Approved selling rule
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MedicineSupplyRule' }
-  /api/medicine-supply-rules/{id}/reject:
-    post:
-      operationId: rejectMedicineSupplyRule
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                reason: { type: string }
-      responses:
-        '200': { description: Rejected }
   /api/medicine-packaging/{id}/reject:
     post:
       tags:
       - medicine-packaging-controller
-      operationId: reject
+      operationId: reject_1
       parameters:
       - name: id
         in: path
@@ -2529,7 +2514,7 @@ paths:
     post:
       tags:
       - medicine-packaging-controller
-      operationId: approve
+      operationId: approve_1
       parameters:
       - name: id
         in: path
@@ -2548,7 +2533,7 @@ paths:
     post:
       tags:
       - medicine-packaging-controller
-      operationId: propose_1
+      operationId: propose_2
       parameters:
       - name: itemId
         in: path
@@ -2616,7 +2601,7 @@ paths:
     post:
       tags:
       - lab-stock-request-controller
-      operationId: reject_1
+      operationId: reject_2
       parameters:
       - name: id
         in: path
@@ -2857,7 +2842,7 @@ paths:
     post:
       tags:
       - lab-item-proposal-controller
-      operationId: propose_2
+      operationId: propose_3
       requestBody:
         content:
           application/json:
@@ -3463,7 +3448,7 @@ paths:
     post:
       tags:
       - expense-controller
-      operationId: approve_1
+      operationId: approve_2
       parameters:
       - name: id
         in: path
@@ -6034,6 +6019,48 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/VisitResponse"
+  /api/prescription-visits/proposals/pending:
+    get:
+      tags:
+      - prescription-visit-controller
+      operationId: pendingDirectSupplyProposals
+      parameters:
+      - name: facilityId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DirectSupplyProposal"
+  /api/prescription-visits/proposals/mine:
+    get:
+      tags:
+      - prescription-visit-controller
+      operationId: myDirectSupplyProposals
+      parameters:
+      - name: facilityId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DirectSupplyProposal"
   /api/prescription-visits/prescribers:
     get:
       tags:
@@ -6111,48 +6138,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AllowlistItem"
-  /api/prescription-visits/proposals/mine:
-    get:
-      tags:
-      - prescription-visit-controller
-      operationId: myDirectSupplyProposals
-      parameters:
-      - name: facilityId
-        in: query
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/DirectSupplyProposal"
-  /api/prescription-visits/proposals/pending:
-    get:
-      tags:
-      - prescription-visit-controller
-      operationId: pendingDirectSupplyProposals
-      parameters:
-      - name: facilityId
-        in: query
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/DirectSupplyProposal"
   /api/prescription-lines/{id}:
     get:
       tags:
@@ -6523,11 +6508,46 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Cost"
+  /api/medicine-supply-rules/pending:
+    get:
+      tags:
+      - medicine-supply-rule-controller
+      operationId: pending_2
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Rule"
+  /api/medicine-supply-rules/items/{itemId}:
+    get:
+      tags:
+      - medicine-supply-rule-controller
+      operationId: forItem
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Rule"
   /api/medicine-packaging/pending:
     get:
       tags:
       - medicine-packaging-controller
-      operationId: pending_2
+      operationId: pending_3
       responses:
         "200":
           description: OK
@@ -6541,7 +6561,7 @@ paths:
     get:
       tags:
       - medicine-packaging-controller
-      operationId: forItem
+      operationId: forItem_1
       parameters:
       - name: itemId
         in: path
@@ -6674,7 +6694,7 @@ paths:
     get:
       tags:
       - lab-stock-request-controller
-      operationId: pending_3
+      operationId: pending_4
       responses:
         "200":
           description: OK
@@ -8541,7 +8561,7 @@ paths:
     get:
       tags:
       - invoice-write-off-controller
-      operationId: pending_4
+      operationId: pending_5
       responses:
         "200":
           description: OK
@@ -8574,7 +8594,7 @@ paths:
     get:
       tags:
       - refund-controller
-      operationId: pending_5
+      operationId: pending_6
       responses:
         "200":
           description: OK
@@ -8638,7 +8658,7 @@ paths:
     get:
       tags:
       - paid-line-refund-controller
-      operationId: pending_6
+      operationId: pending_7
       responses:
         "200":
           description: OK
@@ -8671,7 +8691,7 @@ paths:
     get:
       tags:
       - credit-note-controller
-      operationId: pending_7
+      operationId: pending_8
       responses:
         "200":
           description: OK
@@ -8704,7 +8724,7 @@ paths:
     get:
       tags:
       - invoice-cancellation-controller
-      operationId: pending_8
+      operationId: pending_9
       responses:
         "200":
           description: OK
@@ -9515,74 +9535,6 @@ components:
           minimum: 0
           exclusiveMinimum: false
           type: number
-    DirectSupplyProposalRequest:
-      required:
-      - reason
-      type: object
-      properties:
-        enabled:
-          type: boolean
-        reason:
-          type: string
-    DirectSupplyProposalReviewRequest:
-      required:
-      - note
-      type: object
-      properties:
-        approved:
-          type: boolean
-        note:
-          type: string
-    DirectSupplyProposal:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        facilityId:
-          type: string
-          format: uuid
-        itemId:
-          type: string
-          format: uuid
-        itemName:
-          type: string
-        schedule:
-          type: string
-        enabled:
-          type: boolean
-        reason:
-          type: string
-        status:
-          type: string
-        proposedBy:
-          type: string
-          format: uuid
-        proposedAt:
-          type: string
-          format: date-time
-        reviewedBy:
-          type: string
-          format: uuid
-        reviewedAt:
-          type: string
-          format: date-time
-        reviewNote:
-          type: string
-    AllowlistItem:
-      type: object
-      properties:
-        itemId:
-          type: string
-          format: uuid
-        itemName:
-          type: string
-        schedule:
-          type: string
-        enabled:
-          type: boolean
-        reason:
-          type: string
     Update:
       required:
       - amountMinor
@@ -11518,7 +11470,6 @@ components:
           type: string
         supplyMode:
           type: string
-          enum: [PILL, PACK]
     CreateVisitRequest:
       required:
       - facilityId
@@ -11624,10 +11575,9 @@ components:
           format: double
         requestedUnit:
           type: string
-        supplyMode:
-          type: string
-          enum: [PILL, PACK]
         pregnancyStatus:
+          type: string
+        supplyMode:
           type: string
     VisitOrderLine:
       type: object
@@ -11659,6 +11609,60 @@ components:
       - reason
       type: object
       properties:
+        reason:
+          type: string
+    DirectSupplyProposalReviewRequest:
+      required:
+      - note
+      type: object
+      properties:
+        approved:
+          type: boolean
+        note:
+          type: string
+    DirectSupplyProposal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        schedule:
+          type: string
+        enabled:
+          type: boolean
+        reason:
+          type: string
+        status:
+          type: string
+        proposedBy:
+          type: string
+          format: uuid
+        proposedAt:
+          type: string
+          format: date-time
+        reviewedBy:
+          type: string
+          format: uuid
+        reviewedAt:
+          type: string
+          format: date-time
+        reviewNote:
+          type: string
+    DirectSupplyProposalRequest:
+      required:
+      - reason
+      type: object
+      properties:
+        enabled:
+          type: boolean
         reason:
           type: string
     ProposeSubstitutionRequest:
@@ -12174,6 +12178,59 @@ components:
         sourceDate:
           type: string
           format: date
+    Rejection:
+      required:
+      - reason
+      type: object
+      properties:
+        reason:
+          type: string
+    Approval:
+      type: object
+      properties:
+        mode:
+          type: string
+    Rule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        packagingId:
+          type: string
+          format: uuid
+        unit:
+          type: string
+        factor:
+          type: number
+          format: double
+        mode:
+          type: string
+        status:
+          type: string
+        packServiceCode:
+          type: string
+        reason:
+          type: string
+    Proposal:
+      required:
+      - mode
+      - packagingId
+      - reason
+      type: object
+      properties:
+        packagingId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+        reason:
+          type: string
     SuggestionRequest:
       required:
       - details
@@ -12234,26 +12291,6 @@ components:
       properties:
         reason:
           type: string
-    MedicineSupplyRule:
-      type: object
-      properties:
-        id: { type: string, format: uuid }
-        itemId: { type: string, format: uuid }
-        itemName: { type: string }
-        packagingId: { type: string, format: uuid }
-        unit: { type: string }
-        factor: { type: number, format: double }
-        mode: { type: string, enum: [PACK_ONLY, PILLS_OR_PACKS] }
-        status: { type: string }
-        packServiceCode: { type: string }
-        reason: { type: string }
-    MedicineSupplyRuleProposal:
-      type: object
-      required: [packagingId, mode, reason]
-      properties:
-        packagingId: { type: string, format: uuid }
-        mode: { type: string, enum: [PACK_ONLY, PILLS_OR_PACKS] }
-        reason: { type: string }
     Packaging:
       type: object
       properties:
@@ -16161,6 +16198,20 @@ components:
           type: string
           format: uuid
         username:
+          type: string
+    AllowlistItem:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        schedule:
+          type: string
+        enabled:
+          type: boolean
+        reason:
           type: string
     AllergyResponse:
       type: object
