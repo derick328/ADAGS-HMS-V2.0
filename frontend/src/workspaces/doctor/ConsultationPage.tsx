@@ -43,6 +43,7 @@ import {
 import { fetchEncounterById, fetchEncountersByPatient } from '../../shared/api/encounters';
 import { recordIcd10Selection, searchIcd10, type Icd10SearchResult } from '../../shared/api/icd10';
 import { searchItems, type ItemSearchResultResponse } from '../../shared/api/items';
+import { fetchAuthorizedStockStores } from '../../shared/api/stores';
 import { fetchLabOrdersByEncounter, placeLabOrder, type LabOrderUrgency } from '../../shared/api/labOrders';
 import { fetchLabTests, fetchPendingLabClassifications } from '../../shared/api/labTests';
 import { fetchPatientById, type PatientResponse } from '../../shared/api/patients';
@@ -106,10 +107,10 @@ const DISPOSITION_OPTIONS: {
 
 const QUANTITY_SANITY_CEILING = 200;
 
-function availableStockByItem(rows: CurrentStockResponse[]): Record<string, number> {
+function availableStockByItem(rows: CurrentStockResponse[], pharmacyStoreIds: Set<string>): Record<string, number> {
   const available: Record<string, number> = {};
   for (const row of rows) {
-    if (row.itemId) available[row.itemId] = (available[row.itemId] ?? 0) + (row.availableQuantity ?? 0);
+    if (row.itemId && row.storeId && pharmacyStoreIds.has(row.storeId)) available[row.itemId] = (available[row.itemId] ?? 0) + (row.availableQuantity ?? 0);
   }
   return available;
 }
@@ -1718,7 +1719,7 @@ export function PrescriptionTab({
   pregnancyAssessmentError,
 }: {
   encounterId: string;
-  encounter?: { type?: string };
+  encounter?: { type?: string; facilityId?: string };
   allergies: AllergyRecordResponse[];
   patientAge: number | null;
   triageWeightKg?: number;
@@ -1771,6 +1772,15 @@ export function PrescriptionTab({
   });
   const approvedRoutes = routeConfiguration?.routes ?? [];
 
+  const { data: stores, isError: storesError } = useQuery({
+    queryKey: ['stores', 'authorized-stock'],
+    queryFn: () => fetchAuthorizedStockStores(accessToken as string),
+    enabled: accessToken != null,
+    staleTime: 30_000,
+  });
+  const pharmacyStoreIds = useMemo(() => new Set((stores ?? [])
+    .filter(store => store.type === 'MAIN_PHARMACY' && store.facilityId === encounter?.facilityId)
+    .map(store => store.id as string)), [stores, encounter?.facilityId]);
   const { data: stock, isError: stockError } = useQuery({
     queryKey: ['stock-reports', 'current-stock'],
     queryFn: () => fetchCurrentStock(accessToken as string),
@@ -1781,18 +1791,18 @@ export function PrescriptionTab({
   const stockByItem = useMemo(() => {
     const map: Record<string, { available: number; expired: number }> = {};
     (stock ?? []).forEach((row) => {
-      if (!row.itemId) return;
+      if (!row.itemId || !row.storeId || !pharmacyStoreIds.has(row.storeId)) return;
       const totals = map[row.itemId] ?? { available: 0, expired: 0 };
       totals.available += row.availableQuantity ?? (row.stockStatus === 'ACTIVE' ? row.quantity ?? 0 : 0);
       if (row.stockStatus === 'EXPIRED') totals.expired += row.quantity ?? 0;
       map[row.itemId] = totals;
     });
     return map;
-  }, [stock]);
+  }, [stock, pharmacyStoreIds]);
 
   function stockStatus(itemId?: string): { label: string; className: string; reason?: string } {
-    if (stockError) return { label: 'Stock unavailable', className: 'badge-neutral', reason: 'Stock could not be checked. Try again before prescribing.' };
-    if (!stock) return { label: 'Checking stock', className: 'badge-neutral', reason: 'Checking stock before this medicine can be selected.' };
+    if (stockError || storesError) return { label: 'Stock unavailable', className: 'badge-neutral', reason: 'Stock could not be checked. Try again before prescribing.' };
+    if (!stock || !stores) return { label: 'Checking stock', className: 'badge-neutral', reason: 'Checking stock before this medicine can be selected.' };
     const totals = itemId ? stockByItem[itemId] : undefined;
     if (totals?.available) return { label: `In stock — ${totals.available}`, className: 'badge-success' };
     if (totals?.expired) return { label: 'Expired', className: 'badge-critical', reason: 'Only expired stock is available. This medicine cannot be prescribed.' };
@@ -1864,7 +1874,7 @@ export function PrescriptionTab({
       }
       // A selected draft may sit open while stock is dispensed or expires.
       const currentStock = await fetchCurrentStock(accessToken as string);
-      const availableByItem = availableStockByItem(currentStock);
+      const availableByItem = availableStockByItem(currentStock, pharmacyStoreIds);
       for (const line of lines) {
         if (!availableByItem[line.item.id as string]) {
           throw new Error(`${line.item.name}: no usable stock is available. Remove this medicine before sending.`);
@@ -1905,6 +1915,27 @@ export function PrescriptionTab({
     },
   });
 
+  async function selectMedicine(item: ItemSearchResultResponse) {
+    if (!item.id || item.selectable === false || stockStatus(item.id).reason) return;
+    const requestId = ++priceSearchRequestId.current;
+    setPending(item);
+    setPriceMinor(latestPriceByCode.current[item.code as string]?.priceMinor ?? null);
+    setSupplyMode('PILL');
+    setSupplyUnit('');
+    const form = dosageForm(item.form);
+    const topical = form === 'CREAM' || form === 'GEL' || form === 'LOTION' || form === 'PASTE';
+    setDoseUnit(isAutomaticForm(item.form) ? (item.unit ?? '') : isLiquidOralForm(item.form) ? 'mL' : topical ? 'application' : '');
+    setRoute(form === 'INJECTION' ? '' : topical ? 'Topical' : 'Oral');
+    if (!latestPriceByCode.current[item.code as string]) {
+      try {
+        const prices = await searchPriceCatalog(item.code as string, encounterId, accessToken as string);
+        if (requestId === priceSearchRequestId.current) setPriceMinor(prices.find(price => price.code === item.code)?.priceMinor ?? null);
+      } catch {
+        if (requestId === priceSearchRequestId.current) setPriceMinor(null);
+      }
+    }
+  }
+
   return (
     <div>
       {pregnancyAssessment?.applicable && <PregnancyAssessmentField encounterId={encounterId} assessment={pregnancyAssessment} />}
@@ -1941,21 +1972,13 @@ export function PrescriptionTab({
             </span>
           )}
           isOptionDisabled={(o) => o.selectable === false || !!stockStatus(o.id).reason}
-          onSelect={(o) => {
-            setPending(o);
-            setPriceMinor(latestPriceByCode.current[o.code as string]?.priceMinor ?? null);
-            setSupplyMode('PILL');
-            setSupplyUnit('');
-            const form = dosageForm(o.form);
-            const topical = form === 'CREAM' || form === 'GEL' || form === 'LOTION' || form === 'PASTE';
-            setDoseUnit(isAutomaticForm(o.form) ? (o.unit ?? '') : isLiquidOralForm(o.form) ? 'mL' : topical ? 'application' : '');
-            setRoute(form === 'INJECTION' ? '' : topical ? 'Topical' : 'Oral');
-          }}
+          onSelect={(o) => { void selectMedicine(o); }}
         />
       </div>
 
       {/* root CLAUDE.md "Safety": allergy records inline, adjacent to the drug field, never collapsed. */}
       <AllergyInlineWarning allergies={allergies} />
+      <MedicationAvailability facilityId={encounter?.facilityId} onSelect={(item) => { void selectMedicine(item); }} />
 
       {pending && (
         <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
@@ -2053,7 +2076,8 @@ export function PrescriptionTab({
         </div>
       )}
 
-      <TableRegion><table className="table">
+      <h3 style={{ margin: 'var(--space-5) 0 var(--space-3)' }}>Selected prescriptions ({lines.length})</h3>
+      {lines.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>No medicines selected yet.</p> : <TableRegion><table className="table">
         <tbody>
           {lines.map((l) => (
             <tr key={l.key}>
@@ -2077,7 +2101,7 @@ export function PrescriptionTab({
             </tr>
           ))}
         </tbody>
-      </table></TableRegion>
+      </table></TableRegion>}
 
       {unavailableDraft && (
         <p role="alert" className="field-error">
@@ -2097,7 +2121,6 @@ export function PrescriptionTab({
       )}
       {sendResult && <p style={{ color: 'var(--green-800)' }}>✓ Sent · {lines.length} items. {sendResult}</p>}
       {send.isError && <p className="form-error">{errorMessage(send.error)}</p>}
-      <MedicationAvailability />
     </div>
   );
 }

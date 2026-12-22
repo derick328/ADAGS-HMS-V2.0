@@ -1,0 +1,28 @@
+.medication-catalogue { margin-top: var(--space-6); }
+.medication-catalogue-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); padding: var(--space-5) var(--space-5) var(--space-3); }
+.medication-catalogue-heading h3 { margin: 0; }
+.medication-catalogue-heading p { margin: var(--space-2) 0 0; color: var(--text-secondary); }
+.medication-catalogue-heading > .badge { flex: none; }
+.medication-catalogue-search { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-5) var(--space-5); }
+.medication-catalogue-search > label:first-child { font-weight: var(--weight-medium); }
+.medication-catalogue-search > input { width: 100%; min-width: 0; box-sizing: border-box; }
+.medication-catalogue-toggle { display: flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); }
+.medication-catalogue-list { list-style: none; margin: 0 var(--space-5); padding: 0; max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.medication-catalogue-list li { display: grid; grid-template-columns: minmax(150px, 2fr) minmax(100px, 1fr) minmax(110px, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-3); }
+.medication-catalogue-list li + li { border-top: 1px solid var(--border); }
+.medication-catalogue-list li:hover { background: var(--bg-raised); }
+.medication-catalogue-item { display: grid; gap: var(--space-1); min-width: 0; }
+.medication-catalogue-item strong { overflow-wrap: anywhere; }
+.medication-catalogue-item small, .medication-catalogue-form { color: var(--text-secondary); }
+.medication-catalogue-list .btn { white-space: nowrap; }
+.medication-catalogue-message { margin: 0; padding: var(--space-4) var(--space-5); }
+.medication-catalogue-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-4) var(--space-5); color: var(--text-secondary); font-size: var(--text-sm); }
+.medication-catalogue-pagination > div { display: flex; gap: var(--space-2); }
+.medication-catalogue-suggestion { border-top: 1px solid var(--border); padding: var(--space-4) var(--space-5); }
+.medication-catalogue-suggestion summary { cursor: pointer; font-weight: var(--weight-medium); }
+.medication-catalogue-suggestion form { display: grid; gap: var(--space-4); max-width: 640px; margin-top: var(--space-4); }
+.medication-catalogue-suggestion form label { display: grid; gap: var(--space-2); }
+.medication-catalogue-suggestion form .btn { justify-self: start; }
+.medication-catalogue-suggestion form p { margin: 0; }
+@media (max-width: 800px) { .medication-catalogue-list li { grid-template-columns: minmax(0, 1fr) auto; } .medication-catalogue-form { grid-column: 1; } .medication-catalogue-list .btn { grid-column: 2; grid-row: 1 / 3; } }
+@media (max-width: 520px) { .medication-catalogue-heading { flex-wrap: wrap; } .medication-catalogue-list li { grid-template-columns: 1fr; } .medication-catalogue-form, .medication-catalogue-list .btn { grid-column: auto; grid-row: auto; } }
