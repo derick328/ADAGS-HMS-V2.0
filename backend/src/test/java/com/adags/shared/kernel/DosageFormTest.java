@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DosageFormTest {
     @Test
     void recognizesEveryFormWithoutStrippingMeaningfulEndings() {
-        assertEquals(169, DosageForm.values().length);
+        assertEquals(174, DosageForm.values().length);
         for (DosageForm form : DosageForm.values()) {
             assertEquals(form, DosageForm.fromCatalogue(form.name()));
             assertEquals(form, DosageForm.fromCatalogue(form.name().toLowerCase().replace('_', ' ')));
