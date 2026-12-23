@@ -10,6 +10,11 @@ import { useAuth } from '../../shared/auth/AuthProvider';
 import { usePermission } from '../../shared/auth/usePermission';
 import { formatDateTime } from '../../shared/format/date';
 
+function encounterStateLabel(state?: string): string {
+  if (state === 'CONSULT_COMPLETE') return 'Consultation completed';
+  return state ? state.replaceAll('_', ' ').toLowerCase().replace(/^\w/, letter => letter.toUpperCase()) : 'Unknown status';
+}
+
 export function PatientRequestsPanel({ patientId }: { patientId: string }) {
   const { accessToken } = useAuth();
   const qc = useQueryClient();
@@ -46,13 +51,13 @@ export function PatientRequestsPanel({ patientId }: { patientId: string }) {
   const submit = (event: FormEvent) => { event.preventDefault(); setMessage(''); create.mutate(); };
 
   if (!canLab && !canRx) return null;
-  return <section className="workspace-panel" aria-label="New patient request" style={{ marginBottom: 'var(--space-4)' }}>
+  return <section className="workspace-panel patient-request-card" aria-label="New patient request">
     <h2>New request</h2>
-    {attended.isLoading ? <p>Loading attended encounters…</p> : attended.isError ? <p role="alert">Could not load attended encounters. <button type="button" className="btn btn-secondary" onClick={() => { void attended.refetch(); }}>Try again</button></p> : encounters.length === 0 ? <p>You can place requests only for a patient whose consultation you attended.</p> :
-    <form onSubmit={submit} style={{ display: 'grid', gap: 'var(--space-3)' }}>
+    {attended.isLoading ? <p className="patient-request-message">Loading attended encounters…</p> : attended.isError ? <p className="patient-request-message" role="alert">Could not load attended encounters. <button type="button" className="btn btn-secondary" onClick={() => { void attended.refetch(); }}>Try again</button></p> : encounters.length === 0 ? <p className="patient-request-message">You can place requests only for a patient whose consultation you attended.</p> :
+    <form className="patient-request-form" onSubmit={submit}>
       <label>Encounter
         <select className="clinical-control" value={selectedEncounter?.id ?? ''} onChange={e => setEncounterId(e.target.value)}>
-          {encounters.filter(e => e.id).map(e => <option key={e.id} value={e.id}>{formatDateTime(e.createdAt)} · {e.state?.replaceAll('_', ' ') ?? 'Unknown'}</option>)}
+          {encounters.filter(e => e.id).map(e => <option key={e.id} value={e.id}>{formatDateTime(e.createdAt)} · {encounterStateLabel(e.state)}</option>)}
         </select>
       </label>
       <label>Request type
@@ -66,21 +71,21 @@ export function PatientRequestsPanel({ patientId }: { patientId: string }) {
             <option value="">Choose a test…</option>{(labs.data ?? []).filter(t => t.active).map(t => <option key={t.id} value={t.code}>{t.name}</option>)}
           </select>
         </label>
-        <label>Clinical indication<input className="clinical-control" required value={indication} onChange={e => setIndication(e.target.value)} /></label>
         <label>Urgency<select className="clinical-control" value={urgency} onChange={e => setUrgency(e.target.value as typeof urgency)}><option value="ROUTINE">Routine</option><option value="URGENT">Urgent</option><option value="STAT">Stat</option></select></label>
+        <label className="patient-request-wide">Clinical indication<input className="clinical-control" required value={indication} onChange={e => setIndication(e.target.value)} /></label>
       </> : <>
-        <label>Medicine search<input className="clinical-control" value={medicineSearch} onChange={e => { setMedicineSearch(e.target.value); setItemId(''); }} placeholder="Type at least 2 letters" /></label>
-        <div role={(allergies.data ?? []).length ? 'alert' : 'status'} style={{ border: '1px solid var(--border)', padding: 'var(--space-2)', background: (allergies.data ?? []).length ? 'var(--critical-bg)' : undefined, color: (allergies.data ?? []).length ? 'var(--critical)' : undefined }}><strong>Allergies:</strong> {allergies.isLoading ? 'Loading…' : allergies.isError ? 'Could not load allergies. Check before prescribing.' : (allergies.data ?? []).length ? (allergies.data ?? []).map(a => `${a.description} (${a.reaction ?? 'reaction not recorded'})`).join('; ') : 'No allergies recorded'}</div>
+        <label className="patient-request-wide">Medicine search<input className="clinical-control" value={medicineSearch} onChange={e => { setMedicineSearch(e.target.value); setItemId(''); }} placeholder="Type at least 2 letters" /></label>
+        <div className="patient-request-wide patient-request-allergies" role={(allergies.data ?? []).length ? 'alert' : 'status'} data-warning={(allergies.data ?? []).length > 0}><strong>Allergies:</strong> {allergies.isLoading ? 'Loading…' : allergies.isError ? 'Could not load allergies. Check before prescribing.' : (allergies.data ?? []).length ? (allergies.data ?? []).map(a => `${a.description} (${a.reaction ?? 'reaction not recorded'})`).join('; ') : 'No allergies recorded'}</div>
         <label>Medicine
           <select className="clinical-control" required value={itemId} onChange={e => setItemId(e.target.value)}>
             <option value="">Choose a medicine…</option>{(medicines.data ?? []).map(item => <option key={item.id} value={item.id} disabled={!item.selectable}>{item.name}{item.strength ? ` · ${item.strength}` : ''}{!item.selectable ? ` · ${item.unselectableReason ?? 'Unavailable'}` : ''}</option>)}
           </select>
         </label>
         <label>Quantity (base units)<input className="clinical-control" type="number" min="0.000001" step="any" required value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
-        <label>Dosage instructions<input className="clinical-control" required value={instructions} onChange={e => setInstructions(e.target.value)} /></label>
+        <label className="patient-request-wide">Dosage instructions<input className="clinical-control" required value={instructions} onChange={e => setInstructions(e.target.value)} /></label>
       </>}
-      <button className="btn btn-primary" disabled={create.isPending || (kind === 'RX' && (allergies.isLoading || allergies.isError))}>{create.isPending ? 'Placing…' : 'Place request'}</button>
-      {message && <p role="status">{message}</p>}{create.error && <p role="alert" className="form-error">{create.error.message}</p>}
+      {message && <p className="patient-request-wide" role="status">{message}</p>}{create.error && <p className="patient-request-wide form-error" role="alert">{create.error.message}</p>}
+      <div className="patient-request-wide patient-request-actions"><button className="btn btn-primary" disabled={create.isPending || (kind === 'RX' && (allergies.isLoading || allergies.isError))}>{create.isPending ? 'Placing…' : 'Place request'}</button></div>
     </form>}
   </section>;
 }

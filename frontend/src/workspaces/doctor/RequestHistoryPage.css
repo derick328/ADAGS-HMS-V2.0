@@ -1,0 +1,56 @@
+.app-content .workspace-page:has(> .request-history-search, > .request-patient-card) > .page-header h1 { font-size: clamp(28px, 2.3vw, 32px); }
+
+.request-history-search { padding: var(--space-6); }
+.request-history-search > label { width: min(100%, 480px); font-size: var(--text-base); }
+
+.request-patient-card,
+.patient-request-card,
+.request-history-card { min-width: 0; }
+
+.request-patient-card { padding: var(--space-6); }
+.request-patient-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-4); }
+.request-patient-kicker { display: block; color: var(--text-secondary); font-size: var(--text-base); font-weight: var(--weight-medium); }
+.app-content .request-patient-heading h2 { margin: var(--space-1) 0 0; padding: 0; border: 0; font-size: var(--text-xl); }
+.request-patient-details { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: var(--space-5) 0 0; }
+.request-patient-details > div { min-width: 0; }
+.request-patient-details dt { color: var(--text-secondary); font-size: var(--text-base); }
+.request-patient-details dd { margin: var(--space-1) 0 0; font-size: var(--text-base); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+
+.app-content .workspace-panel.patient-request-card > h2 { padding: var(--space-6); font-size: var(--text-xl); }
+.patient-request-message { margin: 0; padding: var(--space-6); font-size: var(--text-base); }
+.patient-request-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); padding: var(--space-6); }
+.patient-request-form > label { min-width: 0; }
+.app-content .patient-request-card .patient-request-form label,
+.app-content .request-history-card .request-history-filters label { font-size: var(--text-base); }
+.app-content .patient-request-form .clinical-control,
+.app-content .request-history-filters .clinical-control { min-height: var(--control-height); font-size: var(--text-base); }
+.patient-request-wide { grid-column: 1 / -1; }
+.patient-request-allergies { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); font-size: var(--text-base); }
+.patient-request-allergies[data-warning="true"] { color: var(--critical); background: var(--critical-bg); border-color: var(--critical); }
+.patient-request-form > p { margin: 0; }
+.patient-request-actions { display: flex; justify-content: flex-end; }
+.app-content .patient-request-actions > .btn { width: auto; }
+
+.request-history-heading { padding: var(--space-6) var(--space-6) 0; }
+.app-content .request-history-heading h2 { margin: 0; padding: 0; border: 0; font-size: var(--text-xl); }
+.request-history-heading p { margin: var(--space-2) 0 0; color: var(--text-secondary); font-size: var(--text-base); }
+.request-history-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); gap: var(--space-4); padding: var(--space-5) var(--space-6) var(--space-6); }
+.request-history-filters label { min-width: 0; }
+.app-content .request-history-card .table-region { overflow-x: auto; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+
+@media (max-width: 760px) {
+  .request-patient-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .request-patient-card,
+  .request-history-search,
+  .app-content .workspace-panel.patient-request-card > h2,
+  .patient-request-form,
+  .patient-request-message { padding: var(--space-5); }
+  .request-history-heading { padding: var(--space-5) var(--space-5) 0; }
+  .request-history-filters { grid-template-columns: minmax(0, 1fr); padding: var(--space-5); }
+  .patient-request-form { grid-template-columns: minmax(0, 1fr); }
+  .patient-request-wide { grid-column: auto; }
+  .request-patient-heading > .btn { order: -1; }
+}

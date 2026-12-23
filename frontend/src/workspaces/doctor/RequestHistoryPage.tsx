@@ -12,8 +12,9 @@ import { fetchMyPrescriptions, type PrescriptionHistoryResponse } from '../../sh
 import { fetchPatientById } from '../../shared/api/patients';
 import { fetchAttendedEncounters } from '../../shared/api/consultationCorrections';
 import { useAuth } from '../../shared/auth/AuthProvider';
-import { formatDateTime, formatWaitingSince } from '../../shared/format/date';
+import { formatDate, formatDateTime, formatWaitingSince } from '../../shared/format/date';
 import { PatientRequestsPanel } from './PatientRequestsPanel';
+import './RequestHistoryPage.css';
 
 // 08-doctor-navigation.md §5. Every lab request and prescription this
 // doctor has raised, with live status and — new — expandable rows that
@@ -100,27 +101,11 @@ export function RequestHistoryPage() {
   return (
     <WorkspacePage title="Requests and History" description="Select a patient you attended to place lab or prescription requests and review their history.">
 
-      {!selectedPatientId && <div className="workspace-toolbar request-history-toolbar">
+      {!selectedPatientId && <div className="workspace-toolbar request-history-search">
         <label>Find attended patient<input className="clinical-control" value={patientSearch} onChange={e => setPatientSearch(e.target.value)} placeholder="Name, hospital number, or phone" /></label>
       </div>}
 
-      {selectedPatientId && <div className="workspace-toolbar request-history-toolbar">
-        <button type="button" className="btn btn-secondary" onClick={() => { setSelectedPatientId(null); setExpanded(null); }}>← Patients</button>
-        <strong><PatientName patientId={selectedPatientId} /></strong>
-        <label>Request type<select className="clinical-control" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as typeof typeFilter)}>
-          <option value="ALL">All types</option>
-          <option value="LAB">Lab</option>
-          <option value="RX">Prescription</option>
-        </select></label>
-        <label>Request status<select className="clinical-control" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="ALL">All statuses</option>
-          <option value="PENDING_PAYMENT">Pending payment</option>
-          <option value="AWAITING_COLLECTION">Awaiting collection</option>
-          <option value="IN_PROGRESS">In progress</option>
-          <option value="COMPLETED">Completed</option>
-          <option value="CANCELLED">Cancelled</option>
-        </select></label>
-      </div>}
+      {selectedPatientId && <PatientSummary patientId={selectedPatientId} fallbackName={attended.find(e => e.patientId === selectedPatientId)?.patientName} onBack={() => { setSelectedPatientId(null); setExpanded(null); }} />}
 
       {selectedPatientId && <PatientRequestsPanel patientId={selectedPatientId} />}
 
@@ -146,10 +131,21 @@ export function RequestHistoryPage() {
             <td>{formatDateTime(patient.latestAt)}</td>
           </tr>)}</tbody>
         </table></TableRegion></div>
-      ) : rows.length === 0 ? (
-        <div className="workspace-panel"><EmptyState role="status" title={allRows.some(r => r.patientId === selectedPatientId) ? 'No requests match these filters' : 'No requests for this patient yet'} description={allRows.some(r => r.patientId === selectedPatientId) ? 'Choose another type or status to review other requests.' : 'Use the form above to place a lab test or prescription request.'} /></div>
       ) : (
-        <div className="workspace-table" role="region" aria-label="Request history" tabIndex={0}><TableRegion><table className="table">
+        <section className="workspace-panel request-history-card" aria-label="Request history">
+          <div className="request-history-heading"><h2>Request history</h2><p>Review the status and fulfilment of requests placed for this patient.</p></div>
+          <div className="request-history-filters">
+            <label>Request type<select className="clinical-control" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as typeof typeFilter)}>
+              <option value="ALL">All types</option><option value="LAB">Lab</option><option value="RX">Prescription</option>
+            </select></label>
+            <label>Request status<select className="clinical-control" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="ALL">All statuses</option><option value="PENDING_PAYMENT">Pending payment</option>
+              <option value="AWAITING_COLLECTION">Awaiting collection</option><option value="IN_PROGRESS">In progress</option>
+              <option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
+            </select></label>
+          </div>
+          {rows.length === 0 ? <EmptyState role="status" title={allRows.some(r => r.patientId === selectedPatientId) ? 'No requests match these filters' : 'No requests for this patient yet'} description={allRows.some(r => r.patientId === selectedPatientId) ? 'Choose another type or status to review other requests.' : 'Use the form above to place a lab test or prescription request.'} /> :
+        <TableRegion label="Request history table"><table className="table">
           <thead><tr><th scope="col">Request details</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
             {rows.map((row) => {
               const rowKey = `${row.type}-${row.id}`;
@@ -200,7 +196,8 @@ export function RequestHistoryPage() {
               );
             })}
           </tbody>
-        </table></TableRegion></div>
+        </table></TableRegion>}
+        </section>
       )}
     </WorkspacePage>
   );
@@ -442,6 +439,28 @@ function DispenseCard({ d }: { d: DispenseHistoryResponse }) {
       )}
     </div>
   );
+}
+
+function PatientSummary({ patientId, fallbackName, onBack }: { patientId: string; fallbackName?: string; onBack: () => void }) {
+  const { accessToken } = useAuth();
+  const { data: patient, isError } = useQuery({
+    queryKey: ['patients', patientId],
+    queryFn: () => fetchPatientById(patientId, accessToken as string),
+    enabled: accessToken != null,
+    staleTime: 60_000,
+  });
+  return <section className="workspace-panel request-patient-card" aria-label="Selected patient">
+    <div className="request-patient-heading">
+      <div><span className="request-patient-kicker">Patient information</span><h2>{patient?.fullName ?? fallbackName ?? (isError ? 'Patient unavailable' : 'Loading patient…')}</h2></div>
+      <button type="button" className="btn btn-secondary" onClick={onBack}>← All patients</button>
+    </div>
+    <dl className="request-patient-details">
+      <div><dt>Hospital number</dt><dd>{patient?.hospitalNo ?? '—'}</dd></div>
+      <div><dt>Date of birth</dt><dd>{patient?.dateOfBirth ? formatDate(patient.dateOfBirth) : '—'}</dd></div>
+      <div><dt>Sex</dt><dd>{patient?.gender ? patient.gender.toLowerCase().replace(/^\w/, letter => letter.toUpperCase()) : '—'}</dd></div>
+      <div><dt>Phone</dt><dd>{patient?.phone ?? '—'}</dd></div>
+    </dl>
+  </section>;
 }
 
 function PatientName({ patientId }: { patientId: string }) {
