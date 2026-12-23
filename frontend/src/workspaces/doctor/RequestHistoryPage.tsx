@@ -124,9 +124,14 @@ export function RequestHistoryPage() {
 
       {selectedPatientId && <PatientRequestsPanel patientId={selectedPatientId} />}
 
-      {labsError || rxError || attendedError ? (
-        <QueryState title="Unable to load requests" description="Retry to load your patients and requests." onRetry={() => { void retryLabs(); void retryRx(); void retryAttended(); }} />
-      ) : labsPending || rxPending || attendedPending ? (
+      {patients.length > 0 && (labsError || rxError || attendedError) && (
+        <div className="workspace-panel" role="alert">
+          Some requests could not be loaded. <button type="button" className="btn btn-secondary" onClick={() => { if (labsError) void retryLabs(); if (rxError) void retryRx(); if (attendedError) void retryAttended(); }}>Try again</button>
+        </div>
+      )}
+      {patients.length === 0 && (labsError || rxError || attendedError) ? (
+        <QueryState title="Unable to load requests" description="Retry to load your patients and requests." onRetry={() => { if (labsError) void retryLabs(); if (rxError) void retryRx(); if (attendedError) void retryAttended(); }} />
+      ) : patients.length === 0 && (labsPending || rxPending || attendedPending) ? (
         <QueryState loading title="Loading requests…" />
       ) : patients.length === 0 ? (
         <div className="workspace-panel"><EmptyState role="status" title={patientSearch ? 'No attended patients match' : 'No attended patients yet'} description={patientSearch ? 'Try another name, hospital number, or phone.' : 'Patients appear here after you open their consultation.'} /></div>

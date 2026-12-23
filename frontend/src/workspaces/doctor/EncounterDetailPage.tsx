@@ -61,6 +61,7 @@ export function EncounterDetailPage() {
     queryKey: ['encounters', encounterId],
     queryFn: () => fetchEncounterById(encounterId as string, accessToken as string),
     enabled: accessToken != null && !!encounterId,
+    refetchInterval: 30_000,
   });
   const { data: patient } = useQuery({
     queryKey: ['patients', patientId],
@@ -183,6 +184,7 @@ export function EncounterDetailPage() {
 
       <EncounterStateGuidance
         state={encounter.state}
+        assignedToCurrentUser={isMine}
         encounterId={encounter.id as string}
         patientId={patientId as string}
         navigate={navigate}
@@ -323,11 +325,13 @@ export function EncounterDetailPage() {
 // banner is that explanation.
 function EncounterStateGuidance({
   state,
+  assignedToCurrentUser,
   encounterId,
   patientId,
   navigate,
 }: {
   state?: string;
+  assignedToCurrentUser: boolean;
   encounterId: string;
   patientId: string;
   navigate: (to: string) => void;
@@ -378,20 +382,19 @@ function EncounterStateGuidance({
       <GuidanceBanner tone="warning">
         <div>
           <div style={{ marginBottom: 'var(--space-2)' }}>
-            <strong>Awaiting results.</strong> Your consultation note is finalized; the encounter stays open
-            until lab or imaging results come back.
+            <strong>Awaiting results.</strong> The encounter stays open while lab or imaging results are pending.
           </div>
           <ol style={{ margin: '0 0 var(--space-2) var(--space-4)', padding: 0, fontSize: 'var(--text-sm)' }}>
             <li>
-              Watch <strong>Request History</strong> for status changes on the orders you placed — results
-              flow in there as the lab enters them.
+              Watch <strong>Request History</strong> for status changes on your orders — results appear
+              there after the lab releases them.
             </li>
             <li>
               When the patient physically returns, the receptionist opens <strong>Expected Returns</strong>{' '}
               and clicks <strong>Resume</strong>; the encounter moves back to <em>Awaiting consult</em> and
-              lands on your My Queue.
+              lands on {assignedToCurrentUser ? 'your My Queue' : "the assigned clinician's My Queue"}.
             </li>
-            <li>Reopen the consultation there to amend the diagnosis, adjust prescription, or finalize.</li>
+            <li>The assigned clinician can reopen the consultation there to review the results and continue care.</li>
           </ol>
           <p
             style={{

@@ -48,7 +48,7 @@ export function PatientRequestsPanel({ patientId }: { patientId: string }) {
   if (!canLab && !canRx) return null;
   return <section className="workspace-panel" aria-label="New patient request" style={{ marginBottom: 'var(--space-4)' }}>
     <h2>New request</h2>
-    {attended.isLoading ? <p>Loading attended encounters…</p> : encounters.length === 0 ? <p>You can place requests only for a patient whose consultation you attended.</p> :
+    {attended.isLoading ? <p>Loading attended encounters…</p> : attended.isError ? <p role="alert">Could not load attended encounters. <button type="button" className="btn btn-secondary" onClick={() => { void attended.refetch(); }}>Try again</button></p> : encounters.length === 0 ? <p>You can place requests only for a patient whose consultation you attended.</p> :
     <form onSubmit={submit} style={{ display: 'grid', gap: 'var(--space-3)' }}>
       <label>Encounter
         <select className="clinical-control" value={selectedEncounter?.id ?? ''} onChange={e => setEncounterId(e.target.value)}>

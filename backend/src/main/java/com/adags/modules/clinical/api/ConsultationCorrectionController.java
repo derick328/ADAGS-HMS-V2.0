@@ -112,7 +112,7 @@ public class ConsultationCorrectionController {
                        e.state, e.created_at FROM encounter e JOIN patient p ON p.id=e.patient_id
                 WHERE EXISTS (SELECT 1 FROM consultation_record cr
                               WHERE cr.encounter_id=e.id AND cr.author_id=:user AND cr.status<>'ABANDONED')
-                  AND (:patientId IS NULL OR e.patient_id=:patientId)
+                  AND (CAST(:patientId AS uuid) IS NULL OR e.patient_id=:patientId)
                   AND (:query='' OR p.hospital_no ILIKE :pattern OR p.given_name ILIKE :pattern
                        OR p.family_name ILIKE :pattern OR p.phone ILIKE :pattern)
                 ORDER BY e.created_at DESC LIMIT 100

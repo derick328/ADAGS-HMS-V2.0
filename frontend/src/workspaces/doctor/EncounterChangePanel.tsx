@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { EncounterResponse } from '../../shared/api/encounters';
 import { fetchEligibleEncounterProviders, fetchMyEncounterChanges, requestEncounterChange } from '../../shared/api/encounterChanges';
 import { useAuth } from '../../shared/auth/AuthProvider';
+import { formatDateTime } from '../../shared/format/date';
 import './ClinicalChangeRequests.css';
 
 const TRANSITIONS: Record<string, { value: string; label: string }[]> = {
@@ -22,10 +23,16 @@ export function EncounterChangePanel({ encounter }: { encounter: EncounterRespon
   const [reasonTouched, setReasonTouched] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [message, setMessage] = useState('');
-  const requests = useQuery({ queryKey: ['encounter-changes', 'mine'], queryFn: () => fetchMyEncounterChanges(accessToken as string), enabled: !!accessToken });
+  const requests = useQuery({ queryKey: ['encounter-changes', 'mine'], queryFn: () => fetchMyEncounterChanges(accessToken as string), enabled: !!accessToken, refetchInterval: 30_000 });
   const providers = useQuery({ queryKey: ['encounter-changes', 'providers', encounter.id], queryFn: () => fetchEligibleEncounterProviders(encounter.id as string, accessToken as string), enabled: !!accessToken && !!encounter.id });
   const pending = requests.data?.find(r => r.encounterId === encounter.id && r.status === 'PENDING');
   const latest = requests.data?.find(r => r.encounterId === encounter.id);
+  const decisions = (requests.data ?? []).filter(r => r.encounterId === encounter.id && r.status !== 'PENDING');
+  useEffect(() => {
+    if (latest?.status === 'APPROVED') {
+      void qc.invalidateQueries({ queryKey: ['encounters', encounter.id] });
+    }
+  }, [latest?.id, latest?.status, encounter.id, qc]);
   const wordCount = countWords(reason);
   const reasonError = reasonTouched && wordCount < 10;
   const submit = useMutation({
@@ -45,6 +52,19 @@ export function EncounterChangePanel({ encounter }: { encounter: EncounterRespon
       <h2>Request encounter change</h2>
       <p>Ask your department HOD to approve a status or provider change. Approved changes appear in the encounter history.</p>
     </div>
+    {requests.isError && <p className="clinical-change-body" role="alert">Could not load HOD decisions. <button type="button" className="btn btn-secondary" onClick={() => { void requests.refetch(); }}>Try again</button></p>}
+    {decisions.length > 0 && <div className="clinical-change-body" aria-label="HOD encounter change decisions">
+      <h3>HOD decisions</h3>
+      <ul>{decisions.map(decision => <li key={decision.id}>
+        <strong>{decision.status === 'APPROVED' ? 'Approved and applied' : 'Rejected'}</strong>
+        {' · '}{formatDateTime(decision.decidedAt)}
+        {' · '}{[
+          decision.targetState ? `status to ${decision.targetState.replaceAll('_', ' ').toLowerCase()}` : null,
+          decision.targetProviderId ? `assigned provider to ${decision.targetProviderName ?? 'the selected clinician'}` : null,
+        ].filter(Boolean).join(' and ')}
+      </li>)}</ul>
+      <p>Current encounter status and assignment are shown above.</p>
+    </div>}
     {pending ? <p className="clinical-change-body" role="status">Awaiting HOD decision: {pending.reason}</p> :
       <form className="clinical-change-form" onSubmit={onSubmit} noValidate>
         {latest?.status === 'REJECTED' && <p className="clinical-change-notice">Previous request rejected: {latest.decisionNote || 'No reason supplied.'}</p>}

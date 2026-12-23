@@ -3,11 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EncounterChangePanel } from './EncounterChangePanel';
 import type { EncounterResponse } from '../../shared/api/encounters';
+import type { EncounterChangeRequest } from '../../shared/api/encounterChanges';
 
 const requestChange = vi.hoisted(() => vi.fn(async () => ({ id: 'request-1' })));
+const fetchChanges = vi.hoisted(() => vi.fn(async (): Promise<EncounterChangeRequest[]> => []));
 vi.mock('../../shared/auth/AuthProvider', () => ({ useAuth: () => ({ accessToken: 'token' }) }));
 vi.mock('../../shared/api/encounterChanges', () => ({
-  fetchMyEncounterChanges: async () => [],
+  fetchMyEncounterChanges: fetchChanges,
   fetchEligibleEncounterProviders: async () => [],
   requestEncounterChange: requestChange,
 }));
@@ -20,7 +22,18 @@ function renderPanel() {
 }
 
 describe('encounter change request', () => {
-  beforeEach(() => requestChange.mockClear());
+  beforeEach(() => { requestChange.mockClear(); fetchChanges.mockReset(); fetchChanges.mockResolvedValue([]); });
+
+  it('shows the approved status and provider targets on the clinician page', async () => {
+    fetchChanges.mockResolvedValueOnce([{
+      id: 'change-1', encounterId: 'encounter-1', status: 'APPROVED',
+      targetState: 'AWAITING_CONSULT', targetProviderId: 'provider-2', targetProviderName: 'George',
+      decidedAt: '2026-12-23T09:00:00Z',
+    } as EncounterChangeRequest]);
+    renderPanel();
+
+    expect(await screen.findByText(/status to awaiting consult and assigned provider to George/)).toBeInTheDocument();
+  });
 
   it('shows the ten-word error and submits only after a complete reason', async () => {
     renderPanel();

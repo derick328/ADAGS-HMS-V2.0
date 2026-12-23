@@ -19,10 +19,15 @@ export function HodCorrectionRequestsPage() {
     ...(requests.data ?? []).filter(r => r.status !== 'PENDING').map(r => ({
       id: r.id, kind: 'Consultation correction', patientName: r.patientName, requesterName: r.requesterName,
       status: r.status, reason: r.reason, note: r.decisionNote, decidedAt: r.decidedAt,
+      change: null as string | null,
     })),
     ...(encounterChanges.data ?? []).filter(r => r.status !== 'PENDING').map(r => ({
       id: r.id, kind: 'Encounter change', patientName: r.patientName, requesterName: r.requesterName,
       status: r.status, reason: r.reason, note: r.decisionNote, decidedAt: r.decidedAt,
+      change: [
+        r.targetState ? `Status: ${r.fromState?.replaceAll('_', ' ') ?? 'Unknown'} → ${r.targetState.replaceAll('_', ' ')}` : null,
+        r.targetProviderId ? `Provider: ${r.fromProviderName ?? 'Unassigned'} → ${r.targetProviderName ?? 'Unknown provider'}` : null,
+      ].filter(Boolean).join(' · '),
     })),
   ].sort((a, b) => (b.decidedAt ?? '').localeCompare(a.decidedAt ?? ''));
   return <WorkspacePage title="HOD approvals" description="Review clinical change requests for your appointed departments and track decisions.">
@@ -44,6 +49,7 @@ export function HodCorrectionRequestsPage() {
               <h2>{item.patientName} · {item.kind}</h2>
               <p><strong>Requested by:</strong> {item.requesterName ?? 'Clinician'} · <strong>Status:</strong> {item.status === 'USED' ? 'Correction saved' : item.status}</p>
               <p><strong>Reason:</strong> {item.reason}</p>
+              {item.change && <p><strong>Requested change:</strong> {item.change}</p>}
               {item.note && <p><strong>HOD note:</strong> {item.note}</p>}
               {item.decidedAt && <p><strong>Decided:</strong> {formatDateTime(item.decidedAt)}</p>}
             </article>)}</div>}
