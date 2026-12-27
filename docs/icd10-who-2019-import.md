@@ -7,7 +7,7 @@ root on the VPS, run this and enter credentials for a user with
 `REFERENCE_IMPORT` (the bootstrap admin has this permission):
 
 ```sh
-ADAGS_BASE_URL=https://adagshms.derutech.com python3 backend/scripts/import_who_icd10_2019.py
+ADAGS_BASE_URL=https://adagshms.adags.co.tz python3 backend/scripts/import_who_icd10_2019.py
 ```
 
 The command prompts for a password, logs in, sends the import request with the returned token, and prints either the import counts or the HTTP error. It does not print or save the password or token.
@@ -17,7 +17,7 @@ For local development, omit `ADAGS_BASE_URL` and run the script from `backend/`.
 Alternatively, log in and import manually:
 
 ```sh
-export ADAGS_BASE_URL=https://adagshms.derutech.com
+export ADAGS_BASE_URL=https://adagshms.adags.co.tz
 read -r -p 'Username: ' LOGIN_USER
 read -r -s -p 'Password: ' LOGIN_PASSWORD; echo
 LOGIN_PAYLOAD=$(printf '%s\n%s\n' "$LOGIN_USER" "$LOGIN_PASSWORD" | python3 -c 'import json,sys; print(json.dumps({"username":sys.stdin.readline().rstrip("\n"),"password":sys.stdin.readline().rstrip("\n")}))')

@@ -2,23 +2,25 @@
 
 This setup runs the React frontend, Java backend, PostgreSQL, Redis, RustFS,
 and Caddy. In the standalone setup Caddy publishes ports and manages HTTPS.
-On the `derutech.com` VPS, the Nginx overlay keeps Nginx on ports 80/443.
+On a VPS that already runs Nginx, the Nginx overlay keeps Nginx on ports 80/443.
 
 ## 1. DNS and host prerequisites
 
-Create two DNS `A` records pointing to the VPS public IPv4 address:
+Create these DNS `A` records pointing to the VPS public IPv4 address:
 
-| Name | Example hostname |
+| Name | Hostname |
 | --- | --- |
-| `adagshms` | `adagshms.derutech.com` |
-| `files.adagshms` | `files.adagshms.derutech.com` |
+| `@` | `adags.co.tz` |
+| `adagshms` | `adagshms.adags.co.tz` |
+| `files` | `files.adags.co.tz` |
 
 If the VPS also has a public IPv6 address, add matching `AAAA` records only
 when IPv6 traffic reaches this VPS. Open inbound TCP 80 and 443, and UDP 443
 if desired for HTTP/3. Keep 5432, 6379, 9000, 9001, and 8080 closed.
 The server must have Docker Engine with the Compose plugin installed. Follow
 the [official Ubuntu instructions](https://docs.docker.com/engine/install/ubuntu/).
-No separate Java, Node, or Nginx installation is needed on the VPS.
+No separate Java or Node installation is needed on the VPS. The Nginx overlay
+requires an existing Nginx installation.
 
 ## 2. Fetch the intended code
 
@@ -65,22 +67,46 @@ That overlay binds Caddy only to `127.0.0.1:18080`; configure the existing
 Nginx server blocks for the app and file hostnames to proxy to that port,
 preserving the `Host` header. Nginx remains responsible for HTTPS.
 
-For the `derutech.com` VPS, `deploy/nginx-adagshms.conf` is an HTTP site
+For a VPS with Nginx, `deploy/nginx-adags.conf` is an HTTP site
 template. Copy it into `/etc/nginx/sites-available/`, enable it in
 `/etc/nginx/sites-enabled/`, and run `nginx -t` before reloading Nginx.
-After both DNS records resolve to this VPS, run Certbot's Nginx integration
-for `adagshms.derutech.com` and `files.adagshms.derutech.com` to add HTTPS.
-The existing `adags.derutech.com` Nginx site is separate.
+After all three DNS records resolve to this VPS, run Certbot's Nginx integration
+for `adags.co.tz`, `adagshms.adags.co.tz`, and `files.adags.co.tz` to add HTTPS.
 
-Wait for Caddy to obtain HTTPS certificates. Check the public health endpoint:
+For a standalone deployment, wait for Caddy to obtain HTTPS certificates.
+For an Nginx deployment, complete the Certbot step above. Then check the
+public health endpoint:
 
 ```bash
-curl -fsS https://adagshms.derutech.com/actuator/health
+curl -fsS https://adagshms.adags.co.tz/actuator/health
 ```
 
-Then open `https://adagshms.derutech.com`, log in with the bootstrap admin,
+Then open `https://adagshms.adags.co.tz`, log in with the bootstrap admin,
 and change its password. Verify a lab attachment download too: it exercises
 the separate file hostname and signed S3 URL.
+
+## Change an existing deployment to adagshms.adags.co.tz
+
+1. Add an `A` record named `adagshms` pointing to the VPS public IPv4 address.
+   Keep the existing `@` and `files` records. Wait until public resolvers
+   return the VPS address for the new hostname.
+2. Add a new Nginx server block for `adagshms.adags.co.tz` that proxies to
+   `127.0.0.1:18080` and preserves the `Host` header, alongside the existing
+   sites. Run `sudo nginx -t`, reload Nginx, and issue its certificate with
+   `sudo certbot --nginx -d adagshms.adags.co.tz`.
+3. Back up the existing `.env.production` and `deploy/Caddyfile.nginx`. Set
+   `APP_DOMAIN=adagshms.adags.co.tz` in `.env.production`; leave
+   `FILES_DOMAIN=files.adags.co.tz`. Add the `adags.co.tz` redirect from this
+   repository's `deploy/Caddyfile.nginx`. Validate Caddy and recreate only
+   the `caddy` service with the Nginx Compose overlay.
+4. Confirm `https://adagshms.adags.co.tz/actuator/health` reports `UP`,
+   `https://adags.co.tz` redirects to the new hostname, and sign-in and an
+   attachment download work. Commit the repository changes so the next CI
+   deployment preserves the redirects and checks the configured app hostname.
+
+The Nginx overlay redirects `adags.co.tz` and `adagshms.derutech.com` to the new app hostname
+and continues to serve existing signed URLs on `files.adagshms.derutech.com`.
+Keep the old Nginx site and its HTTPS certificate while those links may be used.
 
 ## Updates and backups
 

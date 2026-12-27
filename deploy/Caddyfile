@@ -14,3 +14,7 @@
     # Preserve the original Host for S3 signed requests.
     reverse_proxy storage:9000
 }
+
+adags.co.tz {
+    redir https://{$APP_DOMAIN}{uri} permanent
+}

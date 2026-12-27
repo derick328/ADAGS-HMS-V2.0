@@ -9,7 +9,6 @@ fi
 
 repo_dir=/home/derick/ADAGS-HMS-V2.0
 deploy_branch=phase0/admin-sidebar-and-permission-catalogue
-app_domain=adagshms.derutech.com
 
 cd "$repo_dir"
 mkdir -p "$HOME/.local/state/adags"
@@ -22,6 +21,11 @@ if [[ $(git branch --show-current) != "$deploy_branch" ]]; then
 fi
 if [[ ! -f .env.production ]]; then
     echo "Missing .env.production on the VPS" >&2
+    exit 1
+fi
+app_domain=$(sed -n 's/^APP_DOMAIN=//p' .env.production | tail -n 1)
+if [[ -z "$app_domain" ]]; then
+    echo "APP_DOMAIN is missing from .env.production" >&2
     exit 1
 fi
 
