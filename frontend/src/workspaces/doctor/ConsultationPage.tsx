@@ -1,5 +1,5 @@
 import { MedicationAvailability } from './MedicationAvailability';
-import { decimalQuantity, measuredUnit } from '../../shared/quantity';
+import { decimalQuantity } from '../../shared/quantity';
 import { PreviousMedicalHistory } from './PreviousMedicalHistory';
 import { Checkbox } from '../../shared/components/Checkbox';
 import { FormField as FormRow } from '../../shared/components/FormField';
@@ -53,7 +53,7 @@ import { placePrescription, type PrescriptionFrequency } from '../../shared/api/
 import { fetchMedicinePackaging } from '../../shared/api/medicinePackaging';
 import { fetchMedicineSupplyRule } from '../../shared/api/medicineSupplyRules';
 import { fetchMedicineRoutes } from '../../shared/api/medicineRoutes';
-import { automaticSupply, dosageForm, dosageFormLabel, isAutomaticForm, isLiquidOralForm } from './prescriptionQuantity';
+import { automaticSupply, dosageForm, dosageFormLabel, isAutomaticForm, isLiquidOralForm, manualSupplyUnits, supplyCountLabel } from './prescriptionQuantity';
 import { fetchCurrentStock, type CurrentStockResponse } from '../../shared/api/stockReports';
 import { searchCompletedAssessments, type CompletedTriageAssessmentResponse } from '../../shared/api/triage';
 import { fetchVitalSignsByEncounter, recordConsultationVitals, type VitalSignsResponse } from '../../shared/api/vitalSigns';
@@ -1819,11 +1819,12 @@ export function PrescriptionTab({
   const explicitSupply = frequency === 'PRN' || frequency === 'OTHER';
   const requestedQuantity = automatic && !explicitSupply ? (calculated ?? 0) : wholeQuantity;
   const baseUnit = pending?.unit || 'unit';
-  const requestedUnit = automatic ? baseUnit : supplyUnit;
+  const manualUnits = manualSupplyUnits(baseUnit, approvedPackages);
+  const requestedUnit = automatic ? baseUnit : manualUnits.length === 1 ? manualUnits[0].unit : supplyUnit;
   const injectionNeedsSetup = dosageForm(pending?.form) === 'INJECTION'
     && (!(pending?.strength?.trim() || routeConfiguration?.concentration?.trim()) || approvedRoutes.length === 0);
-  const selectedPackage = approvedPackages.find(p => p.status === 'APPROVED' && p.unit === supplyUnit);
-  const packageFactor = automatic || supplyUnit === baseUnit ? 1 : selectedPackage?.factor ?? 0;
+  const selectedPackage = manualUnits.find(p => p.unit === requestedUnit);
+  const packageFactor = automatic ? 1 : selectedPackage?.factor ?? 0;
   const computedQuantity = decimalQuantity(requestedQuantity * packageFactor) ?? 0;
   const suppliedQuantity = effectiveSupplyMode === 'PACK' && sellingRule
     ? Math.ceil(computedQuantity / sellingRule.factor) * sellingRule.factor : computedQuantity;
@@ -1842,7 +1843,10 @@ export function PrescriptionTab({
     overCeiling ? 'Dispensing quantity is unusually high. Check the dose and quantity.' : null,
     !Number.isFinite(quantityPerDose) || quantityPerDose <= 0 || (automatic && !Number.isInteger(quantityPerDose)) ? 'Enter a valid dose amount.' : null,
     !['STAT', 'PRN', 'OTHER'].includes(frequency) && (!Number.isSafeInteger(durationDays) || durationDays <= 0) ? 'Enter a valid duration.' : null,
-    !requestedUnit || decimalQuantity(requestedQuantity) == null || requestedQuantity <= 0 || (automatic && !Number.isSafeInteger(requestedQuantity)) || decimalQuantity(computedQuantity) == null || computedQuantity <= 0 ? 'Enter a valid dispensing quantity and unit.' : null,
+    !automatic && manualUnits.length === 0 ? 'Ask pharmacy to configure an approved package for this medicine.' : null,
+    !automatic && manualUnits.length > 1 && !selectedPackage ? 'Select an approved package size.' : null,
+    decimalQuantity(requestedQuantity) == null || requestedQuantity <= 0 || !Number.isSafeInteger(requestedQuantity) || decimalQuantity(computedQuantity) == null || computedQuantity <= 0
+      ? automatic ? 'Enter a valid whole dispensing quantity.' : 'Enter a whole number of packages to dispense.' : null,
     !doseUnit.trim() ? 'Enter a dose unit.' : null,
     !route.trim() || (approvedRoutes.length > 0 && !approvedRoutes.includes(route.toUpperCase())) ? 'Select an approved administration route.' : null,
     frequency === 'OTHER' && !dosageInstructions.trim() ? 'Describe the dosage schedule.' : null,
@@ -1938,6 +1942,7 @@ export function PrescriptionTab({
     setPriceLoading(cachedPrice == null);
     setSupplyMode('PILL');
     setSupplyUnit('');
+    setWholeQuantity(1);
     const form = dosageForm(item.form);
     const topical = form === 'CREAM' || form === 'GEL' || form === 'LOTION' || form === 'PASTE';
     setDoseUnit(isAutomaticForm(item.form) ? (item.unit ?? '') : isLiquidOralForm(item.form) ? 'mL' : topical ? 'application' : '');
@@ -2071,17 +2076,17 @@ export function PrescriptionTab({
           {automatic && !explicitSupply ? (
             <p><strong>{calculated ?? 'Enter a valid whole dose and duration'} {baseUnit}</strong> (Auto-calculated)</p>
           ) : <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-            <FormRow label={automatic ? 'Explicit total dispensing quantity' : 'Package quantity to dispense'}>
-              <input className="clinical-control" type="number" min={measuredUnit(requestedUnit) ? 0.000001 : 1} step={measuredUnit(requestedUnit) ? 'any' : 1} value={wholeQuantity} onChange={e => setWholeQuantity(Number(e.target.value))} style={fieldStyle} />
-            </FormRow>
-            {!automatic && <FormRow label="Dispensing unit">
+            {!automatic && manualUnits.length > 1 && <FormRow label="Package size to dispense">
               <select className="clinical-control" value={supplyUnit} onChange={e => setSupplyUnit(e.target.value)} style={fieldStyle}>
-                <option value="">Select approved supply unit</option>
-                {!['ML', 'MILLILITRE', 'G', 'GRAM', 'UNIT'].includes(baseUnit.toUpperCase()) && <option value={baseUnit}>{baseUnit}</option>}
-                {approvedPackages.filter(p => p.status === 'APPROVED').map(p => <option key={p.id} value={p.unit}>{p.unit} — {p.factor} {baseUnit}</option>)}
+                <option value="">Select package size</option>
+                {manualUnits.map(p => <option key={p.unit} value={p.unit}>{p.unit} — {p.factor} {baseUnit}</option>)}
               </select>
-              {packagingLoading && <small>Loading approved packages…</small>}
             </FormRow>}
+            <FormRow label={automatic ? 'Explicit total dispensing quantity' : supplyCountLabel(requestedUnit)}>
+              <input className="clinical-control" type="number" min={1} step={1} value={wholeQuantity} onChange={e => setWholeQuantity(Number(e.target.value))} style={fieldStyle} />
+              {!automatic && manualUnits.length === 1 && <small>{requestedUnit} — {manualUnits[0].factor} {baseUnit} each</small>}
+              {!automatic && packagingLoading && <small>Loading approved packages…</small>}
+            </FormRow>
           </div>}
           {!automatic && requestedUnit && <p>Base inventory quantity: {computedQuantity} {baseUnit}</p>}
           {effectiveSupplyMode === 'PACK' && sellingRule && <p>Clinical treatment: {computedQuantity} {baseUnit}. Supply: {suppliedQuantity} {baseUnit} ({suppliedQuantity / sellingRule.factor} {sellingRule.unit}).</p>}

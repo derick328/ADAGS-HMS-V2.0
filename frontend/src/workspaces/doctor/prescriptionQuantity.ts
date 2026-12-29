@@ -374,6 +374,23 @@ export function isLiquidOralForm(form?: string | null) {
   return ['SYRUP', 'SUSPENSION', 'ORAL_SUSPENSION'].includes(dosageForm(form) ?? '');
 }
 
+export function manualSupplyUnits(baseUnit: string, packages: ReadonlyArray<{ unit: string; status: string; factor: number }>) {
+  const approved = packages.filter(p => p.status === 'APPROVED' && Number.isFinite(p.factor) && p.factor > 0);
+  if (approved.length) return approved.map(p => ({ unit: p.unit, factor: p.factor }));
+  // Countable stock can itself be a complete container (for example, one vial).
+  return ['ML', 'MILLILITRE', 'G', 'GRAM', 'UNIT'].includes(baseUnit.trim().toUpperCase())
+    ? [] : [{ unit: baseUnit, factor: 1 }];
+}
+
+export function supplyCountLabel(unit: string) {
+  const kind = unit.split('_')[0]?.toUpperCase();
+  const singular: Record<string, string> = {
+    BOTTLE: 'bottle', VIAL: 'vial', AMPOULE: 'ampoule', TUBE: 'tube',
+    SACHET: 'sachet', PACK: 'pack', PIECE: 'piece', PAIR: 'pair', ROLL: 'roll', SET: 'set',
+  };
+  return `Number of ${singular[kind ?? ''] ? `${singular[kind ?? '']}s` : 'packages'} to dispense`;
+}
+
 export function dosageFormLabel(form?: string | null) {
   const value = dosageForm(form);
   return value ? dosageFormLabels[value] : form ?? 'Unspecified';

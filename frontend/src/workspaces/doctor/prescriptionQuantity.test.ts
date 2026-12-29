@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dosageForms, dosageFormLabels, automaticSupply, baseUnitForForm, dosageForm, dosageFormLabel, isAutomaticForm, isLiquidOralForm } from './prescriptionQuantity';
+import { dosageForms, dosageFormLabels, automaticSupply, baseUnitForForm, dosageForm, dosageFormLabel, isAutomaticForm, isLiquidOralForm, manualSupplyUnits, supplyCountLabel } from './prescriptionQuantity';
 
 describe('prescription supply policy', () => {
   it('calculates whole solid-dose supplies for regular schedules and STAT', () => {
@@ -34,6 +34,20 @@ describe('prescription supply policy', () => {
     expect(isAutomaticForm('Oral Tablets')).toBe(true);
     expect(isLiquidOralForm('Oral Suspension')).toBe(true);
     expect(isAutomaticForm('Suspension')).toBe(false);
+  });
+
+  it('uses approved bottle sizes as countable supplies', () => {
+    expect(manualSupplyUnits('mL', [
+      { unit: 'BOTTLE_100', factor: 100, status: 'APPROVED' },
+      { unit: 'BOTTLE_200', factor: 200, status: 'PENDING' },
+    ])).toEqual([{ unit: 'BOTTLE_100', factor: 100 }]);
+    expect(supplyCountLabel('BOTTLE_100')).toBe('Number of bottles to dispense');
+    expect(supplyCountLabel('VIAL_10')).toBe('Number of vials to dispense');
+  });
+
+  it('requires configured packaging for measured stock but counts complete base units', () => {
+    expect(manualSupplyUnits('mL', [])).toEqual([]);
+    expect(manualSupplyUnits('VIAL', [])).toEqual([{ unit: 'VIAL', factor: 1 }]);
   });
 });
 
