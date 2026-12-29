@@ -206,7 +206,7 @@ class EndToEndPharmacyDispensingTest extends IntegrationTestSupport {
                 "TOPICAL", 1.0, "G", com.adags.modules.pharmacy.domain.PrescriptionFrequency.PRN, null, 1, "BOTTLE"));
         assertThat(line.quantityPrescribed()).isEqualTo(12.5);
         assertThat(jdbcTemplate.queryForObject("SELECT gross_minor FROM invoice_line WHERE id = :id",
-                new MapSqlParameterSource("id", line.invoiceLineId()), Long.class)).isEqualTo(1000);
+                new MapSqlParameterSource("id", line.invoiceLineId()), Long.class)).isEqualTo(80);
         payLine(line.invoiceLineId(), patient.id(), admin);
         var first = dispenseService.dispense(new DispenseCommand(line.id(),
                 List.of(new DispenseLineInput(batch.id(), 6.25, null, "G")), admin, "idem-" + UUID.randomUUID(), null, null));
@@ -217,6 +217,42 @@ class EndToEndPharmacyDispensingTest extends IntegrationTestSupport {
         assertThat(second.prescriptionLine().status()).isEqualTo(PrescriptionLineStatus.COMPLETED);
         assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM stock_balance WHERE batch_id = :id",
                 new MapSqlParameterSource("id", batch.id()), Double.class)).isEqualTo(12.5);
+    }
+
+    @Test
+    void syrupCataloguePriceIsChargedPerBottleWhileStockUsesMillilitres() {
+        UUID admin = bootstrapAdminId();
+        UUID itemId = createFixtureItem("SYRUP-BOTTLE", admin);
+        jdbcTemplate.update("UPDATE item SET form = 'SYRUP', unit = 'ML' WHERE id = :id",
+                new MapSqlParameterSource("id", itemId));
+        restock(itemId, insertFixtureStore(), insertFixtureSupplier(), "SYRUP-BATCH",
+                LocalDate.now().plusYears(1), 300, admin);
+        UUID reviewer = jdbcTemplate.queryForObject(
+                "INSERT INTO app_user (username, password_hash) VALUES (:name, 'test') RETURNING id",
+                new MapSqlParameterSource("name", "syrup-reviewer-" + UUID.randomUUID()), UUID.class);
+        jdbcTemplate.update("""
+                INSERT INTO medicine_packaging (item_id, packaging_unit, quantity_in_base_units, can_split,
+                    version, status, reason, proposed_by, approved_by, approved_at)
+                VALUES (:item, 'BOTTLE_100', 100, FALSE, 1, 'APPROVED', '100 mL bottle', :admin, :reviewer, now())
+                """, new MapSqlParameterSource("item", itemId).addValue("admin", admin).addValue("reviewer", reviewer));
+        insertFixtureServiceItemAndPrice("SYRUP-BOTTLE", 2500, admin);
+        Patient patient = registerPatientService.register(patientCommand("Syrup", "Patient", admin));
+        Encounter encounter = openEncounterService.checkIn(
+                new OpenEncounterCommand(patient.id(), insertFixtureDepartment(), null, admin));
+        recordPregnancyStatus(encounter.id(), admin);
+
+        for (int bottles : new int[] {1, 2}) {
+            PrescriptionLine line = placePrescriptionService.placeOrder(new PlacePrescriptionCommand(
+                    encounter.id(), itemId, bottles * 100, "Take 5 mL twice daily", false, admin,
+                    "ORAL", 5.0, "ML", com.adags.modules.pharmacy.domain.PrescriptionFrequency.BD,
+                    5, bottles, "BOTTLE_100"));
+            var invoice = jdbcTemplate.queryForMap("""
+                    SELECT quantity, gross_minor FROM invoice_line WHERE id = :id
+                    """, new MapSqlParameterSource("id", line.invoiceLineId()));
+            assertThat(((Number) invoice.get("quantity")).doubleValue()).isEqualTo(bottles);
+            assertThat(((Number) invoice.get("gross_minor")).longValue()).isEqualTo(2500L * bottles);
+            assertThat(line.quantityPrescribed()).isEqualTo(bottles * 100);
+        }
     }
 
     // §4.3: "Several lines per item, summing to quantity_dispensed" — 30

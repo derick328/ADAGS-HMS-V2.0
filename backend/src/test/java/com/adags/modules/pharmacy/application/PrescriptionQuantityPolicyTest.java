@@ -85,6 +85,11 @@ class PrescriptionQuantityPolicyTest {
         var volume = prescription(30, 5, "mL", PrescriptionFrequency.BD, 3, 30, "mL");
         assertThatThrownBy(() -> PlacePrescriptionService.validateQuantityPolicy(syrup, volume, 30, "mL"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("approved supply package");
+        var partialBottle = new PlacePrescriptionCommand(UUID.randomUUID(), itemId, 50,
+                "Take 5 mL twice daily", false, UUID.randomUUID(), "ORAL", 5.0, "mL",
+                PrescriptionFrequency.BD, 3, 0.5, "BOTTLE_100");
+        assertThatThrownBy(() -> PlacePrescriptionService.validateQuantityPolicy(syrup, partialBottle, 0.5, "BOTTLE_100"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("whole number");
     }
 
     @Test
