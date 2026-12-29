@@ -3812,6 +3812,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patients/{id}/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRegistration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/patients/{id}/visit-history": {
         parameters: {
             query?: never;
@@ -7388,6 +7404,50 @@ export interface components {
             email?: string;
             active?: boolean;
             importedPatient?: boolean;
+        };
+        PatientRegistrationResponse: {
+            patient?: components["schemas"]["PatientResponse"];
+            occupation?: string;
+            identityProvisional?: boolean;
+            nextOfKin?: components["schemas"]["NextOfKin"][];
+            addresses?: components["schemas"]["PatientAddress"][];
+            insurancePolicies?: components["schemas"]["InsurancePolicyRegistration"][];
+        };
+        NextOfKin: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            patientId?: string;
+            fullName?: string;
+            relationship?: string;
+            relationshipOther?: string;
+            phone?: string;
+            isGuardian?: boolean;
+        };
+        PatientAddress: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            patientId?: string;
+            addressType?: string;
+            region?: string;
+            district?: string;
+            ward?: string;
+            streetOrVillage?: string;
+            landmark?: string;
+        };
+        InsurancePolicyRegistration: {
+            schemeCode?: string;
+            schemeName?: string;
+            policyNumber?: string;
+            memberNumber?: string;
+            isPrincipal?: boolean;
+            principalName?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+            verificationStatus?: string;
         };
         CreateAllergyRequest: {
             /** Format: uuid */
@@ -17781,6 +17841,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PatientResponse"];
+                };
+            };
+        };
+    };
+    getRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientRegistrationResponse"];
                 };
             };
         };

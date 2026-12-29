@@ -3,6 +3,7 @@ import type { components } from './types';
 
 export type PatientSearchResult = components['schemas']['PatientSearchResult'];
 export type PatientResponse = components['schemas']['PatientResponse'];
+export type PatientRegistrationResponse = components['schemas']['PatientRegistrationResponse'];
 export type RegisterPatientRequest = components['schemas']['RegisterPatientRequest'];
 export type RegisterPrescriptionPatientRequest = components['schemas']['RegisterPrescriptionPatientRequest'];
 export type CompletePrescriptionDemographicsRequest = components['schemas']['CompletePrescriptionDemographicsRequest'];
@@ -58,6 +59,10 @@ export function searchPatients(query: string, accessToken: string, imported?: bo
 
 export function fetchPatientById(id: string, accessToken: string): Promise<PatientResponse> {
   return authFetch(`/api/patients/${id}`, accessToken);
+}
+
+export function fetchPatientRegistration(id: string, accessToken: string): Promise<PatientRegistrationResponse> {
+  return authFetch(`/api/patients/${id}/registration`, accessToken);
 }
 
 export async function registerPrescriptionPatient(body: RegisterPrescriptionPatientRequest, token: string): Promise<PatientResponse> {

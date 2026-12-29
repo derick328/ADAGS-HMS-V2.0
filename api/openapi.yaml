@@ -6279,6 +6279,25 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PatientResponse"
+  /api/patients/{id}/registration:
+    get:
+      tags:
+      - patient-controller
+      operationId: getRegistration
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PatientRegistrationResponse"
   /api/patients/{id}/visit-history:
     get:
       tags:
@@ -12033,6 +12052,90 @@ components:
           type: boolean
         importedPatient:
           type: boolean
+    PatientRegistrationResponse:
+      type: object
+      properties:
+        patient:
+          $ref: "#/components/schemas/PatientResponse"
+        occupation:
+          type: string
+        identityProvisional:
+          type: boolean
+        nextOfKin:
+          type: array
+          items:
+            $ref: "#/components/schemas/NextOfKin"
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatientAddress"
+        insurancePolicies:
+          type: array
+          items:
+            $ref: "#/components/schemas/InsurancePolicyRegistration"
+    NextOfKin:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        relationship:
+          type: string
+        relationshipOther:
+          type: string
+        phone:
+          type: string
+        isGuardian:
+          type: boolean
+    PatientAddress:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        addressType:
+          type: string
+        region:
+          type: string
+        district:
+          type: string
+        ward:
+          type: string
+        streetOrVillage:
+          type: string
+        landmark:
+          type: string
+    InsurancePolicyRegistration:
+      type: object
+      properties:
+        schemeCode:
+          type: string
+        schemeName:
+          type: string
+        policyNumber:
+          type: string
+        memberNumber:
+          type: string
+        isPrincipal:
+          type: boolean
+        principalName:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        verificationStatus:
+          type: string
     CreateAllergyRequest:
       required:
       - description

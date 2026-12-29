@@ -43,6 +43,12 @@ public interface PatientRepository {
 
     List<InsurancePolicy> findInsurancePoliciesByPatientId(UUID patientId);
 
+    List<NextOfKin> findNextOfKinByPatientId(UUID patientId);
+
+    List<PatientAddress> findAddressesByPatientId(UUID patientId);
+
+    List<InsurancePolicyRegistration> findInsuranceRegistrationByPatientId(UUID patientId);
+
     Patient insert(Patient patient, UUID createdByUserId);
 
     UUID insertNextOfKin(NextOfKin nextOfKin);

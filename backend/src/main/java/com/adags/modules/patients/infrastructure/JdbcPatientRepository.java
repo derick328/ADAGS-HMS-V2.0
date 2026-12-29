@@ -3,6 +3,7 @@ package com.adags.modules.patients.infrastructure;
 import com.adags.modules.patients.domain.DuplicateCandidate;
 import com.adags.modules.patients.domain.DuplicateCheckQuery;
 import com.adags.modules.patients.domain.InsurancePolicy;
+import com.adags.modules.patients.domain.InsurancePolicyRegistration;
 import com.adags.modules.patients.domain.MatchReason;
 import com.adags.modules.patients.domain.NextOfKin;
 import com.adags.modules.patients.domain.Patient;
@@ -279,6 +280,42 @@ public class JdbcPatientRepository implements PatientRepository {
                 rs.getObject("valid_to", LocalDate.class),
                 rs.getString("verification_status"),
                 rs.getTimestamp("verified_at") == null ? null : rs.getTimestamp("verified_at").toInstant()));
+    }
+
+    @Override
+    public List<NextOfKin> findNextOfKinByPatientId(UUID patientId) {
+        return jdbcTemplate.query("""
+                SELECT id, patient_id, full_name, relationship, relationship_other, phone, is_guardian
+                FROM next_of_kin WHERE patient_id = :patientId ORDER BY created_at DESC, id
+                """, new MapSqlParameterSource("patientId", patientId), (rs, rowNum) -> new NextOfKin(
+                (UUID) rs.getObject("id"), (UUID) rs.getObject("patient_id"), rs.getString("full_name"),
+                rs.getString("relationship"), rs.getString("relationship_other"), rs.getString("phone"),
+                rs.getBoolean("is_guardian")));
+    }
+
+    @Override
+    public List<PatientAddress> findAddressesByPatientId(UUID patientId) {
+        return jdbcTemplate.query("""
+                SELECT id, patient_id, address_type, region, district, ward, street_or_village, landmark
+                FROM patient_address WHERE patient_id = :patientId ORDER BY created_at DESC, id
+                """, new MapSqlParameterSource("patientId", patientId), (rs, rowNum) -> new PatientAddress(
+                (UUID) rs.getObject("id"), (UUID) rs.getObject("patient_id"), rs.getString("address_type"),
+                rs.getString("region"), rs.getString("district"), rs.getString("ward"),
+                rs.getString("street_or_village"), rs.getString("landmark")));
+    }
+
+    @Override
+    public List<InsurancePolicyRegistration> findInsuranceRegistrationByPatientId(UUID patientId) {
+        return jdbcTemplate.query("""
+                SELECT s.code AS scheme_code, s.name AS scheme_name, p.policy_number, p.member_number,
+                       p.is_principal, p.principal_name, p.valid_from, p.valid_to, p.verification_status
+                FROM insurance_policy p JOIN insurance_scheme s ON s.id = p.scheme_id
+                WHERE p.patient_id = :patientId ORDER BY p.created_at DESC, p.id
+                """, new MapSqlParameterSource("patientId", patientId), (rs, rowNum) -> new InsurancePolicyRegistration(
+                rs.getString("scheme_code"), rs.getString("scheme_name"), rs.getString("policy_number"),
+                rs.getString("member_number"), rs.getBoolean("is_principal"), rs.getString("principal_name"),
+                rs.getObject("valid_from", LocalDate.class), rs.getObject("valid_to", LocalDate.class),
+                rs.getString("verification_status")));
     }
 
     @Override

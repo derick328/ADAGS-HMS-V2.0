@@ -1736,8 +1736,11 @@ export function PrescriptionTab({
   // of the last search's results, not cross-component state.
   const latestPriceByCode = useRef<Record<string, PriceCatalogItemResponse>>({});
   const priceSearchRequestId = useRef(0);
+  const selectedPriceRequestId = useRef(0);
   const [pending, setPending] = useState<ItemSearchResultResponse | null>(null);
+  const dosageFormRef = useRef<HTMLDivElement | null>(null);
   const [priceMinor, setPriceMinor] = useState<number | null>(null);
+  const [priceLoading, setPriceLoading] = useState(false);
   const [supplyMode, setSupplyMode] = useState<'PILL' | 'PACK'>('PILL');
   const [wholeQuantity, setWholeQuantity] = useState(1);
   const [quantityPerDose, setQuantityPerDose] = useState(1);
@@ -1760,7 +1763,7 @@ export function PrescriptionTab({
   });
   const sellingRule = sellingRules[0];
   const effectiveSupplyMode = sellingRule?.mode === 'PACK_ONLY' ? 'PACK' : supplyMode;
-  const { data: packQuote = [] } = useQuery({ queryKey: ['medicine-pack-price', sellingRule?.packServiceCode, encounterId],
+  const { data: packQuote = [], isLoading: packPriceLoading } = useQuery({ queryKey: ['medicine-pack-price', sellingRule?.packServiceCode, encounterId],
     queryFn: () => searchPriceCatalog(sellingRule?.packServiceCode as string, encounterId, accessToken as string),
     enabled: Boolean(sellingRule?.packServiceCode && accessToken),
   });
@@ -1828,16 +1831,25 @@ export function PrescriptionTab({
     ? Math.ceil(computedQuantity / sellingRule.factor) * packPriceMinor
     : priceMinor == null ? null : computedQuantity * priceMinor;
   const overCeiling = requestedQuantity > QUANTITY_SANITY_CEILING;
+  const addBlockers = pending ? [
+    stockStatus(pending.id).reason,
+    injectionNeedsSetup ? 'This injection needs a concentration and approved routes in the catalogue.' : null,
+    routesLoading || ruleLoading || (!automatic && packagingLoading) ? 'Checking medicine configuration…' : null,
+    priceLoading || (effectiveSupplyMode === 'PACK' && packPriceLoading) ? 'Checking the current price…' : null,
+    routesError || ruleError || (!automatic && packagingError) ? 'Medicine configuration could not be loaded. Try selecting the medicine again.' : null,
+    effectiveSupplyMode === 'PACK' && !sellingRule ? 'An approved pack selling rule is required.' : null,
+    chargeMinor == null && !priceLoading && !ruleLoading && !packPriceLoading ? 'No current price is available for this medicine and encounter. Ask billing to configure its price.' : null,
+    overCeiling ? 'Dispensing quantity is unusually high. Check the dose and quantity.' : null,
+    !Number.isFinite(quantityPerDose) || quantityPerDose <= 0 || (automatic && !Number.isInteger(quantityPerDose)) ? 'Enter a valid dose amount.' : null,
+    !['STAT', 'PRN', 'OTHER'].includes(frequency) && (!Number.isSafeInteger(durationDays) || durationDays <= 0) ? 'Enter a valid duration.' : null,
+    !requestedUnit || decimalQuantity(requestedQuantity) == null || requestedQuantity <= 0 || (automatic && !Number.isSafeInteger(requestedQuantity)) || decimalQuantity(computedQuantity) == null || computedQuantity <= 0 ? 'Enter a valid dispensing quantity and unit.' : null,
+    !doseUnit.trim() ? 'Enter a dose unit.' : null,
+    !route.trim() || (approvedRoutes.length > 0 && !approvedRoutes.includes(route.toUpperCase())) ? 'Select an approved administration route.' : null,
+    frequency === 'OTHER' && !dosageInstructions.trim() ? 'Describe the dosage schedule.' : null,
+  ].filter((reason): reason is string => Boolean(reason)) : [];
 
   function addLine() {
-    if (!pending || stockStatus(pending.id).reason || injectionNeedsSetup || routesLoading || routesError || ruleLoading || ruleError || (!automatic && (packagingLoading || packagingError))
-      || (effectiveSupplyMode === 'PACK' && (!sellingRule || packPriceMinor == null))
-      || decimalQuantity(computedQuantity) == null || computedQuantity <= 0
-      || decimalQuantity(requestedQuantity) == null || (automatic && !Number.isSafeInteger(requestedQuantity)) || requestedQuantity <= 0 || !requestedUnit
-      || !Number.isFinite(quantityPerDose) || quantityPerDose <= 0 || (automatic && !Number.isInteger(quantityPerDose))
-      || !doseUnit.trim() || !route.trim() || (approvedRoutes.length > 0 && !approvedRoutes.includes(route.toUpperCase()))
-      || (frequency === 'OTHER' && !dosageInstructions.trim())
-      || (!['STAT', 'PRN', 'OTHER'].includes(frequency) && (!Number.isSafeInteger(durationDays) || durationDays <= 0))) return;
+    if (!pending || addBlockers.length > 0) return;
     setLines((prev) => [
       ...prev,
       {
@@ -1880,6 +1892,7 @@ export function PrescriptionTab({
           throw new Error(`${line.item.name}: no usable stock is available. Remove this medicine before sending.`);
         }
       }
+      let sentCount = 0;
       for (const line of [...lines]) {
         await placePrescription(
           {
@@ -1899,15 +1912,16 @@ export function PrescriptionTab({
           accessToken as string,
         );
         setLines((prev) => prev.filter((x) => x.key !== line.key));
+        sentCount += 1;
       }
+      return sentCount;
     },
-    onSuccess: () => {
+    onSuccess: (sentCount) => {
       queryClient.invalidateQueries({ queryKey: ['prescriptions', 'mine'] });
-      setSendResult(
+      setSendResult(`${sentCount} item${sentCount === 1 ? '' : 's'} sent. ` + (
         encounter?.type === 'EMERGENCY'
           ? 'Emergency bypass — pharmacy can dispense now. Charges added to the emergency balance.'
-          : 'Prescriptions appear in pharmacy after reception payment or coverage is confirmed.',
-      );
+          : 'Prescriptions appear in pharmacy after reception payment or coverage is confirmed.'));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['prescriptions', 'by-encounter', encounterId] });
@@ -1917,24 +1931,32 @@ export function PrescriptionTab({
 
   async function selectMedicine(item: ItemSearchResultResponse) {
     if (!item.id || item.selectable === false || stockStatus(item.id).reason) return;
-    const requestId = ++priceSearchRequestId.current;
+    const requestId = ++selectedPriceRequestId.current;
     setPending(item);
-    setPriceMinor(latestPriceByCode.current[item.code as string]?.priceMinor ?? null);
+    const cachedPrice = latestPriceByCode.current[item.code as string]?.priceMinor;
+    setPriceMinor(cachedPrice ?? null);
+    setPriceLoading(cachedPrice == null);
     setSupplyMode('PILL');
     setSupplyUnit('');
     const form = dosageForm(item.form);
     const topical = form === 'CREAM' || form === 'GEL' || form === 'LOTION' || form === 'PASTE';
     setDoseUnit(isAutomaticForm(item.form) ? (item.unit ?? '') : isLiquidOralForm(item.form) ? 'mL' : topical ? 'application' : '');
     setRoute(form === 'INJECTION' ? '' : topical ? 'Topical' : 'Oral');
-    if (!latestPriceByCode.current[item.code as string]) {
+    if (cachedPrice == null) {
       try {
         const prices = await searchPriceCatalog(item.code as string, encounterId, accessToken as string);
-        if (requestId === priceSearchRequestId.current) setPriceMinor(prices.find(price => price.code === item.code)?.priceMinor ?? null);
+        if (requestId === selectedPriceRequestId.current) setPriceMinor(prices.find(price => price.code === item.code)?.priceMinor ?? null);
       } catch {
-        if (requestId === priceSearchRequestId.current) setPriceMinor(null);
+        if (requestId === selectedPriceRequestId.current) setPriceMinor(null);
+      } finally {
+        if (requestId === selectedPriceRequestId.current) setPriceLoading(false);
       }
     }
   }
+
+  useEffect(() => {
+    if (pending) dosageFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [pending]);
 
   return (
     <div>
@@ -1950,7 +1972,7 @@ export function PrescriptionTab({
             const requestId = ++priceSearchRequestId.current;
             const [items, prices] = await Promise.all([
               searchItems(q, accessToken as string),
-              searchPriceCatalog(q, encounterId, accessToken as string),
+              searchPriceCatalog(q, encounterId, accessToken as string).catch(() => []),
             ]);
             // Only the most recently *issued* search may write the price
             // map — otherwise a slower earlier response (e.g. "para"
@@ -1978,10 +2000,9 @@ export function PrescriptionTab({
 
       {/* root CLAUDE.md "Safety": allergy records inline, adjacent to the drug field, never collapsed. */}
       <AllergyInlineWarning allergies={allergies} />
-      <MedicationAvailability facilityId={encounter?.facilityId} onSelect={(item) => { void selectMedicine(item); }} />
 
       {pending && (
-        <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
+        <div ref={dosageFormRef} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-2)' }}>
             <strong>{pending.name}</strong>
             <span className={`badge ${stockStatus(pending.id).className}`}>{stockStatus(pending.id).label}</span>
@@ -2067,14 +2088,19 @@ export function PrescriptionTab({
           <p>Charge before payment: {chargeMinor == null ? 'Price not assigned for this supply unit' : formatMoney(chargeMinor, 'TZS')}</p>
           {overCeiling && <p className="field-error">Dispensing quantity looks unusually high — double-check before adding.</p>}
 
-          <button type="button" className="btn btn-primary" onClick={addLine} disabled={overCeiling || !!stockStatus(pending.id).reason || injectionNeedsSetup || routesLoading || routesError || ruleLoading || ruleError || chargeMinor == null || (!automatic && (packagingLoading || packagingError)) || computedQuantity <= 0 || !requestedUnit || !doseUnit.trim() || !route.trim() || (frequency === 'OTHER' && !dosageInstructions.trim()) || (approvedRoutes.length > 0 && !approvedRoutes.includes(route.toUpperCase()))} style={{ marginTop: 'var(--space-2)' }}>
+          <button type="button" className="btn btn-primary" onClick={addLine} disabled={addBlockers.length > 0} style={{ marginTop: 'var(--space-2)' }}>
             Add to prescription
           </button>
+          {addBlockers.length > 0 && <ul className="field-error" aria-label="Requirements before adding prescription">
+            {addBlockers.map(reason => <li key={reason}>{reason}</li>)}
+          </ul>}
           <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', marginTop: 'var(--space-2)' }}>
             Adds this drug to the list below. You'll send the whole list at the end with <strong>Send Prescription</strong>.
           </p>
         </div>
       )}
+
+      <MedicationAvailability facilityId={encounter?.facilityId} onSelect={(item) => { void selectMedicine(item); }} />
 
       <h3 style={{ margin: 'var(--space-5) 0 var(--space-3)' }}>Selected prescriptions ({lines.length})</h3>
       {lines.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>No medicines selected yet.</p> : <TableRegion><table className="table">
@@ -2112,6 +2138,8 @@ export function PrescriptionTab({
       <button type="button" className="btn btn-primary" disabled={lines.length === 0 || !!unavailableDraft || send.isPending || pregnancyAssessment == null || (pregnancyAssessment.applicable && !pregnancyAssessment.status)} onClick={() => send.mutate()} style={{ marginTop: 'var(--space-3)' }}>
         {send.isPending ? 'Sending…' : 'Send Prescription'}
       </button>
+      {lines.length > 0 && !unavailableDraft && pregnancyAssessment == null && !pregnancyAssessmentLoading && <p role="alert" className="field-error">Pregnancy assessment could not be checked. Reload this page before sending.</p>}
+      {lines.length > 0 && pregnancyAssessment?.applicable && !pregnancyAssessment.status && <p className="field-error">Choose a pregnancy status above before sending.</p>}
       {lines.length === 0 && (
         <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', marginTop: 'var(--space-2)' }}>
           {pending
@@ -2119,7 +2147,7 @@ export function PrescriptionTab({
             : 'Search a drug above and click Add to prescription before sending.'}
         </p>
       )}
-      {sendResult && <p style={{ color: 'var(--green-800)' }}>✓ Sent · {lines.length} items. {sendResult}</p>}
+      {sendResult && <p role="status" style={{ color: 'var(--green-800)' }}>✓ {sendResult}</p>}
       {send.isError && <p className="form-error">{errorMessage(send.error)}</p>}
     </div>
   );

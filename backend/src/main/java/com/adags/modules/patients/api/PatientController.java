@@ -186,6 +186,20 @@ public class PatientController {
         return PatientResponse.from(patient, legacyPatientOriginService.isImported(patient.id()));
     }
 
+    @GetMapping("/{id}/registration")
+    public PatientRegistrationResponse getRegistration(@PathVariable UUID id, @AuthenticationPrincipal Actor actor) {
+        if (!authorizationService.hasPermission(actor, "PATIENT_READ_DEMOGRAPHIC")) {
+            throw new AccessDeniedException("Missing permission: PATIENT_READ_DEMOGRAPHIC");
+        }
+        Patient patient = patientRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Patient not found: " + id));
+        UUID resolvedId = patient.id();
+        return PatientRegistrationResponse.from(patient, legacyPatientOriginService.isImported(resolvedId),
+                patientRepository.findNextOfKinByPatientId(resolvedId),
+                patientRepository.findAddressesByPatientId(resolvedId),
+                patientRepository.findInsuranceRegistrationByPatientId(resolvedId));
+    }
+
     private NextOfKin toNextOfKin(NextOfKinRequest request) {
         String other = request.relationshipOther() == null ? null : request.relationshipOther().trim();
         if (other != null && other.isEmpty()) {

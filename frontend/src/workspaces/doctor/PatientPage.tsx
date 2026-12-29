@@ -4,11 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { fetchAllergiesByPatient, fetchConsultationRecordsByEncounter, fetchDiagnosesByEncounter } from '../../shared/api/clinical';
 import { fetchEncountersByPatient, type EncounterResponse } from '../../shared/api/encounters';
-import { fetchPatientById } from '../../shared/api/patients';
+import { fetchPatientById, fetchPatientRegistration, type PatientRegistrationResponse } from '../../shared/api/patients';
 import { fetchLegacyClinicalHistory } from '../../shared/api/legacyClinicalHistory';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { formatDate } from '../../shared/format/date';
 import { LegacyClinicalHistory } from './LegacyClinicalHistory';
+import './PatientPage.css';
 
 // 08-doctor-navigation.md §3. The Patient page's brief: patient identity +
 // clinical alerts (allergies — root CLAUDE.md "Safety": inline,
@@ -23,6 +24,11 @@ export function PatientPage() {
   const { data: patient, isLoading: patientLoading } = useQuery({
     queryKey: ['patients', patientId],
     queryFn: () => fetchPatientById(patientId as string, accessToken as string),
+    enabled: accessToken != null && !!patientId,
+  });
+  const registration = useQuery({
+    queryKey: ['patients', patientId, 'registration'],
+    queryFn: () => fetchPatientRegistration(patientId as string, accessToken as string),
     enabled: accessToken != null && !!patientId,
   });
   const { data: allergies } = useQuery({
@@ -81,6 +87,7 @@ export function PatientPage() {
           />
           <AllergyStrip allergies={allergies ?? []} historicalNote={typeof historicalAllergyText === 'string' ? historicalAllergyText : null}
             historicalHistoryError={legacyHistory.isError} historicalHistoryLoading={legacyHistory.isLoading} />
+          <RegistrationDetails details={registration.data} loading={registration.isLoading} error={registration.isError} />
         </>
       )}
 
@@ -102,6 +109,57 @@ export function PatientPage() {
       <LegacyClinicalHistory records={legacyHistory.data ?? []} loading={legacyHistory.isLoading} error={legacyHistory.isError} />
     </div>
   );
+}
+
+function RegistrationDetails({ details, loading, error }: { details?: PatientRegistrationResponse; loading: boolean; error: boolean }) {
+  return <section className="doctor-registration" aria-label="Registration details">
+    <h2>Registration details</h2>
+    {loading ? <p>Loading registration details…</p> : error ? <p role="alert">Could not load registration details.</p> : details && <>
+      <h3>Identity and contact</h3>
+      <dl className="doctor-registration-grid">
+        <RegistrationField label="Full name" value={details.patient?.fullName} />
+        <RegistrationField label="Hospital number" value={details.patient?.hospitalNo} />
+        <RegistrationField label="Date of birth" value={details.patient?.dateOfBirth ? `${formatDate(details.patient.dateOfBirth)}${details.patient.dobIsEstimated ? ' (estimated)' : ''}` : undefined} />
+        <RegistrationField label="Gender" value={details.patient?.gender} />
+        <RegistrationField label="Marital status" value={details.patient?.maritalStatus} />
+        <RegistrationField label="National ID" value={details.patient?.nationalId} />
+        <RegistrationField label="Phone" value={details.patient?.phone} />
+        <RegistrationField label="Email" value={details.patient?.email} />
+        <RegistrationField label="Occupation" value={details.occupation} />
+        {details.identityProvisional && <RegistrationField label="Identity status" value="Provisional" />}
+      </dl>
+      <h3>Addresses</h3>
+      {details.addresses?.length ? details.addresses.map((address, index) => <dl className="doctor-registration-grid" key={address.id ?? index}>
+        <RegistrationField label="Type" value={address.addressType} />
+        <RegistrationField label="Region" value={address.region} />
+        <RegistrationField label="District" value={address.district} />
+        <RegistrationField label="Ward" value={address.ward} />
+        <RegistrationField label="Street or village" value={address.streetOrVillage} />
+        <RegistrationField label="Landmark" value={address.landmark} />
+      </dl>) : <p>None recorded.</p>}
+      <h3>Next of kin</h3>
+      {details.nextOfKin?.length ? details.nextOfKin.map((kin, index) => <dl className="doctor-registration-grid" key={kin.id ?? index}>
+        <RegistrationField label="Name" value={kin.fullName} />
+        <RegistrationField label="Relationship" value={kin.relationship === 'OTHER' ? kin.relationshipOther || 'Other' : kin.relationship} />
+        <RegistrationField label="Phone" value={kin.phone} />
+        <RegistrationField label="Guardian" value={kin.isGuardian ? 'Yes' : 'No'} />
+      </dl>) : <p>None recorded.</p>}
+      <h3>Insurance</h3>
+      {details.insurancePolicies?.length ? details.insurancePolicies.map((policy, index) => <dl className="doctor-registration-grid" key={`${policy.policyNumber}-${index}`}>
+        <RegistrationField label="Scheme" value={policy.schemeName || policy.schemeCode} />
+        <RegistrationField label="Policy number" value={policy.policyNumber} />
+        <RegistrationField label="Member number" value={policy.memberNumber} />
+        <RegistrationField label="Principal member" value={policy.isPrincipal ? 'Patient' : policy.principalName} />
+        <RegistrationField label="Valid from" value={policy.validFrom && formatDate(policy.validFrom)} />
+        <RegistrationField label="Valid to" value={policy.validTo && formatDate(policy.validTo)} />
+        <RegistrationField label="Verification" value={policy.verificationStatus} />
+      </dl>) : <p>None recorded.</p>}
+    </>}
+  </section>;
+}
+
+function RegistrationField({ label, value }: { label: string; value?: string | null }) {
+  return <div><dt>{label}</dt><dd>{value || '—'}</dd></div>;
 }
 
 function PatientHeader({

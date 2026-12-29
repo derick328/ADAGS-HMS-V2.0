@@ -73,7 +73,7 @@ export function MedicationAvailability({ facilityId, onSelect }: { facilityId?: 
 
   return <section className="workspace-panel medication-catalogue" aria-labelledby="medication-catalogue-title">
     <div className="medication-catalogue-heading">
-      <div><h3 id="medication-catalogue-title">Pharmacy medications and availability</h3><p>Available medicines from stores you can view. Select one to enter the dose below.</p></div>
+      <div><h3 id="medication-catalogue-title">Pharmacy medications and availability</h3><p>Available medicines from stores you can view. Select one to enter the dose above.</p></div>
       <span className="badge badge-info">{medicines.filter(item => item.available > 0).length} in stock</span>
     </div>
     <div className="medication-catalogue-search">
@@ -90,7 +90,7 @@ export function MedicationAvailability({ facilityId, onSelect }: { facilityId?: 
             <div className="medication-catalogue-item"><strong>{item.name}</strong>{item.strength && <span>{item.strength}</span>}<small>{item.code}</small></div>
             <span className="medication-catalogue-form">{dosageForm(item.form) ? dosageFormLabel(item.form) : 'Form not configured'}</span>
             <span className={`badge ${item.available > 0 ? 'badge-success' : 'badge-critical'}`}>{item.available > 0 ? `${item.available} ${item.unit ?? 'units'} available` : 'Out of stock'}</span>
-            <button type="button" className="btn btn-secondary" disabled={item.available <= 0 || !dosageForm(item.form) || selectingId !== null} onClick={() => void add(item)}>{selectingId === item.id ? 'Checking…' : 'Add to prescription'}</button>
+            <button type="button" className="btn btn-secondary" disabled={item.available <= 0 || !dosageForm(item.form) || selectingId !== null} onClick={() => void add(item)}>{selectingId === item.id ? 'Checking…' : 'Select medicine'}</button>
           </li>)}
         </ul>}
     {selectError && <p className="medication-catalogue-message field-error" role="alert">{selectError}</p>}
