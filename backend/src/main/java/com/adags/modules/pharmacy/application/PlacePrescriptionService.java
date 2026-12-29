@@ -171,11 +171,17 @@ public class PlacePrescriptionService {
             throw new IllegalArgumentException("This medicine has no approved pack selling rule");
         if ("PILL".equals(supplyMode) && rule != null && "PACK_ONLY".equals(rule.mode()))
             throw new IllegalArgumentException("This medicine must be supplied as a full pack");
-        double supplyBaseQuantity = "PACK".equals(supplyMode)
+        boolean solidDose = DosageForm.requireSupported(item.form()).automaticQuantity();
+        if (!solidDose && "PACK".equals(supplyMode) && !rule.unit().equalsIgnoreCase(requestedUnit))
+            throw new IllegalArgumentException("Select the approved full-pack unit for this medicine.");
+        double supplyBaseQuantity = solidDose && "PACK".equals(supplyMode)
                 ? roundedPackSupply(command.quantityPrescribed(), rule.factor())
                 : command.quantityPrescribed();
-        double chargeQuantity = "PACK".equals(supplyMode) ? supplyBaseQuantity / rule.factor() : supplyBaseQuantity;
-        String chargeCode = "PACK".equals(supplyMode) ? rule.code() : item.code();
+        // Catalogue prices for manual forms are per selected container, while
+        // inventory and dispensing still use the converted base quantity.
+        double chargeQuantity = !solidDose ? requestedQuantity
+                : "PACK".equals(supplyMode) ? supplyBaseQuantity / rule.factor() : supplyBaseQuantity;
+        String chargeCode = solidDose && "PACK".equals(supplyMode) ? rule.code() : item.code();
         if ("PACK".equals(supplyMode)) {
             packBatches.allocateFullPacks(command.itemId(),
                     inventoryFacade.findFefoBatches(command.itemId(), facilityId),
@@ -227,9 +233,9 @@ public class PlacePrescriptionService {
                 .addValue("factor", rule == null || !"PACK".equals(supplyMode) ? 1 : rule.factor())
                 .addValue("invoice", invoiceLineId).addValue("id", savedLine.id()));
         prescriptionLineRepository.insertUnitSnapshot(new PrescriptionUnitSnapshot(savedLine.id(),
-                "PACK".equals(supplyMode) ? chargeQuantity : requestedQuantity,
-                "PACK".equals(supplyMode) ? rule.unit() : requestedUnit,
-                "PACK".equals(supplyMode) ? rule.factor() : factor, item.unit(), item.form(),
+                solidDose && "PACK".equals(supplyMode) ? chargeQuantity : requestedQuantity,
+                solidDose && "PACK".equals(supplyMode) ? rule.unit() : requestedUnit,
+                solidDose && "PACK".equals(supplyMode) ? rule.factor() : factor, item.unit(), item.form(),
                 productStrength == null ? inventoryFacade.productStrength(command.itemId()) : productStrength));
 
         var event = new java.util.HashMap<String, Object>();
@@ -320,6 +326,10 @@ public class PlacePrescriptionService {
             if (command.requestedQuantity() == null || command.requestedUnit() == null
                     || command.requestedUnit().isBlank()) {
                 throw new IllegalArgumentException("Manual dispensing quantity and approved supply unit are required.");
+            }
+            if (!Double.isFinite(requestedQuantity) || requestedQuantity != Math.rint(requestedQuantity)
+                    || requestedQuantity > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("Dispensing package count must be a whole number.");
             }
             String unit = requestedUnit.trim().toUpperCase(java.util.Locale.ROOT);
             if (unit.equals("ML") || unit.equals("MILLILITRE") || unit.equals("G")
