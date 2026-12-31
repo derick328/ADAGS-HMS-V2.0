@@ -4,6 +4,10 @@ export const dosageForms = [
   'ROLL',
   'SET',
   'PACK',
+  'SYRINGE',
+  'INHALER',
+  'CANNULA',
+  'TUBE',
   'TABLET',
   'CAPSULE',
   'CAPLET',
@@ -181,6 +185,10 @@ export const dosageFormLabels: Record<string, string> = {
   ROLL: 'Roll',
   SET: 'Set',
   PACK: 'Pack',
+  SYRINGE: 'Syringe',
+  INHALER: 'Inhaler',
+  CANNULA: 'Cannula',
+  TUBE: 'Tube',
   TABLET: 'Tablet',
   CAPSULE: 'Capsule',
   CAPLET: 'Caplet',
@@ -355,6 +363,7 @@ export const dosageFormLabels: Record<string, string> = {
 export function dosageForm(form?: string | null) {
   let normalized = form?.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
   if (normalized === 'TABLETS' || normalized === 'ORAL_TABLETS') return 'TABLET';
+  if (normalized === 'CANULLA') return 'CANNULA';
   const exact = dosageForms.find(value => value === normalized);
   if (exact) return exact;
   if (normalized?.endsWith('S')) normalized = normalized.slice(0, -1);

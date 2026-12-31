@@ -9,6 +9,10 @@ public enum DosageForm {
     ROLL,
     SET,
     PACK,
+    SYRINGE,
+    INHALER,
+    CANNULA,
+    TUBE,
     TABLET,
     CAPSULE,
     CAPLET,
@@ -184,6 +188,7 @@ public enum DosageForm {
         String normalized = value.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_")
                 .replaceAll("^_|_$", "");
         if (normalized.equals("TABLETS") || normalized.equals("ORAL_TABLETS")) return TABLET;
+        if (normalized.equals("CANULLA")) return CANNULA;
         try {
             return valueOf(normalized);
         } catch (IllegalArgumentException unknown) {

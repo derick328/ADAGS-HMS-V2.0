@@ -52,8 +52,8 @@ describe('prescription supply policy', () => {
 });
 
 it('recognizes every listed form and its display name without stripping meaningful endings', () => {
-  expect(dosageForms).toHaveLength(174);
-  expect(new Set(dosageForms).size).toBe(174);
+  expect(dosageForms).toHaveLength(178);
+  expect(new Set(dosageForms).size).toBe(178);
   for (const form of dosageForms) {
     expect(dosageForm(form)).toBe(form);
     expect(dosageForm(dosageFormLabels[form])).toBe(form);
@@ -64,7 +64,8 @@ it('recognizes every listed form and its display name without stripping meaningf
   expect(dosageForm('Effervescent Powder')).toBe('EFFERVESCENT_POWDER');
   expect(dosageForm('Powder')).toBe('POWDER');
   expect(dosageForm('Powder for Oral Solution')).toBe('POWDER_FOR_ORAL_SOLUTION');
-  for (const form of ['PIECE', 'PAIR', 'ROLL', 'SET', 'PACK']) {
+  expect(dosageForm('canulla')).toBe('CANNULA');
+  for (const form of ['PIECE', 'PAIR', 'ROLL', 'SET', 'PACK', 'SYRINGE', 'INHALER', 'CANNULA', 'TUBE']) {
     expect(dosageForm(form.toLowerCase())).toBe(form);
     expect(baseUnitForForm(form)).toBe(form);
     expect(isAutomaticForm(form)).toBe(false);
