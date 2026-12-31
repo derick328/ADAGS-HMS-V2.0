@@ -32,7 +32,7 @@ class PrescriptionVisitPolicyTest {
             mock(PrescriptionOrderRepository.class), mock(PrescriptionLineRepository.class),
             mock(EncounterFacade.class), inventory, billing, mock(InpatientFacade.class),
             mock(ClinicalFacade.class), mock(DomainEventPublisher.class), jdbc,
-            mock(MedicinePackBatchReadModel.class));
+            mock(MedicinePackBatchReadModel.class), mock(com.adags.shared.catalogue.DosageFormCatalogue.class));
     private final UUID itemId = UUID.randomUUID();
     private final UUID facilityId = UUID.randomUUID();
 

@@ -7,12 +7,14 @@ import { fetchAuthorizedStockStores } from '../../shared/api/stores';
 import type { CurrentStockResponse } from '../../shared/api/stockReports';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { dosageForm, dosageFormLabel } from './prescriptionQuantity';
+import { useDosageFormCatalogue } from '../../shared/api/dosageForms';
 import './MedicationAvailability.css';
 
 const PAGE_SIZE = 8;
 type StockedMedicine = { id: string; code: string; name: string; form?: string; strength?: string; unit?: string; available: number };
 
 export function MedicationAvailability({ facilityId, onSelect }: { facilityId?: string; onSelect: (item: ItemSearchResultResponse) => void }) {
+  useDosageFormCatalogue();
   const { accessToken } = useAuth();
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);

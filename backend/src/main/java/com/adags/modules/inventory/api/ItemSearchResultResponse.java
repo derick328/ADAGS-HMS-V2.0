@@ -23,15 +23,19 @@ public record ItemSearchResultResponse(
 ) {
 
     public static ItemSearchResultResponse from(Item item) {
+        return from(item, DosageForm.fromCatalogue(item.form()) != null);
+    }
+
+    public static ItemSearchResultResponse from(Item item, boolean supportedForm) {
         String reason = null;
         boolean selectable = item.active() && item.regulatorySchedule().isDispensable();
         if (!item.regulatorySchedule().isDispensable()) {
             reason = "Controlled medicine — prescribe on paper. Not available in this version.";
         } else if (!item.active()) {
             reason = "Not yet active in the catalogue.";
-        } else if (DosageForm.fromCatalogue(item.form()) == null) {
+        } else if (!supportedForm) {
             reason = "Dosage form is not configured. Submit a catalogue correction before prescribing.";
-        } else if (DosageForm.fromCatalogue(item.form()).automaticQuantity()
+        } else if (DosageForm.fromCatalogue(item.form()) != null && DosageForm.fromCatalogue(item.form()).automaticQuantity()
                 && !DosageForm.fromCatalogue(item.form()).baseUnit().equalsIgnoreCase(item.unit())) {
             reason = "Dosage form and base inventory unit differ. Correct the catalogue presentation before prescribing.";
         }

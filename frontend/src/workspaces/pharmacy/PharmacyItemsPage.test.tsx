@@ -5,6 +5,8 @@ import { PharmacyItemsPage } from './PharmacyItemsPage';
 import { searchItems } from '../../shared/api/items';
 import { fetchMedicinePackagingCatalogue, proposeMedicinePackaging } from '../../shared/api/medicinePackaging';
 import { ApiError } from '../../shared/api/client';
+import { addCustomDosageForm } from '../../shared/api/dosageForms';
+import { dosageForm, dosageFormLabel, isAutomaticForm } from '../doctor/prescriptionQuantity';
 
 vi.mock('../../shared/auth/AuthProvider', () => ({ useAuth: () => ({ accessToken: 'test-token' }) }));
 vi.mock('../../shared/auth/usePermission', () => ({ usePermission: () => true }));
@@ -19,6 +21,30 @@ vi.mock('../../shared/api/pharmacyItemProposals', () => ({
   proposeNewItem: vi.fn().mockResolvedValue({}),
   proposePriceChange: vi.fn().mockResolvedValue({}),
 }));
+vi.mock('../../shared/api/dosageForms', async () => {
+  const { useQuery } = await import('@tanstack/react-query');
+  return {
+    useDosageFormCatalogue: () => useQuery({ queryKey: ['dosage-forms'], queryFn: async () => [] }),
+    addCustomDosageForm: vi.fn().mockResolvedValue({ code: 'APPLICATOR', label: 'Applicator' }),
+  };
+});
+
+it('adds a dosage form and offers it for new items and packaging', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><PharmacyItemsPage /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('tab', { name: 'Dosage forms' }));
+  fireEvent.change(within(screen.getByRole('tabpanel')).getByLabelText('Dosage form name'),
+    { target: { value: 'Applicator' } });
+  fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Add dosage form' }));
+  await waitFor(() => expect(addCustomDosageForm).toHaveBeenCalledWith('Applicator', 'test-token'));
+  await waitFor(() => expect(dosageForm('Applicator')).toBe('APPLICATOR'));
+  expect(dosageFormLabel('APPLICATOR')).toBe('Applicator');
+  expect(isAutomaticForm('APPLICATOR')).toBe(false);
+  fireEvent.click(screen.getByRole('tab', { name: 'New item' }));
+  expect(within(screen.getByRole('tabpanel')).getByRole('option', { name: 'Applicator' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Packaging' }));
+  expect(within(screen.getByRole('tabpanel')).getByRole('option', { name: 'Applicator' })).toBeInTheDocument();
+});
 
 describe('pharmacy medicine packaging', () => {
   it.each(['BOTTLE', 'VIAL', 'AMPOULE', 'TUBE', 'SACHET'] as const)(

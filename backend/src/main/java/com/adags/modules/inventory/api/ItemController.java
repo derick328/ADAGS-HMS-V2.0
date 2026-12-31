@@ -12,6 +12,7 @@ import com.adags.modules.inventory.domain.Item;
 import com.adags.modules.inventory.domain.ItemRepository;
 import com.adags.shared.authz.Actor;
 import com.adags.shared.authz.AuthorizationService;
+import com.adags.shared.catalogue.DosageFormCatalogue;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -53,6 +54,7 @@ public class ItemController {
     private final ItemRepository itemRepository;
     private final AuthorizationService authorizationService;
     private final BillingFacade billingFacade;
+    private final DosageFormCatalogue dosageForms;
 
     public ItemController(
             CreateItemService createItemService,
@@ -61,7 +63,8 @@ public class ItemController {
             SetAdministrationWitnessService setAdministrationWitnessService,
             ItemRepository itemRepository,
             AuthorizationService authorizationService,
-            BillingFacade billingFacade
+            BillingFacade billingFacade,
+            DosageFormCatalogue dosageForms
     ) {
         this.createItemService = createItemService;
         this.classifyItemService = classifyItemService;
@@ -70,6 +73,7 @@ public class ItemController {
         this.itemRepository = itemRepository;
         this.authorizationService = authorizationService;
         this.billingFacade = billingFacade;
+        this.dosageForms = dosageForms;
     }
 
     @PostMapping
@@ -122,7 +126,7 @@ public class ItemController {
         }
         String query = q.trim();
         return new MedicinePage(itemRepository.listPage(query, pageSize, Math.multiplyExact(page, pageSize)).stream()
-                .map(ItemSearchResultResponse::from).toList(), itemRepository.countMatching(query));
+                .map(this::searchResult).toList(), itemRepository.countMatching(query));
     }
 
     @GetMapping("/search")
@@ -131,7 +135,7 @@ public class ItemController {
             throw new AccessDeniedException("Missing permission: STOCK_READ");
         }
         List<ItemSearchResultResponse> classified = itemRepository.searchByName(q, SEARCH_LIMIT).stream()
-                .map(ItemSearchResultResponse::from).toList();
+                .map(this::searchResult).toList();
         int remaining = SEARCH_LIMIT - classified.size();
         if (remaining <= 0) {
             return classified;
@@ -175,6 +179,10 @@ public class ItemController {
         Item item = setAdministrationWitnessService.setRequiresWitness(
                 new SetAdministrationWitnessCommand(id, request.requiresWitness()));
         return ItemResponse.from(item);
+    }
+
+    private ItemSearchResultResponse searchResult(Item item) {
+        return ItemSearchResultResponse.from(item, dosageForms.supported(item.form()));
     }
 
     private void requireItemClassify(Actor actor) {

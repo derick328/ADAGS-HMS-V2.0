@@ -22,6 +22,17 @@ class PrescriptionQuantityPolicyTest {
         }
     }
 
+    @Test
+    void registeredCustomFormUsesManualSupplyAndUnknownFormStillFails() {
+        var custom = item("APPLICATOR", "APPLICATOR");
+        var supply = prescription(2, 1, "APPLICATOR", PrescriptionFrequency.OD, 2, 2, "APPLICATOR");
+        assertThatCode(() -> PlacePrescriptionService.validateQuantityPolicy(custom, supply,
+                2, "APPLICATOR", true)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> PlacePrescriptionService.validateQuantityPolicy(custom, supply,
+                2, "APPLICATOR", false)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("supported dosage form");
+    }
+
     private ItemSummary item(String form, String baseUnit) {
         return new ItemSummary(itemId, "MED-1", "Test medicine", baseUnit, "PHARMACY",
                 form, true, true, false);

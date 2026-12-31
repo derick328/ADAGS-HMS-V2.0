@@ -12,7 +12,8 @@ import { Combobox } from '../../shared/components/Combobox';
 import { TableRegion } from '../../shared/components/TableRegion';
 import { searchItems, type ItemSearchResultResponse } from '../../shared/api/items';
 import { proposeNewItem, proposePriceChange } from '../../shared/api/pharmacyItemProposals';
-import { baseUnitForForm, dosageForm, dosageFormLabel, dosageForms, isAutomaticForm, isLiquidOralForm } from '../doctor/prescriptionQuantity';
+import { allDosageForms, baseUnitForForm, dosageForm, dosageFormLabel, isAutomaticForm, isLiquidOralForm, registerCustomDosageForms } from '../doctor/prescriptionQuantity';
+import { addCustomDosageForm, useDosageFormCatalogue } from '../../shared/api/dosageForms';
 import { useAuth } from '../../shared/auth/AuthProvider';
 import { usePermission } from '../../shared/auth/usePermission';
 import { fetchMedicinePackaging, fetchMedicinePackagingCatalogue, proposeMedicinePackaging,
@@ -21,7 +22,7 @@ import { ApiError } from '../../shared/api/client';
 import { fetchMedicineSupplyRule, proposeMedicineSupplyRule, type MedicineSupplyRule } from '../../shared/api/medicineSupplyRules';
 import './StockInPage.css';
 
-type Tab = 'overview' | 'newItem' | 'priceChange' | 'packaging';
+type Tab = 'overview' | 'newItem' | 'priceChange' | 'packaging' | 'dosageForms';
 type PackagingEdit = { item: MedicinePackagingCatalogueItem; pack: MedicinePackaging };
 type PackageType = 'BLISTER_PACK' | 'BOTTLE' | 'VIAL' | 'AMPOULE' | 'TUBE' | 'SACHET' | 'OTHER';
 const namedPackageTypes = ['BOTTLE', 'VIAL', 'AMPOULE', 'TUBE', 'SACHET'] as const;
@@ -44,6 +45,7 @@ function cannotConfigurePackaging(option: ItemSearchResultResponse) {
 // directly (root CLAUDE.md "Billing": "nobody types a price"). Category
 // and type are forced to MEDICINES AND CONSUMABLES / PHARMACY server-side.
 export function PharmacyItemsPage() {
+  useDosageFormCatalogue();
   const [tab, setTab] = useState<Tab>('overview');
   const [packagingEdit, setPackagingEdit] = useState<PackagingEdit | null>(null);
   const [packagingNotice, setPackagingNotice] = useState('');
@@ -66,6 +68,7 @@ export function PharmacyItemsPage() {
             setPackagingNotice('Packaging updated and ready to use.');
             setTab('overview');
           }} /> },
+        { id: 'dosageForms', label: 'Dosage forms', content: <AddDosageForm /> },
       ]} />
       <DoctorMedicationSuggestions />
 
@@ -74,6 +77,36 @@ export function PharmacyItemsPage() {
 }
 
 const PACKAGING_PAGE_SIZE = 50;
+
+function AddDosageForm() {
+  const { accessToken } = useAuth();
+  const queryClient = useQueryClient();
+  const canPropose = usePermission('PHARMACY_ITEM_PROPOSE');
+  const [label, setLabel] = useState('');
+  const [error, setError] = useState('');
+  const add = useMutation({ mutationFn: () => addCustomDosageForm(label.trim(), accessToken as string),
+    onSuccess: (created) => {
+      const current = queryClient.getQueryData<Array<{ code: string; label: string }>>(['dosage-forms']) ?? [];
+      const updated = [...current, created].sort((a, b) => a.label.localeCompare(b.label));
+      registerCustomDosageForms(updated);
+      queryClient.setQueryData(['dosage-forms'], updated);
+      setLabel(''); setError('');
+    },
+    onError: (cause) => setError(cause instanceof ApiError ? cause.message : 'Could not add dosage form.'),
+  });
+  if (!canPropose) return <p>Adding dosage forms requires PHARMACY_ITEM_PROPOSE permission.</p>;
+  return <section className="stock-in-card pharmacy-proposal-form">
+    <h3>Add dosage form</h3>
+    <p>New forms appear in the pharmacy dropdowns immediately. Their supply quantity is entered manually.</p>
+    <form onSubmit={event => { event.preventDefault(); if (label.trim()) add.mutate(); }}>
+      <label>Dosage form name <input className="clinical-control" value={label} maxLength={80} required
+        onChange={event => setLabel(event.target.value)} placeholder="e.g. Applicator" /></label>
+      <button type="submit" className="btn btn-primary" disabled={add.isPending || !label.trim()}>Add dosage form</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {add.isSuccess && !error && <p role="status">Dosage form added and available in the dropdowns.</p>}
+  </section>;
+}
 
 function PackagingOverview({ onEdit }: { onEdit: (item: MedicinePackagingCatalogueItem, pack: MedicinePackaging) => void }) {
   const { accessToken } = useAuth();
@@ -227,7 +260,7 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
         setError('');
       }} disabled={!item}>
         <option value="">Select dosage form</option>
-        {dosageForms.map(form => <option key={form} value={form}>{dosageFormLabel(form)}</option>)}
+        {allDosageForms().map(form => <option key={form} value={form}>{dosageFormLabel(form)}</option>)}
       </select></label>
     </div>
     {presentationNeedsApproval && <p>Dosage form and base unit correction will be included in this packaging proposal. Admin reviews both together.</p>}
@@ -322,7 +355,7 @@ function PackagingProposalForm({ edit, onCancelEdit, onEditedSubmitted }: {
 const newItemSchema = z.object({
   proposedName: z.string().min(1, 'Enter an item name'),
   proposedClassification: z.string().min(1, 'Enter a classification'),
-  proposedForm: z.enum(dosageForms),
+  proposedForm: z.string().refine(value => !!dosageForm(value), 'Select a dosage form'),
   proposedUnit: z.string().min(1, 'Enter a unit'),
   proposedPriceMinor: z.coerce.number({ invalid_type_error: 'Enter a price' }).min(0, 'Enter a price'),
   justification: z.string().min(1, 'Enter a justification'),
@@ -364,7 +397,7 @@ function NewItemForm() {
         <Field label="Form" error={errors.proposedForm?.message}>
           <select aria-label="Dosage form" className="clinical-control" {...register('proposedForm')} style={inputStyle}>
             <option value="">Select dosage form</option>
-            {dosageForms.map(form => <option key={form} value={form}>{dosageFormLabel(form)}</option>)}
+            {allDosageForms().map(form => <option key={form} value={form}>{dosageFormLabel(form)}</option>)}
           </select>
         </Field>
         <Field label="Unit" error={errors.proposedUnit?.message}>

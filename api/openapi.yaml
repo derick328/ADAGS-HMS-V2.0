@@ -6,6 +6,37 @@ servers:
 - url: http://localhost
   description: Generated server url
 paths:
+  /api/dosage-forms:
+    get:
+      tags:
+      - dosage-form-controller
+      operationId: listDosageForms
+      responses:
+        "200":
+          description: Custom dosage forms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomDosageForm"
+    post:
+      tags:
+      - dosage-form-controller
+      operationId: addDosageForm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddDosageFormRequest"
+      responses:
+        "201":
+          description: Dosage form added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomDosageForm"
   /api/users/{id}/clinic-assignments:
     get:
       tags:
@@ -18843,6 +18874,20 @@ components:
           type: string
         isActive:
           type: boolean
+    AddDosageFormRequest:
+      type: object
+      required:
+      - label
+      properties:
+        label:
+          type: string
+    CustomDosageForm:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
   securitySchemes:
     bearerAuth:
       type: http

@@ -15,6 +15,7 @@ import com.adags.modules.pharmacy.domain.PrescriptionOrder;
 import com.adags.modules.pharmacy.domain.PrescriptionOrderRepository;
 import com.adags.modules.pharmacy.domain.PrescriptionSource;
 import com.adags.shared.kernel.DosageForm;
+import com.adags.shared.catalogue.DosageFormCatalogue;
 import com.adags.modules.pharmacy.domain.PrescriptionFrequency;
 import com.adags.shared.events.DomainEventPublisher;
 import com.adags.shared.kernel.EncounterContext;
@@ -51,6 +52,7 @@ public class PlacePrescriptionService {
     private final DomainEventPublisher eventPublisher;
     private final NamedParameterJdbcTemplate jdbc;
     private final MedicinePackBatchReadModel packBatches;
+    private final DosageFormCatalogue dosageForms;
 
     public PlacePrescriptionService(
             PrescriptionOrderRepository prescriptionOrderRepository,
@@ -62,7 +64,8 @@ public class PlacePrescriptionService {
             ClinicalFacade clinicalFacade,
             DomainEventPublisher eventPublisher,
             NamedParameterJdbcTemplate jdbc,
-            MedicinePackBatchReadModel packBatches
+            MedicinePackBatchReadModel packBatches,
+            DosageFormCatalogue dosageForms
     ) {
         this.prescriptionOrderRepository = prescriptionOrderRepository;
         this.prescriptionLineRepository = prescriptionLineRepository;
@@ -74,6 +77,7 @@ public class PlacePrescriptionService {
         this.eventPublisher = eventPublisher;
         this.jdbc = jdbc;
         this.packBatches = packBatches;
+        this.dosageForms = dosageForms;
     }
 
     @Transactional
@@ -152,7 +156,7 @@ public class PlacePrescriptionService {
             throw new IllegalArgumentException("No usable, unexpired stock is available for this medicine.");
         }
 
-        validateQuantityPolicy(item, command, requestedQuantity, requestedUnit);
+        validateQuantityPolicy(item, command, requestedQuantity, requestedUnit, dosageForms.supported(item.form()));
         record SupplyRule(UUID packagingId, String unit, double factor, String mode, String code) {}
         var activeRules = jdbc.query("""
                 SELECT r.packaging_id, p.packaging_unit, p.quantity_in_base_units, r.mode, r.pack_service_code
@@ -171,7 +175,7 @@ public class PlacePrescriptionService {
             throw new IllegalArgumentException("This medicine has no approved pack selling rule");
         if ("PILL".equals(supplyMode) && rule != null && "PACK_ONLY".equals(rule.mode()))
             throw new IllegalArgumentException("This medicine must be supplied as a full pack");
-        boolean solidDose = DosageForm.requireSupported(item.form()).automaticQuantity();
+        boolean solidDose = dosageForms.automaticQuantity(item.form());
         if (!solidDose && "PACK".equals(supplyMode) && !rule.unit().equalsIgnoreCase(requestedUnit))
             throw new IllegalArgumentException("Select the approved full-pack unit for this medicine.");
         double supplyBaseQuantity = solidDose && "PACK".equals(supplyMode)
@@ -279,8 +283,15 @@ public class PlacePrescriptionService {
 
     static void validateQuantityPolicy(ItemSummary item, PlacePrescriptionCommand command,
                                                double requestedQuantity, String requestedUnit) {
+        validateQuantityPolicy(item, command, requestedQuantity, requestedUnit,
+                DosageForm.fromCatalogue(item.form()) != null);
+    }
+
+    static void validateQuantityPolicy(ItemSummary item, PlacePrescriptionCommand command,
+                                               double requestedQuantity, String requestedUnit,
+                                               boolean supportedForm) {
         DosageForm form = DosageForm.fromCatalogue(item.form());
-        if (form == null) {
+        if (!supportedForm) {
             throw new IllegalArgumentException("Assign a supported dosage form to this medicine before prescribing.");
         }
         if (command.doseAmount() == null || !Double.isFinite(command.doseAmount())
@@ -299,7 +310,7 @@ public class PlacePrescriptionService {
                 && (command.durationDays() == null || command.durationDays() <= 0)) {
             throw new IllegalArgumentException("Duration in days is required for this schedule.");
         }
-        if (form.automaticQuantity()) {
+        if (form != null && form.automaticQuantity()) {
             if (!form.baseUnit().equalsIgnoreCase(item.unit())) {
                 throw new IllegalArgumentException("Solid-dose catalogue base unit must match its dosage form.");
             }

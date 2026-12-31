@@ -54,6 +54,7 @@ import { fetchMedicinePackaging } from '../../shared/api/medicinePackaging';
 import { fetchMedicineSupplyRule } from '../../shared/api/medicineSupplyRules';
 import { fetchMedicineRoutes } from '../../shared/api/medicineRoutes';
 import { automaticSupply, dosageForm, dosageFormLabel, isAutomaticForm, isLiquidOralForm, manualSupplyUnits, supplyCountLabel } from './prescriptionQuantity';
+import { useDosageFormCatalogue } from '../../shared/api/dosageForms';
 import { fetchCurrentStock, type CurrentStockResponse } from '../../shared/api/stockReports';
 import { searchCompletedAssessments, type CompletedTriageAssessmentResponse } from '../../shared/api/triage';
 import { fetchVitalSignsByEncounter, recordConsultationVitals, type VitalSignsResponse } from '../../shared/api/vitalSigns';
@@ -1731,6 +1732,7 @@ export function PrescriptionTab({
   pregnancyAssessmentError: boolean;
 }) {
   const { accessToken } = useAuth();
+  useDosageFormCatalogue();
   // Populated by each Combobox search, read by onSelect — the item and
   // price-catalog searches share the same typed text, so this is a cache
   // of the last search's results, not cross-component state.

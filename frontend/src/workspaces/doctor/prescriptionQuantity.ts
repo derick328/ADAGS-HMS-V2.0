@@ -360,14 +360,25 @@ export const dosageFormLabels: Record<string, string> = {
   INJECTION: 'Injection',
 };
 
+const customDosageForms: string[] = [];
+
+export function registerCustomDosageForms(forms: ReadonlyArray<{ code: string; label: string }>) {
+  customDosageForms.splice(0, customDosageForms.length, ...forms.map(form => form.code));
+  for (const form of forms) dosageFormLabels[form.code] = form.label;
+}
+
+export function allDosageForms(): string[] {
+  return [...dosageForms, ...customDosageForms];
+}
+
 export function dosageForm(form?: string | null) {
   let normalized = form?.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
   if (normalized === 'TABLETS' || normalized === 'ORAL_TABLETS') return 'TABLET';
   if (normalized === 'CANULLA') return 'CANNULA';
-  const exact = dosageForms.find(value => value === normalized);
+  const exact = allDosageForms().find(value => value === normalized);
   if (exact) return exact;
   if (normalized?.endsWith('S')) normalized = normalized.slice(0, -1);
-  return dosageForms.find(value => value === normalized);
+  return allDosageForms().find(value => value === normalized);
 }
 
 export function isAutomaticForm(form?: string | null) {

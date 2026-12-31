@@ -2,7 +2,7 @@ package com.adags.modules.inventory.application;
 
 import com.adags.modules.inventory.domain.Item;
 import com.adags.modules.inventory.domain.ItemRepository;
-import com.adags.shared.kernel.DosageForm;
+import com.adags.shared.catalogue.DosageFormCatalogue;
 import com.adags.shared.authz.AuditRecorder;
 import com.adags.shared.events.DomainEventPublisher;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -26,13 +26,16 @@ public class MedicinePackagingService {
     private final ItemRepository items;
     private final AuditRecorder audit;
     private final DomainEventPublisher events;
+    private final DosageFormCatalogue dosageForms;
 
     public MedicinePackagingService(NamedParameterJdbcTemplate jdbc, ItemRepository items,
-                                    AuditRecorder audit, DomainEventPublisher events) {
+                                    AuditRecorder audit, DomainEventPublisher events,
+                                    DosageFormCatalogue dosageForms) {
         this.jdbc = jdbc;
         this.items = items;
         this.audit = audit;
         this.events = events;
+        this.dosageForms = dosageForms;
     }
 
     public record Packaging(UUID id, UUID itemId, String unit, double factor, boolean canSplit,
@@ -165,7 +168,7 @@ public class MedicinePackagingService {
         Item item = items.findById(itemId).orElseThrow(() -> new NoSuchElementException("Item not found"));
         String normalized = normalize(unit);
         String targetUnit = proposedBaseUnit == null ? normalize(item.unit()) : normalize(proposedBaseUnit);
-        String targetForm = proposedForm == null ? null : DosageForm.requireSupported(proposedForm).name();
+        String targetForm = proposedForm == null ? null : dosageForms.requireSupported(proposedForm);
         if ((proposedForm == null) != (proposedBaseUnit == null)) {
             throw new IllegalArgumentException("Dosage form and base unit must be proposed together");
         }
@@ -174,9 +177,9 @@ public class MedicinePackagingService {
                 throw new IllegalArgumentException("Select a specific base inventory unit");
             }
             boolean solid = List.of("TABLET", "CAPSULE", "CAPLET").contains(targetUnit);
-            if ((DosageForm.requireSupported(targetForm).automaticQuantity()
-                    && !targetUnit.equals(DosageForm.requireSupported(targetForm).baseUnit()))
-                    || (!DosageForm.requireSupported(targetForm).automaticQuantity() && solid)) {
+            if ((dosageForms.automaticQuantity(targetForm)
+                    && !targetUnit.equals(targetForm))
+                    || (!dosageForms.automaticQuantity(targetForm) && solid)) {
                 throw new IllegalArgumentException("Base unit does not match the dosage form");
             }
             if (!targetUnit.equalsIgnoreCase(item.unit())) {

@@ -6,7 +6,7 @@ import com.adags.modules.inventory.domain.ItemRepository;
 import com.adags.modules.inventory.domain.PharmacyItemProposal;
 import com.adags.modules.inventory.domain.PharmacyItemProposalRepository;
 import com.adags.shared.kernel.Money;
-import com.adags.shared.kernel.DosageForm;
+import com.adags.shared.catalogue.DosageFormCatalogue;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,30 +22,33 @@ public class ProposePharmacyItemService {
     private final PharmacyItemProposalRepository pharmacyItemProposalRepository;
     private final ItemRepository itemRepository;
     private final BillingFacade billingFacade;
+    private final DosageFormCatalogue dosageForms;
 
     public ProposePharmacyItemService(
             PharmacyItemProposalRepository pharmacyItemProposalRepository,
             ItemRepository itemRepository,
-            BillingFacade billingFacade
+            BillingFacade billingFacade,
+            DosageFormCatalogue dosageForms
     ) {
         this.pharmacyItemProposalRepository = pharmacyItemProposalRepository;
         this.itemRepository = itemRepository;
         this.billingFacade = billingFacade;
+        this.dosageForms = dosageForms;
     }
 
     @Transactional
     public PharmacyItemProposal proposeNewItem(ProposeNewItemCommand command) {
-        DosageForm form = DosageForm.requireSupported(command.proposedForm());
+        String form = dosageForms.requireSupported(command.proposedForm());
         if (command.proposedUnit() == null || command.proposedUnit().isBlank()
                 || command.proposedUnit().trim().equalsIgnoreCase("UNIT")) {
             throw new IllegalArgumentException("Select a specific base inventory unit for this presentation.");
         }
-        if (form.automaticQuantity() && (command.proposedUnit() == null
-                || !form.baseUnit().equalsIgnoreCase(command.proposedUnit().trim()))) {
+        if (dosageForms.automaticQuantity(form) && (command.proposedUnit() == null
+                || !form.equalsIgnoreCase(command.proposedUnit().trim()))) {
             throw new IllegalArgumentException("Solid-dose base unit must match the dosage form.");
         }
         PharmacyItemProposal proposal = PharmacyItemProposal.proposeNewItem(
-                command.proposedName(), command.proposedClassification(), form.name(),
+                command.proposedName(), command.proposedClassification(), form,
                 command.proposedUnit(), new Money(command.proposedPriceMinor(), CURRENCY_CODE),
                 command.justification(), command.proposedBy());
         return pharmacyItemProposalRepository.insert(proposal);
@@ -68,9 +71,9 @@ public class ProposePharmacyItemService {
                                                    String justification, java.util.UUID proposedBy) {
         Item item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new NoSuchElementException("Item not found: " + itemId));
-        DosageForm normalized = DosageForm.requireSupported(form);
+        String normalized = dosageForms.requireSupported(form);
         String targetUnit = proposedUnit == null || proposedUnit.isBlank() ? item.unit() : proposedUnit.trim().toUpperCase(java.util.Locale.ROOT);
-        if (normalized.name().equalsIgnoreCase(item.form()) && targetUnit.equalsIgnoreCase(item.unit())) {
+        if (normalized.equalsIgnoreCase(item.form()) && targetUnit.equalsIgnoreCase(item.unit())) {
             throw new IllegalArgumentException("The medicine already has this dosage form and base unit.");
         }
         String baseUnit = targetUnit.toUpperCase(java.util.Locale.ROOT);
@@ -78,11 +81,11 @@ public class ProposePharmacyItemService {
             throw new IllegalArgumentException("Select a specific base inventory unit for this presentation.");
         }
         boolean solidBaseUnit = baseUnit.equals("TABLET") || baseUnit.equals("CAPSULE") || baseUnit.equals("CAPLET");
-        if ((normalized.automaticQuantity() && !baseUnit.equals(normalized.baseUnit()))
-                || (!normalized.automaticQuantity() && solidBaseUnit)) {
+        if ((dosageForms.automaticQuantity(normalized) && !baseUnit.equals(normalized))
+                || (!dosageForms.automaticQuantity(normalized) && solidBaseUnit)) {
             throw new IllegalArgumentException("This correction conflicts with the product's base unit. Create a distinct catalogue product for the new presentation.");
         }
         return pharmacyItemProposalRepository.insert(PharmacyItemProposal.proposeFormChange(
-                item.id(), item.name(), normalized.name(), targetUnit, justification, proposedBy));
+                item.id(), item.name(), normalized, targetUnit, justification, proposedBy));
     }
 }
